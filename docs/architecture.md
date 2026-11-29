@@ -27,6 +27,7 @@
 | Mobile | Expo + expo-router | One codebase for iOS and Android, camera/picker, path to AR (ViroReact / native modules) |
 | API | FastAPI (Python) | The ML ecosystem (segmentation, pose, SMPL-X, face embeddings) is Python |
 | Try-on | Provider interface; Vertex AI Virtual Try-On first, self-hosted VTON later | Ship fast, keep the option to own the model |
+| Auth | Clerk (email code, Google, Apple); API verifies session JWTs | Hosted, works on Next.js and Expo, no password storage |
 | Identity lock | Face composite + ArcFace similarity threshold | Guarantees "my face as it is" |
 | Body lock | SMPL-X shape fitted once; only pose params change | Pose changes without size changes |
 | Suggestions | Claude with structured JSON output | Reliable typed output, sees the garment image |

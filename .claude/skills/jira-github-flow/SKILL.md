@@ -18,7 +18,7 @@ Jira statuses (global transitions): **Backlog → Selected for development → I
    `git switch main && git pull && git switch -c <type>/TNC-<n>-<short-slug>` (type: `feat`, `fix`, `chore`, `docs`, `refactor`).
 3. **Implement:** follow the relevant domain skill (`virtual-try-on`, `outfit-stylist`, `garment-ingestion`, `look-export-ar-vr`, `monorepo-dev`). Run checks before committing:
    `npm run db:up`, `npm run typecheck`, `cd apps/api && pytest && ruff check .`, and `npm run e2e` (needs `npm run build -w @tnc/web`).
-   For user-visible changes, extend `e2e/tests/walkthrough.spec.ts` so the recorded video shows the new feature, and add `shot()` screenshots for new screens.
+   **E2E tests are required for every feature or fix.** Add or extend Playwright tests in `e2e/tests/` that exercise the change end to end, so it never needs manual re-testing. Extend `walkthrough.spec.ts` so the recorded video shows the new feature, and add `shot()` screenshots for new screens. Sign-in behaviour goes in `auth.spec.ts`. Don't open the PR until `npm run e2e` passes locally.
 4. **Commit:** Conventional Commits with the Jira key: `feat(TNC-<n>): <imperative summary>`.
    - Author is the repository's git user (Khush Darji). **Do not add `Co-Authored-By`, "Generated with", or any AI/assistant attribution** to commits or PRs.
 5. **PR:** push the branch and open a PR into `main` titled `TNC-<n>: <summary>`, using `.github/pull_request_template.md` (summary, Jira link, test plan, screenshots for UI changes). Do not merge. The owner reviews.
@@ -26,7 +26,10 @@ Jira statuses (global transitions): **Backlog → Selected for development → I
 
 ## What happens automatically (GitHub Actions)
 
-- **PR opened or updated** → `pr-media.yml` runs the Playwright walkthrough on Postgres + API + web. It publishes the screenshots and video to the `pr-media` branch, posts or updates a sticky PR comment, and attaches the media to the Jira issue with a comment. The Jira step needs the `JIRA_USER_EMAIL` and `JIRA_API_TOKEN` repo secrets.
+- **PR opened or updated, and every push to main** → `e2e.yml` runs the Playwright suite on Postgres + API + web and fails the PR if any flow breaks.
+  - `e2e` job (dev auth): all flows, plus the walkthrough video.
+  - `e2e-auth` job (real Clerk sign-in): runs when the `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` repo secrets are set, and skips otherwise.
+  - On PRs, both jobs publish screenshots and video to the `pr-media` branch, update the sticky PR comment, and attach the media to the Jira issue (needs the `JIRA_USER_EMAIL` and `JIRA_API_TOKEN` secrets).
 - **PR opened or updated** → Vercel builds a preview deployment of `apps/web` and comments its URL on the PR. This needs the Vercel project linked to the repo.
 - **PR merged into main** → `jira-on-merge.yml` moves every `TNC-<n>` found in the PR title or branch to **Done** and comments the PR link.
 - The issue key must appear in the PR title (`TNC-<n>: …`) or the branch name (`feat/TNC-<n>-…`) for this to work.

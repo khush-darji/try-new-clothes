@@ -1,9 +1,11 @@
 import { Link } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
+import { AccountBar } from "@/components/AccountBar";
 
 export default function Home() {
   return (
     <View style={styles.container}>
+      <AccountBar />
       <Text style={styles.title}>See it on you before you buy it.</Text>
       <Text style={styles.muted}>Your face and body size stay exactly as they are.</Text>
       <Link href="/try-on" style={styles.button}>Start a try-on</Link>

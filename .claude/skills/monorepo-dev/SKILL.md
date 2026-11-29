@@ -22,4 +22,5 @@ description: Use when adding features that touch more than one app in this monor
 - Dependencies: JS through npm workspaces (`npm i <pkg> -w @tnc/web`); for mobile, prefer `npx expo install <pkg>` from `apps/mobile` so versions match the Expo SDK. Python dependencies go in `apps/api/pyproject.toml`.
 - Configuration goes through environment variables listed in `.env.example`. Never hard-code keys.
 - Schema changes: edit `apps/api/app/db/tables.py`, then run `npm run db:revision -- "msg"` and review the migration. Never edit an applied migration.
+- Every feature or fix ships with e2e tests in `e2e/tests/` (see CLAUDE.md, "E2E tests are mandatory").
 - Before a PR: `npm run typecheck`, then `cd apps/api && pytest && ruff check .`, then `npm run e2e`. CI runs the same checks.

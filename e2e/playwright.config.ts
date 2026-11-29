@@ -1,13 +1,34 @@
-import { defineConfig, devices } from "@playwright/test";
+import { defineConfig, devices, type Project } from "@playwright/test";
 
 /**
- * End-to-end tour of the app. Besides asserting behaviour it records the screenshots and
- * video that the PR media workflow posts to the pull request and the Jira ticket.
+ * End-to-end tests for the full stack (Postgres + API + web). Besides asserting behaviour they
+ * record the screenshots and video posted to PRs and Jira (see tests/media.ts).
  *
- * Needs Postgres running and migrated (npm run db:up && npm run db:migrate) and a built web app.
+ * Modes:
+ * - default (dev auth): no sign-in, API AUTH_MODE=dev. Needs: npm run db:up && npm run db:migrate,
+ *   npm run build -w @tnc/web.
+ * - E2E_AUTH=clerk: real Clerk sign-in tests. Needs Clerk *development* keys
+ *   (NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY), the web app built with them, and the API
+ *   started with AUTH_MODE=clerk + CLERK_ISSUER.
  */
 const API_URL = process.env.E2E_API_URL ?? "http://localhost:8000";
 const WEB_URL = process.env.E2E_WEB_URL ?? "http://localhost:3000";
+const clerkMode = process.env.E2E_AUTH === "clerk";
+
+const devProjects: Project[] = [
+  { name: "desktop", testIgnore: /auth\.spec|clerk\.setup/, use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
+  { name: "mobile", testIgnore: /auth\.spec|clerk\.setup/, use: { ...devices["Pixel 7"] } },
+];
+
+const clerkProjects: Project[] = [
+  { name: "clerk-setup", testMatch: /clerk\.setup\.ts/ },
+  {
+    name: "auth",
+    testMatch: /auth\.spec\.ts/,
+    dependencies: ["clerk-setup"],
+    use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
+  },
+];
 
 export default defineConfig({
   testDir: "./tests",
@@ -22,10 +43,7 @@ export default defineConfig({
     viewport: { width: 1280, height: 800 },
     trace: "retain-on-failure",
   },
-  projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
-  ],
+  projects: clerkMode ? clerkProjects : devProjects,
   webServer: process.env.E2E_NO_SERVERS
     ? undefined
     : [
@@ -35,6 +53,7 @@ export default defineConfig({
           url: `${API_URL}/health`,
           reuseExistingServer: !process.env.CI,
           timeout: 60_000,
+          env: { AUTH_MODE: clerkMode ? "clerk" : "dev" },
         },
         {
           command: "npm run start -w @tnc/web",

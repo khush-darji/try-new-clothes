@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import type { SavedLook } from "@tnc/shared";
-import { api } from "@/lib/api";
+import { RequireAuth } from "@/components/RequireAuth";
+import { useApi } from "@/lib/api";
 
-export default function Looks() {
+function Looks() {
+  const api = useApi();
   const [looks, setLooks] = useState<SavedLook[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api.listLooks().then(setLooks).catch((e: unknown) => setError(String(e)));
-  }, []);
+  }, [api]);
 
   return (
     <FlatList
@@ -32,3 +34,11 @@ const styles = StyleSheet.create({
   title: { fontWeight: "600", fontSize: 16 },
   muted: { color: "#6d675f" },
 });
+
+export default function LooksScreen() {
+  return (
+    <RequireAuth>
+      <Looks />
+    </RequireAuth>
+  );
+}

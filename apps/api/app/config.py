@@ -10,8 +10,14 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://tnc:tnc@localhost:5432/tnc"
     # "null" disables connection pooling (used by tests, which run each request on a fresh event loop).
     database_pool: Literal["queue", "null"] = "queue"
-    # Until auth lands (TNC-11) every request acts as this local development user.
+    # "dev": no sign-in, every request acts as dev_user_id (local dev, tests, previews without keys).
+    # "clerk": every request needs a valid Clerk session token (Authorization: Bearer <jwt>).
+    auth_mode: Literal["dev", "clerk"] = "dev"
     dev_user_id: str = "00000000-0000-4000-8000-000000000001"
+    # Clerk Frontend API URL, e.g. https://your-app.clerk.accounts.dev (Clerk dashboard -> API keys).
+    clerk_issuer: str | None = None
+    # Origins allowed in the token's `azp` claim (web). Native tokens carry no azp and are accepted.
+    clerk_authorized_parties: list[str] = ["http://localhost:3000"]
 
     tryon_provider: Literal["mock", "vertex"] = "mock"
     google_cloud_project: str | None = None

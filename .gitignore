@@ -16,6 +16,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 .mypy_cache/
+*.egg-info/
 .ruff_cache/
 # env & secrets
 .env
@@ -41,3 +42,6 @@ e2e/test-results/
 e2e/report/
 e2e/media/
 .vercel/
+
+# mobile bundle check output
+apps/mobile/.export-check/

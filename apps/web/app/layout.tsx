@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ClerkProvider } from "@clerk/nextjs";
+import { AuthNav } from "@/components/AuthNav";
+import { clerkEnabled } from "@/lib/auth";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -8,16 +11,18 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
+  const page = (
     <html lang="en">
       <body>
         <nav className="nav">
           <strong>Try New Clothes</strong>
           <Link href="/try-on">Try on</Link>
           <Link href="/looks">Saved looks</Link>
+          <AuthNav />
         </nav>
         <main className="container">{children}</main>
       </body>
     </html>
   );
+  return clerkEnabled ? <ClerkProvider>{page}</ClerkProvider> : page;
 }
