@@ -35,3 +35,4 @@ storage/
 # native
 ios/
 android/
+node_modules
