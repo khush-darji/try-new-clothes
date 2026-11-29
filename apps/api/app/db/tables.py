@@ -50,9 +50,14 @@ def _user_fk() -> Mapped[uuid.UUID]:
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (Index("users_email_lower_key", func.lower(text("email")), unique=True),)
+    __table_args__ = (
+        Index("users_email_lower_key", func.lower(text("email")), unique=True),
+        UniqueConstraint("auth_subject", name="users_auth_subject_key"),
+    )
 
     id: Mapped[uuid.UUID] = _pk()
+    # Identity-provider subject (Clerk user id, e.g. "user_2abc..."). NULL for the local dev user.
+    auth_subject: Mapped[str | None] = mapped_column(Text)
     email: Mapped[str | None] = mapped_column(Text)
     display_name: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _created()

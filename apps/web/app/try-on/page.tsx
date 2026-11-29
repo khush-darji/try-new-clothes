@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import type { OutfitSuggestions, Pose, TryOnResult } from "@tnc/shared";
-import { api } from "@/lib/api";
+import { useApi } from "@/lib/api";
 
 export default function TryOnPage() {
+  const api = useApi();
   const [productUrl, setProductUrl] = useState("");
   const [pose, setPose] = useState<Pose>("original");
   const [result, setResult] = useState<TryOnResult | null>(null);

@@ -25,6 +25,12 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build -w @tnc/web
+      - name: Bundle the mobile app (catches Metro/Babel resolution errors typecheck misses)
+        working-directory: apps/mobile
+        run: npx expo export --platform android --output-dir .export-check --no-bytecode
+        env:
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
 
   api:
     runs-on: ubuntu-latest

@@ -26,6 +26,11 @@ User-level skills that also apply: `react`, `node`, `fastapi-expert`, `python-pr
 - Commits and PRs are authored as Khush Darji. **No AI or assistant attribution** (no `Co-Authored-By`, no "Generated with") in commits or PR descriptions.
 - Never push to `main` directly. Every change goes through a PR.
 
+## Auth
+- Clerk on web (`@clerk/nextjs`) and mobile (`@clerk/clerk-expo`, token in expo-secure-store). The API verifies Clerk JWTs (`app/auth.py`); `app/deps.py:current_user_id` gives the acting user.
+- No Clerk keys means dev mode everywhere (`AUTH_MODE=dev`, one local user). Tests and CI e2e run in dev mode; `tests/test_auth.py` covers clerk mode with a local signing key.
+- React versions: web uses 19.0.9 (hoisted at the root, shared with Next.js); mobile pins 19.0.0 (React Native needs an exact match) and `apps/mobile/metro.config.js` forces a single React. Don't bump one without the other's constraints.
+
 ## Database
 - Postgres 17 via `docker compose up -d db` (`npm run db:up`). Schema: `apps/api/app/db/tables.py`; migrations: Alembic (`npm run db:migrate`).
 - Every schema change ships with a reviewed Alembic migration; CI runs upgrade → downgrade → upgrade → `alembic check`.

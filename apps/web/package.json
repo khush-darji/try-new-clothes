@@ -10,10 +10,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.10.10",
     "@tnc/shared": "*",
     "next": "15.5.29",
-    "react": "19.0.0",
-    "react-dom": "19.0.0"
+    "react": "19.0.9",
+    "react-dom": "19.0.9"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

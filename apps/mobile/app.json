@@ -15,10 +15,21 @@
           "photosPermission": "Pick your photos and garment photos to try clothes on.",
           "cameraPermission": "Take a photo of yourself or a garment to try it on."
         }
-      ]
+      ],
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-apple-authentication"
     ],
-    "ios": { "bundleIdentifier": "com.khushdarji.trynewclothes", "supportsTablet": true },
-    "android": { "package": "com.khushdarji.trynewclothes" },
-    "experiments": { "typedRoutes": true }
+    "ios": {
+      "bundleIdentifier": "com.khushdarji.trynewclothes",
+      "supportsTablet": true,
+      "usesAppleSignIn": true
+    },
+    "android": {
+      "package": "com.khushdarji.trynewclothes"
+    },
+    "experiments": {
+      "typedRoutes": true
+    }
   }
 }

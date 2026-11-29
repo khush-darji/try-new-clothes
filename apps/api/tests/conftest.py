@@ -10,6 +10,7 @@ os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
 os.environ["DATABASE_POOL"] = "null"
 os.environ["ANTHROPIC_API_KEY"] = ""  # never call the real stylist from tests
 os.environ["TRYON_PROVIDER"] = "mock"
+os.environ["AUTH_MODE"] = "dev"
 
 import pytest
 from alembic import command
@@ -41,6 +42,7 @@ def _truncate() -> None:
 
     asyncio.run(run())
     deps._dev_user_ready.clear()
+    deps._subject_to_user.clear()
 
 
 @pytest.fixture(autouse=True)

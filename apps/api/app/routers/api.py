@@ -6,10 +6,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import repositories as repo
 from app.config import Settings, get_settings
 from app.db.session import get_session
-from app.deps import current_user_id
+from app.deps import current_user_id, get_user
 from app.models import (
     Garment,
     GarmentSource,
+    Me,
     OutfitSuggestions,
     SavedLook,
     SavedLookIn,
@@ -20,6 +21,16 @@ from app.models import (
 from app.services import garment_ingest, stylist, tryon
 
 router = APIRouter()
+
+
+@router.get("/me", response_model=Me)
+async def me(
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> Me:
+    user = await get_user(session, user_id)
+    return Me(id=str(user.id), email=user.email, authMode=settings.auth_mode)
 
 
 @router.post("/garments", response_model=Garment)

@@ -2,9 +2,11 @@ import { useState } from "react";
 import { ActivityIndicator, Button, Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import type { OutfitSuggestions, TryOnResult } from "@tnc/shared";
-import { api } from "@/lib/api";
+import { RequireAuth } from "@/components/RequireAuth";
+import { useApi } from "@/lib/api";
 
-export default function TryOn() {
+function TryOn() {
+  const api = useApi();
   const [personUri, setPersonUri] = useState<string | null>(null);
   const [productUrl, setProductUrl] = useState("");
   const [result, setResult] = useState<TryOnResult | null>(null);
@@ -61,3 +63,11 @@ const styles = StyleSheet.create({
   cardTitle: { fontWeight: "600", fontSize: 16 },
   muted: { color: "#6d675f" },
 });
+
+export default function TryOnScreen() {
+  return (
+    <RequireAuth>
+      <TryOn />
+    </RequireAuth>
+  );
+}

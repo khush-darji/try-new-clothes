@@ -41,6 +41,20 @@ npm run dev:mobile              # Expo dev server
   - **github** (GitHub remote MCP): `export GITHUB_PERSONAL_ACCESS_TOKEN=...` (a fine-grained PAT with contents, pull requests, and issues on this repo) before starting Claude Code.
 - Workflow: Jira **TNC** ticket → `feat/TNC-<n>-slug` branch → PR into `main`. See `.claude/skills/jira-github-flow/SKILL.md`.
 
+## Sign-in (Clerk)
+
+Without Clerk keys everything runs in **dev mode**: no sign-in, one local user. To turn sign-in on:
+
+1. Create an application at https://dashboard.clerk.com. Enable **Email (verification code)**, **Google**, and **Apple** under *User & authentication*.
+2. Copy the keys into `.env` (see `.env.example`):
+   - Web: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`
+   - Mobile: `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` (the same publishable key)
+   - API: `AUTH_MODE=clerk` and `CLERK_ISSUER` (the Frontend API URL shown with the keys)
+3. Mobile Google/Apple: in Clerk -> *Native applications*, allow the redirect `trynewclothes://sso-callback`. For native Apple sign-in on iOS, add the bundle id `com.khushdarji.trynewclothes`.
+4. Vercel: add the two web keys under *Project -> Settings -> Environment Variables*.
+
+The API verifies Clerk session tokens (RS256, issuer, expiry, `azp`) and maps each Clerk user to a row in `users` (`auth_subject`). Every query is scoped to that user.
+
 ## Database
 
 - Schema lives in `apps/api/app/db/tables.py`; migrations in `apps/api/migrations/versions/`.

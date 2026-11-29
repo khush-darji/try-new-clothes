@@ -104,3 +104,9 @@ class SavedLookIn(BaseModel):
 class SavedLook(SavedLookIn):
     id: str = Field(default_factory=_id)
     createdAt: str = Field(default_factory=_now)
+
+
+class Me(BaseModel):
+    id: str
+    email: str | None
+    authMode: Literal["dev", "clerk"]

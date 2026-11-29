@@ -5,7 +5,7 @@ const API_URL = process.env.E2E_API_URL ?? "http://localhost:8000";
 /** A paced walkthrough recorded as video for PR and Jira review. Keep it in sync with new features. */
 test("walkthrough", { tag: "@video" }, async ({ page, request }, testInfo) => {
   const pause = () => page.waitForTimeout(1200);
-  const name = `Walkthrough look (${testInfo.project.name})`;
+  const name = `Walkthrough look (${testInfo.project.name}, ${new Date().toISOString().slice(11, 19)})`;
 
   const garment = await (
     await request.post(`${API_URL}/garments`, { data: { kind: "upload", imageUrl: "https://example.com/white-tee.jpg" } })
