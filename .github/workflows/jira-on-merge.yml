@@ -1,0 +1,44 @@
+name: Jira on merge
+
+# When a PR into main is merged, move every Jira issue named in its title or branch (e.g. TNC-10) to Done.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  done:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    env:
+      JIRA_BASE_URL: https://khushdarji.atlassian.net
+      JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+      JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_URL: ${{ github.event.pull_request.html_url }}
+      MERGED_BY: ${{ github.event.pull_request.merged_by.login }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Move linked issues to Done
+        run: |
+          if [ -z "$JIRA_API_TOKEN" ]; then
+            echo "::warning::JIRA_API_TOKEN secret is not set; skipping Jira update"; exit 0
+          fi
+          keys=$(node .github/scripts/jira.mjs keys)
+          [ -z "$keys" ] && { echo "No Jira key in PR title/branch"; exit 0; }
+          for key in $keys; do
+            node .github/scripts/jira.mjs transition "$key" Done
+            printf 'Merged in PR #%s by %s: %s\n' "$PR_NUMBER" "$MERGED_BY" "$PR_URL" > c.txt
+            node .github/scripts/jira.mjs comment "$key" c.txt
+          done

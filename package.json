@@ -7,17 +7,24 @@
   "workspaces": [
     "apps/web",
     "apps/mobile",
-    "packages/*"
+    "packages/*",
+    "e2e"
   ],
   "scripts": {
     "dev": "turbo run dev",
     "dev:web": "npm run dev -w @tnc/web",
     "dev:mobile": "npm run start -w @tnc/mobile",
     "dev:api": "cd apps/api && uvicorn app.main:app --reload --port 8000",
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose down",
+    "db:migrate": "cd apps/api && alembic upgrade head",
+    "db:revision": "cd apps/api && alembic revision --autogenerate -m",
+    "db:psql": "docker exec -it tnc-db psql -U tnc -d tnc",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test"
+    "test": "turbo run test",
+    "e2e": "npm run test -w @tnc/e2e"
   },
   "devDependencies": {
     "turbo": "^2.3.3",

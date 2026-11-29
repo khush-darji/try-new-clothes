@@ -26,8 +26,14 @@ User-level skills that also apply: `react`, `node`, `fastapi-expert`, `python-pr
 - Commits and PRs are authored as Khush Darji. **No AI or assistant attribution** (no `Co-Authored-By`, no "Generated with") in commits or PR descriptions.
 - Never push to `main` directly. Every change goes through a PR.
 
+## Database
+- Postgres 17 via `docker compose up -d db` (`npm run db:up`). Schema: `apps/api/app/db/tables.py`; migrations: Alembic (`npm run db:migrate`).
+- Every schema change ships with a reviewed Alembic migration; CI runs upgrade → downgrade → upgrade → `alembic check`.
+- User-owned tables cascade on user delete (privacy); every query is scoped to the acting user (`app/deps.py`).
+
 ## Checks
 ```
+npm run db:up
 npm run typecheck
 cd apps/api && pytest && ruff check .
 ```

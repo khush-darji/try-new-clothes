@@ -12,6 +12,9 @@ dependencies = [
   "anthropic>=2.14",
   "google-auth>=2.36",
   "beautifulsoup4>=4.12",
+  "sqlalchemy[asyncio]>=2.0.36",
+  "asyncpg>=0.30",
+  "alembic>=1.14",
 ]
 
 [project.optional-dependencies]
@@ -23,6 +26,7 @@ target-version = "py311"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends"]

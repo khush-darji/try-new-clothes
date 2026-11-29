@@ -1,7 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException
+import uuid
 
-from app import store
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app import repositories as repo
 from app.config import Settings, get_settings
+from app.db.session import get_session
+from app.deps import current_user_id
 from app.models import (
     Garment,
     GarmentSource,
@@ -18,46 +23,68 @@ router = APIRouter()
 
 
 @router.post("/garments", response_model=Garment)
-async def create_garment(source: GarmentSource) -> Garment:
+async def create_garment(
+    source: GarmentSource,
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> Garment:
     try:
         garment = await garment_ingest.ingest(source)
-    except Exception as e:
+    except Exception as e:  # surface ingestion failures to the client
         raise HTTPException(422, str(e)) from e
-    store.garments[garment.id] = garment
-    return garment
+    return repo.garment_out(await repo.add_garment(session, user_id, garment))
 
 
 @router.post("/try-on", response_model=TryOnResult)
-async def try_on(req: TryOnRequest, settings: Settings = Depends(get_settings)) -> TryOnResult:
-    garments = [store.garments[g] for g in req.garmentIds if g in store.garments]
-    if not garments:
-        raise HTTPException(404, "Unknown garment id(s)")
-    # TODO(TNC): resolve personPhotoId from the user's photo library.
+async def try_on(
+    req: TryOnRequest,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> TryOnResult:
+    try:
+        rows = await repo.get_garments(session, user_id, req.garmentIds)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+    garments = [repo.garment_out(r) for r in rows]
+    # TODO(TNC-12): resolve personPhotoId from the user's photo library.
     person_url = garments[0].imageUrl
     image_url = await tryon.get_provider(settings).render(person_url, garments, req)
     score = await tryon.identity_score(person_url, image_url)
     if score < settings.identity_threshold:
         raise HTTPException(409, "Render changed the face too much; retrying with a stronger face lock is required")
-    result = TryOnResult(imageUrl=image_url, request=req, identityScore=score)
-    store.try_ons[result.id] = result
-    return result
+    return repo.try_on_out(await repo.add_try_on(session, user_id, req, rows, image_url, score))
 
 
 @router.post("/suggestions", response_model=OutfitSuggestions)
-async def suggestions(req: SuggestRequest, settings: Settings = Depends(get_settings)) -> OutfitSuggestions:
-    garment = store.garments.get(req.garmentId)
-    if not garment:
-        raise HTTPException(404, "Unknown garment id")
-    return await stylist.suggest(garment, settings)
+async def suggestions(
+    req: SuggestRequest,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> OutfitSuggestions:
+    try:
+        (row,) = await repo.get_garments(session, user_id, [req.garmentId])
+    except repo.NotFoundError as e:
+        raise HTTPException(404, "Unknown garment id") from e
+    return await stylist.suggest(repo.garment_out(row), settings)
 
 
 @router.get("/looks", response_model=list[SavedLook])
-async def list_looks() -> list[SavedLook]:
-    return list(store.looks.values())
+async def list_looks(
+    session: AsyncSession = Depends(get_session), user_id: uuid.UUID = Depends(current_user_id)
+) -> list[SavedLook]:
+    return [repo.look_out(look) for look in await repo.list_looks(session, user_id)]
 
 
 @router.post("/looks", response_model=SavedLook)
-async def save_look(body: SavedLookIn) -> SavedLook:
-    look = SavedLook(**body.model_dump())
-    store.looks[look.id] = look
-    return look
+async def save_look(
+    body: SavedLookIn,
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> SavedLook:
+    try:
+        look = await repo.add_look(session, user_id, body)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+    return repo.look_out(look)

@@ -21,8 +21,12 @@ See clothes on yourself before you buy them. Get matching outfit suggestions wit
 cp .env.example .env            # fill in keys you have; everything runs on mocks without them
 npm install
 
+# Database (Postgres 17 in Docker; creates `tnc` and `tnc_test`)
+npm run db:up
+
 # API
 cd apps/api && python3 -m venv .venv && source .venv/bin/activate && pip install -e '.[dev]' && cd ../..
+npm run db:migrate              # apply Alembic migrations
 npm run dev:api                 # http://localhost:8000/docs
 
 npm run dev:web                 # http://localhost:3000
@@ -37,9 +41,25 @@ npm run dev:mobile              # Expo dev server
   - **github** (GitHub remote MCP): `export GITHUB_PERSONAL_ACCESS_TOKEN=...` (a fine-grained PAT with contents, pull requests, and issues on this repo) before starting Claude Code.
 - Workflow: Jira **TNC** ticket → `feat/TNC-<n>-slug` branch → PR into `main`. See `.claude/skills/jira-github-flow/SKILL.md`.
 
+## Database
+
+- Schema lives in `apps/api/app/db/tables.py`; migrations in `apps/api/alembic/versions/`.
+- New migration: change `tables.py`, then `npm run db:revision -- "describe change"` and review the generated file.
+- `npm run db:psql` opens a psql shell. `docker compose down -v` wipes the local data.
+- Tests run against `tnc_test` and apply the real migrations first.
+
+## PR automation
+
+| When | What | Setup needed |
+|---|---|---|
+| PR opened or updated | `pr-media.yml` records a Playwright walkthrough (screenshots + video), posts it on the PR, and attaches it to the Jira ticket | Repo secrets `JIRA_USER_EMAIL`, `JIRA_API_TOKEN` (for the Jira part) |
+| PR opened or updated | Vercel preview deployment of `apps/web` | Vercel project linked to this repo, root directory `apps/web` |
+| PR merged into main | `jira-on-merge.yml` moves `TNC-<n>` (from the PR title or branch) to Done | Same Jira secrets |
+
 ## Checks
 
 ```bash
 npm run typecheck
 cd apps/api && pytest && ruff check .
+npm run build -w @tnc/web && npm run e2e
 ```

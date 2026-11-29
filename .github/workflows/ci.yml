@@ -28,6 +28,20 @@ jobs:
 
   api:
     runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: tnc
+          POSTGRES_PASSWORD: tnc
+          POSTGRES_DB: tnc_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tnc -d tnc_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://tnc:tnc@localhost:5432/tnc_test
+      DATABASE_URL: postgresql+asyncpg://tnc:tnc@localhost:5432/tnc_test
     defaults:
       run:
         working-directory: apps/api
@@ -40,4 +54,10 @@ jobs:
           cache-dependency-path: apps/api/pyproject.toml
       - run: pip install -e '.[dev]'
       - run: ruff check .
+      - name: Migrations apply, roll back and match the models
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+          alembic check
       - run: pytest -q
