@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- Fixture product page for e2e: the API ingests it like a real shop link (Open Graph + JSON-LD). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Classic White Tee | Fixture Shop</title>
+    <meta property="og:title" content="Classic White Tee" />
+    <meta property="og:image" content="http://localhost:8099/white-tee.svg" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        "name": "Classic White Tee",
+        "image": ["http://localhost:8099/white-tee.svg"],
+        "brand": { "@type": "Brand", "name": "Fixture" },
+        "offers": { "@type": "Offer", "price": "19.99", "priceCurrency": "USD" }
+      }
+    </script>
+  </head>
+  <body>
+    <h1>Classic White Tee</h1>
+    <img src="white-tee.svg" alt="Classic White Tee" width="300" />
+  </body>
+</html>

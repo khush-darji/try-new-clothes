@@ -1,0 +1,13 @@
+# Opens the app in Expo Go (served by Metro on the host, reachable via `adb reverse tcp:8081`).
+appId: host.exp.exponent
+tags:
+  - subflow
+---
+- openLink: "exp://127.0.0.1:8081"
+# First launch of Expo Go shows a developer-menu introduction.
+- tapOn:
+    text: "Continue"
+    optional: true
+- extendedWaitUntil:
+    visible: "See it on you before you buy it."
+    timeout: 240000   # first bundle on a CI emulator is slow

@@ -1,0 +1,35 @@
+# Core journey on the phone: product link -> try on -> suggestions -> save look -> saved looks.
+appId: host.exp.exponent
+name: Try on from a product link and save the look
+env:
+  PRODUCT_URL: "http://localhost:8099/white-tee.html"
+---
+- runFlow: subflows/open-app.yaml
+- takeScreenshot: app-android-home
+
+- tapOn: "Start a try-on"
+- assertVisible: "PICK MY PHOTO"   # Android uppercases Button titles
+- tapOn:
+    id: "product-link"
+- inputText: ${PRODUCT_URL}
+- hideKeyboard
+- tapOn: "TRY IT ON"
+- extendedWaitUntil:
+    visible: "Name this look"
+    timeout: 60000
+- assertVisible: "Goes well with"
+- scrollUntilVisible:
+    element: "Straight-leg dark denim"
+    direction: DOWN
+- takeScreenshot: app-android-try-on-result
+
+- scrollUntilVisible:
+    element: "SAVE LOOK"
+    direction: UP
+- tapOn: "SAVE LOOK"
+- extendedWaitUntil:
+    visible: "Saved “Look with Classic White Tee”"
+    timeout: 30000
+- tapOn: "View saved looks"
+- assertVisible: "Look with Classic White Tee"
+- takeScreenshot: app-android-saved-looks

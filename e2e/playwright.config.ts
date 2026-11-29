@@ -14,6 +14,8 @@ import { defineConfig, devices, type Project } from "@playwright/test";
 const API_URL = process.env.E2E_API_URL ?? "http://localhost:8000";
 const WEB_URL = process.env.E2E_WEB_URL ?? "http://localhost:3000";
 const clerkMode = process.env.E2E_AUTH === "clerk";
+/** Local "shop" serving fixture product pages (e2e/fixtures/shop) for product-link ingestion. */
+const SHOP_URL = "http://localhost:8099";
 
 const devProjects: Project[] = [
   { name: "desktop", testIgnore: /auth\.spec|clerk\.setup/, use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
@@ -54,6 +56,12 @@ export default defineConfig({
           reuseExistingServer: !process.env.CI,
           timeout: 60_000,
           env: { AUTH_MODE: clerkMode ? "clerk" : "dev" },
+        },
+        {
+          command: "python3 -m http.server 8099 --bind 127.0.0.1 --directory fixtures/shop",
+          url: `${SHOP_URL}/white-tee.html`,
+          reuseExistingServer: !process.env.CI,
+          timeout: 30_000,
         },
         {
           command: "npm run start -w @tnc/web",

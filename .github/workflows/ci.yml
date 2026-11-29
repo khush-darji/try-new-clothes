@@ -24,6 +24,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - name: Contract check (zod schemas vs API OpenAPI snapshot)
+        run: npm run contract
       - run: npm run build -w @tnc/web
       - name: Bundle the mobile app (catches Metro/Babel resolution errors typecheck misses)
         working-directory: apps/mobile

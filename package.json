@@ -24,7 +24,10 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "e2e": "npm run test -w @tnc/e2e"
+    "e2e": "npm run test -w @tnc/e2e",
+    "contract": "npm run contract -w @tnc/shared",
+    "contract:update": "cd apps/api && python scripts/export_openapi.py",
+    "e2e:mobile": ".github/scripts/run-mobile-e2e.sh"
   },
   "devDependencies": {
     "react": "19.0.9",

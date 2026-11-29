@@ -1,6 +1,13 @@
-import type { Garment, GarmentSource, OutfitSuggestions, SavedLook, TryOnRequest, TryOnResult } from "./schemas";
-
-export type Me = { id: string; email: string | null; authMode: "dev" | "clerk" };
+import type {
+  Garment,
+  GarmentSource,
+  Me,
+  OutfitSuggestions,
+  SavedLook,
+  SavedLookInput,
+  TryOnRequest,
+  TryOnResult,
+} from "./schemas";
 
 export type ApiClientOptions = {
   /** Returns the current session token (Clerk), or null when signed out / auth is disabled. */
@@ -46,7 +53,7 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     suggest: (garmentId: string) =>
       call<OutfitSuggestions>("/suggestions", { method: "POST", body: JSON.stringify({ garmentId }) }),
     listLooks: () => call<SavedLook[]>("/looks"),
-    saveLook: (look: Omit<SavedLook, "id" | "createdAt">) =>
+    saveLook: (look: SavedLookInput) =>
       call<SavedLook>("/looks", { method: "POST", body: JSON.stringify(look) }),
   };
 }

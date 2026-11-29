@@ -1,0 +1,43 @@
+import { PRODUCT_URL } from "./env";
+import { expect, shot, test } from "./media";
+
+/**
+ * TNC-43: the core journey through the UI with mock providers:
+ * add a garment from a product link -> try it on -> matching suggestions -> save the look -> see it.
+ */
+test("add garment from a link, try on, get suggestions, save the look", async ({ page }, testInfo) => {
+  const lookName = `E2E look ${testInfo.project.name} ${Date.now()}`;
+
+  await page.goto("/try-on");
+  await page.getByLabel("Product link").fill(PRODUCT_URL);
+  await page.getByLabel("Pose").selectOption("walking");
+  await page.getByRole("button", { name: "Try it on" }).click();
+
+  // Try-on result (mock provider renders the garment image).
+  await expect(page.getByRole("img", { name: "You wearing the selected garment" })).toBeVisible();
+  // Garment metadata came from the product page (Open Graph / JSON-LD).
+  await expect(page.getByLabel("Look name")).toHaveValue("Look with Classic White Tee");
+
+  // Matching suggestions with shop links.
+  await expect(page.getByRole("heading", { name: "Goes well with" })).toBeVisible();
+  const cards = page.locator("section", { has: page.getByRole("heading", { name: "Goes well with" }) }).locator(".card");
+  await expect(cards).not.toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Search Google Shopping" }).first()).toBeVisible();
+  await shot(page, testInfo, "try-on-result");
+
+  // Save the look and find it in Saved looks.
+  await page.getByLabel("Look name").fill(lookName);
+  await page.getByRole("button", { name: "Save look" }).click();
+  await expect(page.getByRole("status")).toContainText(`Saved “${lookName}”`);
+  await page.getByRole("link", { name: "View saved looks" }).click();
+  await expect(page.getByRole("heading", { name: lookName })).toBeVisible();
+  await expect(page.getByText(/1 item · AR\/VR export: not started/).first()).toBeVisible();
+  await shot(page, testInfo, "look-saved");
+});
+
+test("a product page without an image shows a helpful error", async ({ page }) => {
+  await page.goto("/try-on");
+  await page.getByLabel("Product link").fill(PRODUCT_URL.replace("white-tee.html", "no-image.html"));
+  await page.getByRole("button", { name: "Try it on" }).click();
+  await expect(page.getByText(/upload a photo instead|API 422/i)).toBeVisible();
+});

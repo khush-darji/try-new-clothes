@@ -1,7 +1,8 @@
+import { Link } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Button, Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import type { OutfitSuggestions, TryOnResult } from "@tnc/shared";
+import type { Garment, OutfitSuggestions, SavedLook, TryOnResult } from "@tnc/shared";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
 
@@ -9,7 +10,10 @@ function TryOn() {
   const api = useApi();
   const [personUri, setPersonUri] = useState<string | null>(null);
   const [productUrl, setProductUrl] = useState("");
+  const [garment, setGarment] = useState<Garment | null>(null);
   const [result, setResult] = useState<TryOnResult | null>(null);
+  const [lookName, setLookName] = useState("");
+  const [saved, setSaved] = useState<SavedLook | null>(null);
   const [suggestions, setSuggestions] = useState<OutfitSuggestions | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,11 +26,34 @@ function TryOn() {
   async function run() {
     setBusy(true);
     setError(null);
+    setSaved(null);
     try {
-      // TODO(TNC): upload personUri to /photos and use the returned id.
-      const garment = await api.ingestGarment({ kind: "link", productUrl });
+      // TODO(TNC-12): upload personUri to /photos and use the returned id.
+      const garment = await api.ingestGarment({ kind: "link", productUrl: productUrl.trim() });
+      setGarment(garment);
+      setLookName(garment.title ? `Look with ${garment.title}` : "My new look");
       setResult(await api.tryOn({ personPhotoId: "demo-person", garmentIds: [garment.id], pose: "original", makeup: "none" }));
       setSuggestions(await api.suggest(garment.id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveLook() {
+    if (!garment || !result) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setSaved(
+        await api.saveLook({
+          name: lookName.trim() || "My new look",
+          garmentIds: [garment.id],
+          tryOnResultIds: [result.id],
+          suggestions: suggestions?.items ?? [],
+        }),
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -38,11 +65,48 @@ function TryOn() {
     <ScrollView contentContainerStyle={styles.container}>
       <Button title={personUri ? "Change my photo" : "Pick my photo"} onPress={pickPhoto} />
       {personUri && <Image source={{ uri: personUri }} style={styles.preview} />}
-      <TextInput style={styles.input} placeholder="Paste a product link" value={productUrl} onChangeText={setProductUrl} autoCapitalize="none" />
+      <TextInput
+        style={styles.input}
+        placeholder="Paste a product link"
+        value={productUrl}
+        onChangeText={setProductUrl}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="url"
+        testID="product-link"
+      />
       <Button title="Try it on" onPress={run} disabled={busy || !productUrl} />
       {busy && <ActivityIndicator />}
       {error && <Text style={styles.error}>{error}</Text>}
-      {result && <Image source={{ uri: result.imageUrl }} style={styles.preview} />}
+      {result && (
+        <Image
+          source={{ uri: result.imageUrl }}
+          style={styles.preview}
+          accessibilityLabel="You wearing the selected garment"
+        />
+      )}
+      {result &&
+        (saved ? (
+          <View style={styles.card}>
+            <Text accessibilityRole="text">Saved “{saved.name}”</Text>
+            <Link href="/looks" style={styles.link}>
+              View saved looks
+            </Link>
+          </View>
+        ) : (
+          <View style={styles.card}>
+            <Text style={styles.muted}>Name this look</Text>
+            <TextInput
+              style={styles.input}
+              value={lookName}
+              onChangeText={setLookName}
+              accessibilityLabel="Look name"
+              testID="look-name"
+            />
+            <Button title="Save look" onPress={saveLook} disabled={busy} />
+          </View>
+        ))}
+      {suggestions && <Text style={styles.heading}>Goes well with</Text>}
       {suggestions?.items.map((item) => (
         <View key={item.kind + item.title} style={styles.card}>
           <Text style={styles.muted}>{item.kind} · {item.season}</Text>
@@ -62,6 +126,8 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderColor: "#e7e2da", borderRadius: 10, padding: 12, gap: 4 },
   cardTitle: { fontWeight: "600", fontSize: 16 },
   muted: { color: "#6d675f" },
+  heading: { fontSize: 18, fontWeight: "700", marginTop: 8 },
+  link: { color: "#b4532a", fontWeight: "600", paddingVertical: 8 },
 });
 
 export default function TryOnScreen() {

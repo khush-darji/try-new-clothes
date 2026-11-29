@@ -5,7 +5,7 @@ set -euo pipefail
 media_dir="$1"; label="$2"
 [ -z "${JIRA_API_TOKEN:-}" ] && { echo "JIRA_API_TOKEN not set; skipping Jira"; exit 0; }
 shopt -s nullglob
-files=("$media_dir"/*.png "$media_dir"/*.webm)
+files=("$media_dir"/*.png "$media_dir"/*.webm "$media_dir"/*.mp4)
 [ ${#files[@]} -eq 0 ] && exit 0
 for key in $(node .github/scripts/jira.mjs keys); do
   node .github/scripts/jira.mjs attach "$key" "${files[@]}"
@@ -15,7 +15,7 @@ for key in $(node .github/scripts/jira.mjs keys); do
     [ -n "${DEST:-}" ] && echo "Media: https://github.com/${REPO}/tree/pr-media/${DEST}"
     echo
     for f in "$media_dir"/*.png; do echo "!$(basename "$f")|thumbnail!"; done
-    for f in "$media_dir"/*.webm; do echo "* [^$(basename "$f")]"; done
+    for f in "$media_dir"/*.webm "$media_dir"/*.mp4; do echo "* [^$(basename "$f")]"; done
   } > /tmp/jira-comment.txt
   node .github/scripts/jira.mjs comment "$key" /tmp/jira-comment.txt
 done
