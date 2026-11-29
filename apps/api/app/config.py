@@ -7,6 +7,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file="../../.env", extra="ignore")
 
+    database_url: str = "postgresql+asyncpg://tnc:tnc@localhost:5432/tnc"
+    # "null" disables connection pooling (used by tests, which run each request on a fresh event loop).
+    database_pool: Literal["queue", "null"] = "queue"
+    # Until auth lands (TNC-11) every request acts as this local development user.
+    dev_user_id: str = "00000000-0000-4000-8000-000000000001"
+
     tryon_provider: Literal["mock", "vertex"] = "mock"
     google_cloud_project: str | None = None
     google_cloud_location: str = "us-central1"

@@ -1,0 +1,23 @@
+# Local infrastructure. Start with: docker compose up -d db
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: tnc-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tnc
+      POSTGRES_PASSWORD: tnc
+      POSTGRES_DB: tnc
+    ports:
+      - "5432:5432"
+    volumes:
+      - tnc-db-data:/var/lib/postgresql/data
+      - ./infra/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tnc -d tnc"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  tnc-db-data:

@@ -1,0 +1,151 @@
+"""Data access for the API. Every query is scoped to the acting user."""
+
+import uuid
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app import models
+from app.db import tables as t
+
+
+class NotFoundError(Exception):
+    pass
+
+
+def parse_ids(raw: list[str]) -> list[uuid.UUID]:
+    try:
+        return [uuid.UUID(r) for r in raw]
+    except ValueError as e:
+        raise NotFoundError("Unknown id") from e
+
+
+# ---------- mapping ORM -> API models ----------
+
+def garment_out(g: t.Garment) -> models.Garment:
+    price = (
+        models.Price(amount=float(g.price_amount), currency=g.price_currency)
+        if g.price_amount is not None and g.price_currency
+        else None
+    )
+    return models.Garment(
+        id=str(g.id), category=g.category, title=g.title, imageUrl=g.image_url, productUrl=g.product_url,
+        brand=g.brand, price=price, colors=list(g.colors),
+    )
+
+
+def try_on_out(r: t.TryOnResult) -> models.TryOnResult:
+    return models.TryOnResult(
+        id=str(r.id), imageUrl=r.image_url, request=models.TryOnRequest(**r.request),
+        identityScore=r.identity_score, createdAt=r.created_at.isoformat(),
+    )
+
+
+def look_out(look: t.SavedLook) -> models.SavedLook:
+    latest = look.exports[0] if look.exports else None
+    return models.SavedLook(
+        id=str(look.id),
+        name=look.name,
+        garmentIds=[str(g.garment_id) for g in look.garments],
+        tryOnResultIds=[str(r.try_on_result_id) for r in look.try_ons],
+        suggestions=[models.SuggestionItem(**s) for s in look.suggestions],
+        export=models.LookExport(glbUrl=latest.glb_url, usdzUrl=latest.usdz_url, status=latest.status)
+        if latest
+        else None,
+        createdAt=look.created_at.isoformat(),
+    )
+
+
+# ---------- garments ----------
+
+async def add_garment(session: AsyncSession, user_id: uuid.UUID, g: models.Garment) -> t.Garment:
+    row = t.Garment(
+        user_id=user_id, category=g.category, title=g.title, image_url=g.imageUrl, product_url=g.productUrl,
+        brand=g.brand, colors=g.colors,
+        price_amount=Decimal(str(g.price.amount)) if g.price else None,
+        price_currency=g.price.currency.upper()[:3] if g.price else None,
+    )
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    return row
+
+
+async def get_garments(session: AsyncSession, user_id: uuid.UUID, ids: list[str]) -> list[t.Garment]:
+    """Return the user's garments in the requested order; raise if any id is unknown."""
+    wanted = parse_ids(ids)
+    rows = (
+        await session.scalars(select(t.Garment).where(t.Garment.user_id == user_id, t.Garment.id.in_(wanted)))
+    ).all()
+    by_id = {r.id: r for r in rows}
+    if len(by_id) != len(set(wanted)):
+        raise NotFoundError("Unknown garment id(s)")
+    return [by_id[i] for i in wanted]
+
+
+# ---------- try-on ----------
+
+async def add_try_on(
+    session: AsyncSession, user_id: uuid.UUID, req: models.TryOnRequest, garments: list[t.Garment],
+    image_url: str, identity_score: float,
+) -> t.TryOnResult:
+    photo_id: uuid.UUID | None = None
+    try:  # personPhotoId becomes a real photo once uploads land (TNC-12)
+        candidate = uuid.UUID(req.personPhotoId)
+        owned = await session.scalar(
+            select(t.PersonPhoto.id).where(t.PersonPhoto.id == candidate, t.PersonPhoto.user_id == user_id)
+        )
+        photo_id = owned
+    except ValueError:
+        pass
+    row = t.TryOnResult(
+        user_id=user_id, person_photo_id=photo_id, image_url=image_url, pose=req.pose, makeup=req.makeup,
+        identity_score=identity_score, request=req.model_dump(),
+        garments=[t.TryOnResultGarment(garment_id=g.id, position=i) for i, g in enumerate(garments)],
+    )
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    return row
+
+
+# ---------- saved looks ----------
+
+async def list_looks(session: AsyncSession, user_id: uuid.UUID) -> list[t.SavedLook]:
+    stmt = select(t.SavedLook).where(t.SavedLook.user_id == user_id).order_by(t.SavedLook.created_at.desc())
+    return list((await session.scalars(stmt)).all())
+
+
+async def add_look(session: AsyncSession, user_id: uuid.UUID, body: models.SavedLookIn) -> t.SavedLook:
+    garments = await get_garments(session, user_id, body.garmentIds)
+    try_on_ids = parse_ids(body.tryOnResultIds)
+    if try_on_ids:
+        found = set(
+            (
+                await session.scalars(
+                    select(t.TryOnResult.id).where(
+                        t.TryOnResult.user_id == user_id, t.TryOnResult.id.in_(try_on_ids)
+                    )
+                )
+            ).all()
+        )
+        if found != set(try_on_ids):
+            raise NotFoundError("Unknown try-on result id(s)")
+
+    look = t.SavedLook(
+        user_id=user_id,
+        name=body.name,
+        suggestions=[s.model_dump() for s in body.suggestions],
+        garments=[t.SavedLookGarment(garment_id=g.id, position=i) for i, g in enumerate(garments)],
+        try_ons=[t.SavedLookTryOn(try_on_result_id=i) for i in dict.fromkeys(try_on_ids)],
+    )
+    if body.export:
+        look.exports = [
+            t.LookExport(version=1, status=body.export.status, glb_url=body.export.glbUrl,
+                         usdz_url=body.export.usdzUrl)
+        ]
+    session.add(look)
+    await session.commit()
+    # Reload with relationships for the response.
+    return (await session.scalars(select(t.SavedLook).where(t.SavedLook.id == look.id))).one()

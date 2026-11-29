@@ -21,7 +21,7 @@ export default function LooksPage() {
         {looks?.map((look) => (
           <div key={look.id} className="card">
             <h3 style={{ marginTop: 0 }}>{look.name}</h3>
-            <p className="muted">{look.garmentIds.length} items · AR/VR export: {look.export?.status ?? "not started"}</p>
+            <p className="muted">{look.garmentIds.length} {look.garmentIds.length === 1 ? "item" : "items"} · AR/VR export: {look.export?.status ?? "not started"}</p>
           </div>
         ))}
       </div>

@@ -11,6 +11,8 @@ description: Use when adding features that touch more than one app in this monor
 | `apps/mobile` | Expo SDK 53 + expo-router | `npm run dev:mobile` (press i or a) |
 | `apps/api` | FastAPI, Python 3.11+ | `npm run dev:api` → http://localhost:8000/docs |
 | `packages/shared` | zod schemas, types, typed API client | imported as `@tnc/shared` |
+| Postgres 17 | Docker (`docker-compose.yml`) | `npm run db:up`, then `npm run db:migrate` |
+| `e2e` | Playwright (desktop + Pixel 7), records screenshots and video into `e2e/media/` | `npm run e2e` |
 
 ## Rules
 
@@ -19,4 +21,5 @@ description: Use when adding features that touch more than one app in this monor
 - Feature parity: a user-facing flow ships on web and mobile together, or the PR says which platform is behind and links the follow-up Jira ticket.
 - Dependencies: JS through npm workspaces (`npm i <pkg> -w @tnc/web`); for mobile, prefer `npx expo install <pkg>` from `apps/mobile` so versions match the Expo SDK. Python dependencies go in `apps/api/pyproject.toml`.
 - Configuration goes through environment variables listed in `.env.example`. Never hard-code keys.
-- Before a PR: `npm run typecheck`, then `cd apps/api && pytest && ruff check .`. CI runs the same checks.
+- Schema changes: edit `apps/api/app/db/tables.py`, then run `npm run db:revision -- "msg"` and review the migration. Never edit an applied migration.
+- Before a PR: `npm run typecheck`, then `cd apps/api && pytest && ruff check .`, then `npm run e2e`. CI runs the same checks.
