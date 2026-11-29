@@ -18,6 +18,10 @@ else
   printf '# PR media\n\nScreenshots and videos posted to pull requests by the E2E workflow.\n' > "$work/README.md"
 fi
 mkdir -p "$work/$dest" && cp "$media_dir"/* "$work/$dest/"
+# This branch holds only media. Vercel builds every pushed branch from the project's Root Directory
+# (apps/web), so tell it to skip this branch entirely instead of failing on a missing directory.
+mkdir -p "$work/apps/web"
+printf '{\n  "git": { "deploymentEnabled": false },\n  "ignoreCommand": "exit 0"\n}\n' > "$work/apps/web/vercel.json"
 git -C "$work" add -A
 git -C "$work" "${bot[@]}" commit -q -m "media: PR #${PR_NUMBER} @ ${HEAD_SHA:0:7}" || true
 for _ in 1 2 3; do
