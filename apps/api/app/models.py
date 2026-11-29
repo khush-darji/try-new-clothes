@@ -1,0 +1,106 @@
+"""Pydantic mirrors of packages/shared/src/schemas.ts. Keep both in sync."""
+
+from datetime import UTC, datetime
+from typing import Literal
+from uuid import uuid4
+
+from pydantic import BaseModel, Field, HttpUrl
+
+GarmentCategory = Literal["top", "bottom", "dress", "outerwear", "shoes", "accessory"]
+Season = Literal["summer", "winter", "spring", "autumn", "all"]
+Pose = Literal["original", "standing-front", "standing-3q", "walking", "sitting", "custom"]
+SuggestionKind = Literal["bottom", "top", "outerwear", "shoes", "accessory", "hairstyle", "full-outfit"]
+
+
+def _id() -> str:
+    return uuid4().hex
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+class GarmentSourceUpload(BaseModel):
+    kind: Literal["upload"]
+    imageUrl: HttpUrl
+
+
+class GarmentSourceLink(BaseModel):
+    kind: Literal["link"]
+    productUrl: HttpUrl
+
+
+GarmentSource = GarmentSourceUpload | GarmentSourceLink
+
+
+class Price(BaseModel):
+    amount: float
+    currency: str
+
+
+class Garment(BaseModel):
+    id: str = Field(default_factory=_id)
+    category: GarmentCategory = "top"
+    title: str | None = None
+    imageUrl: str
+    productUrl: str | None = None
+    brand: str | None = None
+    price: Price | None = None
+    colors: list[str] = []
+
+
+class TryOnRequest(BaseModel):
+    personPhotoId: str
+    garmentIds: list[str] = Field(min_length=1)
+    pose: Pose = "original"
+    makeup: Literal["none", "light"] = "none"
+
+
+class TryOnResult(BaseModel):
+    id: str = Field(default_factory=_id)
+    imageUrl: str
+    request: TryOnRequest
+    identityScore: float = Field(ge=0, le=1)
+    createdAt: str = Field(default_factory=_now)
+
+
+class Link(BaseModel):
+    label: str
+    url: str
+
+
+class SuggestionItem(BaseModel):
+    kind: SuggestionKind
+    title: str
+    reason: str
+    season: Season
+    colors: list[str]
+    links: list[Link]
+
+
+class OutfitSuggestions(BaseModel):
+    anchorGarmentId: str
+    items: list[SuggestionItem]
+
+
+class SuggestRequest(BaseModel):
+    garmentId: str
+
+
+class LookExport(BaseModel):
+    glbUrl: str | None = None
+    usdzUrl: str | None = None
+    status: Literal["pending", "ready", "failed"] = "pending"
+
+
+class SavedLookIn(BaseModel):
+    name: str
+    garmentIds: list[str]
+    tryOnResultIds: list[str]
+    suggestions: list[SuggestionItem] = []
+    export: LookExport | None = None
+
+
+class SavedLook(SavedLookIn):
+    id: str = Field(default_factory=_id)
+    createdAt: str = Field(default_factory=_now)

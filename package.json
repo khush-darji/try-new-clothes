@@ -1,0 +1,29 @@
+{
+  "name": "try-new-clothes",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Virtual try-on + outfit stylist for web and mobile",
+  "packageManager": "npm@10.9.7",
+  "workspaces": [
+    "apps/web",
+    "apps/mobile",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:web": "npm run dev -w @tnc/web",
+    "dev:mobile": "npm run start -w @tnc/mobile",
+    "dev:api": "cd apps/api && uvicorn app.main:app --reload --port 8000",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.3",
+    "typescript": "~5.8.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

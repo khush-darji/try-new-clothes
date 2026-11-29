@@ -1,0 +1,33 @@
+# Try New Clothes
+
+Users upload their own photos, add clothes (a photo or a product link), see the clothes on themselves, get matching suggestions (bottoms, summer and winter layers, shoes, hairstyles, accessories, with shop links), and save looks for later AR/VR rendering. The product ships as a web app and a mobile app.
+
+## Product invariants (never break)
+- The user's **face stays as it is**. Light makeup is the only allowed change.
+- **Pose may change; body size and shape may not.**
+- User photos and body data are private. Never log them, commit them, or send them to services other than the configured providers.
+
+## Layout
+- `apps/web`: Next.js 15 · `apps/mobile`: Expo SDK 53 · `apps/api`: FastAPI · `packages/shared`: zod schemas and API client
+- Architecture: `docs/architecture.md`
+
+## Skills (in `.claude/skills/`)
+- `virtual-try-on`: try-on pipeline, identity and body locks
+- `outfit-stylist`: pairing suggestions (Claude vision and structured output)
+- `garment-ingestion`: product links and uploads → Garment
+- `look-export-ar-vr`: saved looks, GLB/USDZ export
+- `monorepo-dev`: running the stack, keeping TS and Python models in sync
+- `jira-github-flow`: Jira TNC ticket → branch → PR into main
+
+User-level skills that also apply: `react`, `node`, `fastapi-expert`, `python-pro`, `python-testing-patterns`, `gcp-vertexai`, `cloud-gcp`, `postgresql-table-design`, `api-designer`, `ci-cd`, `ui-ux-pro-max`, `playwright`.
+
+## Workflow
+- Jira project **TNC** (khushdarji.atlassian.net), GitHub `khush-darji/try-new-clothes`. Follow `jira-github-flow`.
+- Commits and PRs are authored as Khush Darji. **No AI or assistant attribution** (no `Co-Authored-By`, no "Generated with") in commits or PR descriptions.
+- Never push to `main` directly. Every change goes through a PR.
+
+## Checks
+```
+npm run typecheck
+cd apps/api && pytest && ruff check .
+```

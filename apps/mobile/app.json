@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Try New Clothes",
+    "slug": "try-new-clothes",
+    "scheme": "trynewclothes",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Pick your photos and garment photos to try clothes on.",
+          "cameraPermission": "Take a photo of yourself or a garment to try it on."
+        }
+      ]
+    ],
+    "ios": { "bundleIdentifier": "com.khushdarji.trynewclothes", "supportsTablet": true },
+    "android": { "package": "com.khushdarji.trynewclothes" },
+    "experiments": { "typedRoutes": true }
+  }
+}
