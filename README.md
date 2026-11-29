@@ -43,7 +43,7 @@ npm run dev:mobile              # Expo dev server
 
 ## Database
 
-- Schema lives in `apps/api/app/db/tables.py`; migrations in `apps/api/alembic/versions/`.
+- Schema lives in `apps/api/app/db/tables.py`; migrations in `apps/api/migrations/versions/`.
 - New migration: change `tables.py`, then `npm run db:revision -- "describe change"` and review the generated file.
 - `npm run db:psql` opens a psql shell. `docker compose down -v` wipes the local data.
 - Tests run against `tnc_test` and apply the real migrations first.

@@ -12,12 +12,12 @@ os.environ["ANTHROPIC_API_KEY"] = ""  # never call the real stylist from tests
 os.environ["TRYON_PROVIDER"] = "mock"
 
 import pytest
+from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from alembic import command
 from app import deps
 from app.db.tables import Base
 from app.main import app
