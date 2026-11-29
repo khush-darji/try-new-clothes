@@ -20,11 +20,11 @@ export const Season = z.enum(["summer", "winter", "spring", "autumn", "all"]);
 export const Garment = z.object({
   id: z.string(),
   category: GarmentCategory,
-  title: z.string().optional(),
+  title: z.string().nullable(),
   imageUrl: z.string().url(),
-  productUrl: z.string().url().optional(),
-  brand: z.string().optional(),
-  price: z.object({ amount: z.number(), currency: z.string() }).optional(),
+  productUrl: z.string().url().nullable(),
+  brand: z.string().nullable(),
+  price: z.object({ amount: z.number(), currency: z.string() }).nullable(),
   colors: z.array(z.string()).default([]),
 });
 
@@ -90,6 +90,13 @@ export const OutfitSuggestions = z.object({
   items: z.array(SuggestionItem),
 });
 
+/** Latest AR/VR export of a saved look. */
+export const LookExport = z.object({
+  glbUrl: z.string().url().nullable(),
+  usdzUrl: z.string().url().nullable(),
+  status: z.enum(["pending", "ready", "failed"]),
+});
+
 /** A saved look — everything needed to re-render later, including AR/VR export assets. */
 export const SavedLook = z.object({
   id: z.string(),
@@ -98,14 +105,24 @@ export const SavedLook = z.object({
   tryOnResultIds: z.array(z.string()),
   suggestions: z.array(SuggestionItem),
   /** glTF/GLB asset for AR (Quick Look / Scene Viewer) and VR (WebXR). Filled by the export job. */
-  export: z
-    .object({
-      glbUrl: z.string().url().optional(),
-      usdzUrl: z.string().url().optional(),
-      status: z.enum(["pending", "ready", "failed"]),
-    })
-    .optional(),
+  export: LookExport.nullable(),
   createdAt: z.string(),
+});
+
+/** Body for POST /looks (suggestions and export are optional when saving). */
+export const SavedLookInput = SavedLook.omit({ id: true, createdAt: true }).extend({
+  suggestions: z.array(SuggestionItem).default([]),
+  export: LookExport.partial({ glbUrl: true, usdzUrl: true }).nullable().optional(),
+});
+
+/** Body for POST /suggestions. */
+export const SuggestRequest = z.object({ garmentId: z.string() });
+
+/** GET /me: the acting user. */
+export const Me = z.object({
+  id: z.string(),
+  email: z.string().nullable(),
+  authMode: z.enum(["dev", "clerk"]),
 });
 
 export type GarmentSource = z.infer<typeof GarmentSource>;
@@ -118,4 +135,8 @@ export type TryOnRequest = z.infer<typeof TryOnRequest>;
 export type TryOnResult = z.infer<typeof TryOnResult>;
 export type SuggestionItem = z.infer<typeof SuggestionItem>;
 export type OutfitSuggestions = z.infer<typeof OutfitSuggestions>;
+export type LookExport = z.infer<typeof LookExport>;
 export type SavedLook = z.infer<typeof SavedLook>;
+export type SavedLookInput = z.input<typeof SavedLookInput>;
+export type SuggestRequest = z.infer<typeof SuggestRequest>;
+export type Me = z.infer<typeof Me>;

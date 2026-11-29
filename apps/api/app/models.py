@@ -4,12 +4,20 @@ from datetime import UTC, datetime
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel as _PydanticBase
+from pydantic import ConfigDict, Field, HttpUrl
 
 GarmentCategory = Literal["top", "bottom", "dress", "outerwear", "shoes", "accessory"]
 Season = Literal["summer", "winter", "spring", "autumn", "all"]
 Pose = Literal["original", "standing-front", "standing-3q", "walking", "sitting", "custom"]
 SuggestionKind = Literal["bottom", "top", "outerwear", "shoes", "accessory", "hairstyle", "full-outfit"]
+
+
+class BaseModel(_PydanticBase):
+    """Base for API models. In response (serialization) schemas, fields with defaults are always
+    present, so OpenAPI marks them required; this keeps the TS contract check strict."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
 
 def _id() -> str:

@@ -1,0 +1,5 @@
+# Maestro mobile e2e (TNC-43). Run: npm run e2e:mobile  (needs a running Android emulator + Maestro)
+flows:
+  - "*.yaml"
+excludeTags:
+  - subflow

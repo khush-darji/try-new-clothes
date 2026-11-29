@@ -1,0 +1,893 @@
+{
+  "components": {
+    "schemas": {
+      "Garment": {
+        "properties": {
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "category": {
+            "default": "top",
+            "enum": [
+              "top",
+              "bottom",
+              "dress",
+              "outerwear",
+              "shoes",
+              "accessory"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "colors": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Colors",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "imageUrl": {
+            "title": "Imageurl",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Price"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Producturl"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "title",
+          "imageUrl",
+          "productUrl",
+          "brand",
+          "price",
+          "colors"
+        ],
+        "title": "Garment",
+        "type": "object"
+      },
+      "GarmentSourceLink": {
+        "properties": {
+          "kind": {
+            "const": "link",
+            "title": "Kind",
+            "type": "string"
+          },
+          "productUrl": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "title": "Producturl",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "productUrl"
+        ],
+        "title": "GarmentSourceLink",
+        "type": "object"
+      },
+      "GarmentSourceUpload": {
+        "properties": {
+          "imageUrl": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "title": "Imageurl",
+            "type": "string"
+          },
+          "kind": {
+            "const": "upload",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "imageUrl"
+        ],
+        "title": "GarmentSourceUpload",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Link": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "Link",
+        "type": "object"
+      },
+      "LookExport-Input": {
+        "properties": {
+          "glbUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Glburl"
+          },
+          "status": {
+            "default": "pending",
+            "enum": [
+              "pending",
+              "ready",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "usdzUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usdzurl"
+          }
+        },
+        "title": "LookExport",
+        "type": "object"
+      },
+      "LookExport-Output": {
+        "properties": {
+          "glbUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Glburl"
+          },
+          "status": {
+            "default": "pending",
+            "enum": [
+              "pending",
+              "ready",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "usdzUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usdzurl"
+          }
+        },
+        "required": [
+          "glbUrl",
+          "usdzUrl",
+          "status"
+        ],
+        "title": "LookExport",
+        "type": "object"
+      },
+      "Me": {
+        "properties": {
+          "authMode": {
+            "enum": [
+              "dev",
+              "clerk"
+            ],
+            "title": "Authmode",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "authMode"
+        ],
+        "title": "Me",
+        "type": "object"
+      },
+      "OutfitSuggestions": {
+        "properties": {
+          "anchorGarmentId": {
+            "title": "Anchorgarmentid",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "anchorGarmentId",
+          "items"
+        ],
+        "title": "OutfitSuggestions",
+        "type": "object"
+      },
+      "Price": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "number"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "Price",
+        "type": "object"
+      },
+      "SavedLook": {
+        "properties": {
+          "createdAt": {
+            "title": "Createdat",
+            "type": "string"
+          },
+          "export": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LookExport-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "garmentIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Garmentids",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "suggestions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SuggestionItem"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          },
+          "tryOnResultIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tryonresultids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "garmentIds",
+          "tryOnResultIds",
+          "suggestions",
+          "export",
+          "id",
+          "createdAt"
+        ],
+        "title": "SavedLook",
+        "type": "object"
+      },
+      "SavedLookIn": {
+        "properties": {
+          "export": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LookExport-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "garmentIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Garmentids",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "suggestions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SuggestionItem"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          },
+          "tryOnResultIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tryonresultids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "garmentIds",
+          "tryOnResultIds"
+        ],
+        "title": "SavedLookIn",
+        "type": "object"
+      },
+      "SuggestRequest": {
+        "properties": {
+          "garmentId": {
+            "title": "Garmentid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "garmentId"
+        ],
+        "title": "SuggestRequest",
+        "type": "object"
+      },
+      "SuggestionItem": {
+        "properties": {
+          "colors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Colors",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "bottom",
+              "top",
+              "outerwear",
+              "shoes",
+              "accessory",
+              "hairstyle",
+              "full-outfit"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "season": {
+            "enum": [
+              "summer",
+              "winter",
+              "spring",
+              "autumn",
+              "all"
+            ],
+            "title": "Season",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "reason",
+          "season",
+          "colors",
+          "links"
+        ],
+        "title": "SuggestionItem",
+        "type": "object"
+      },
+      "TryOnRequest-Input": {
+        "properties": {
+          "garmentIds": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Garmentids",
+            "type": "array"
+          },
+          "makeup": {
+            "default": "none",
+            "enum": [
+              "none",
+              "light"
+            ],
+            "title": "Makeup",
+            "type": "string"
+          },
+          "personPhotoId": {
+            "title": "Personphotoid",
+            "type": "string"
+          },
+          "pose": {
+            "default": "original",
+            "enum": [
+              "original",
+              "standing-front",
+              "standing-3q",
+              "walking",
+              "sitting",
+              "custom"
+            ],
+            "title": "Pose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "personPhotoId",
+          "garmentIds"
+        ],
+        "title": "TryOnRequest",
+        "type": "object"
+      },
+      "TryOnRequest-Output": {
+        "properties": {
+          "garmentIds": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Garmentids",
+            "type": "array"
+          },
+          "makeup": {
+            "default": "none",
+            "enum": [
+              "none",
+              "light"
+            ],
+            "title": "Makeup",
+            "type": "string"
+          },
+          "personPhotoId": {
+            "title": "Personphotoid",
+            "type": "string"
+          },
+          "pose": {
+            "default": "original",
+            "enum": [
+              "original",
+              "standing-front",
+              "standing-3q",
+              "walking",
+              "sitting",
+              "custom"
+            ],
+            "title": "Pose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "personPhotoId",
+          "garmentIds",
+          "pose",
+          "makeup"
+        ],
+        "title": "TryOnRequest",
+        "type": "object"
+      },
+      "TryOnResult": {
+        "properties": {
+          "createdAt": {
+            "title": "Createdat",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "identityScore": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Identityscore",
+            "type": "number"
+          },
+          "imageUrl": {
+            "title": "Imageurl",
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/TryOnRequest-Output"
+          }
+        },
+        "required": [
+          "id",
+          "imageUrl",
+          "request",
+          "identityScore",
+          "createdAt"
+        ],
+        "title": "TryOnResult",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Try New Clothes API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/garments": {
+      "post": {
+        "operationId": "create_garment_garments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/GarmentSourceUpload"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GarmentSourceLink"
+                  }
+                ],
+                "title": "Source"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Garment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Garment"
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/looks": {
+      "get": {
+        "operationId": "list_looks_looks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SavedLook"
+                  },
+                  "title": "Response List Looks Looks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Looks"
+      },
+      "post": {
+        "operationId": "save_look_looks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedLookIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedLook"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Look"
+      }
+    },
+    "/me": {
+      "get": {
+        "operationId": "me_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Me"
+      }
+    },
+    "/suggestions": {
+      "post": {
+        "operationId": "suggestions_suggestions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutfitSuggestions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suggestions"
+      }
+    },
+    "/try-on": {
+      "post": {
+        "operationId": "try_on_try_on_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TryOnRequest-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TryOnResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Try On"
+      }
+    }
+  }
+}

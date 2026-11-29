@@ -3,13 +3,13 @@ import { createPageObjects } from "@clerk/testing/playwright/unstable";
 import type { Page } from "@playwright/test";
 import { TEST_USERS } from "./clerk-users";
 import { expect, shot, test } from "./media";
+import { API_URL } from "./env";
 
 /**
  * Real sign-in against Clerk (runs only with E2E_AUTH=clerk and Clerk dev keys).
  * Covers TNC-11: protected pages, email-code sign-in, API calls with the session token,
  * per-user data isolation, and sign-out.
  */
-const API_URL = process.env.E2E_API_URL ?? "http://localhost:8000";
 
 async function signInWithEmailCode(page: Page, email: string) {
   await setupClerkTestingToken({ page });

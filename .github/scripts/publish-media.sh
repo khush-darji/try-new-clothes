@@ -18,6 +18,10 @@ else
   printf '# PR media\n\nScreenshots and videos posted to pull requests by the E2E workflow.\n' > "$work/README.md"
 fi
 mkdir -p "$work/$dest" && cp "$media_dir"/* "$work/$dest/"
+# This branch holds only media. Vercel builds every pushed branch from the project's Root Directory
+# (apps/web), so tell it to skip this branch entirely instead of failing on a missing directory.
+mkdir -p "$work/apps/web"
+printf '{\n  "git": { "deploymentEnabled": false },\n  "ignoreCommand": "exit 0"\n}\n' > "$work/apps/web/vercel.json"
 git -C "$work" add -A
 git -C "$work" "${bot[@]}" commit -q -m "media: PR #${PR_NUMBER} @ ${HEAD_SHA:0:7}" || true
 for _ in 1 2 3; do
@@ -36,7 +40,7 @@ shopt -s nullglob
   echo "Recorded by the Playwright e2e suite against Postgres + API + web."
   echo
   echo "### Videos"
-  for f in *.webm; do echo "- [${f}](${raw}/${f})"; done
+  for f in *.webm *.mp4; do echo "- [${f}](${raw}/${f})"; done
   echo
   echo "### Screenshots"
   echo
@@ -47,13 +51,15 @@ shopt -s nullglob
     [ -f "$m" ] && right="<img src=\"${raw}/${m}?raw=true\" width=\"260\">"
     echo "| <img src=\"${raw}/${f}?raw=true\" width=\"520\"><br>\`${f#desktop-}\` | ${right} |"
   done
-  others=( $(ls *.png | grep -vE '^(desktop|mobile)-' || true) )
-  if [ ${#others[@]} -gt 0 ]; then
+  section() {  # section <title> <prefix> <width>
+    local files=( $(ls "$2"*.png 2>/dev/null || true) )
+    [ ${#files[@]} -eq 0 ] && return
+    echo; echo "### $1"; echo
+    for f in "${files[@]}"; do echo "<img src=\"${raw}/${f}?raw=true\" width=\"$3\"> "; done
     echo
-    echo "### Sign-in (real Clerk)"
-    echo
-    for f in "${others[@]}"; do echo "<img src=\"${raw}/${f}?raw=true\" width=\"520\"><br>\`${f}\`<br>"; done
-  fi
+  }
+  section "Sign-in (real Clerk)" "auth-" 520
+  section "Android app (Maestro on an emulator)" "app-android-" 240
   echo
   echo "Playwright report and all files: [workflow run](${RUN_URL})"
 } > "$work/comment.md"

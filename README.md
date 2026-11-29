@@ -67,6 +67,7 @@ The API verifies Clerk session tokens (RS256, issuer, expiry, `azp`) and maps ea
 | When | What | Setup needed |
 |---|---|---|
 | PR opened or updated, push to main | `e2e.yml` runs the Playwright e2e suite (fails the PR on broken flows), posts screenshots and video on the PR, and attaches them to the Jira ticket | Jira part: secrets `JIRA_USER_EMAIL`, `JIRA_API_TOKEN` |
+| Same | `e2e-mobile` job: Maestro flows on an Android emulator (product link → try-on → suggestions → save look), with screenshots and a screen recording | none |
 | Same | `e2e-auth` job: real Clerk sign-in e2e (redirects, email-code sign-in, per-user data, sign-out) | Secrets `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` from a Clerk **development** instance; skipped until set |
 | PR opened or updated | Vercel preview deployment of `apps/web` | Vercel project linked to this repo, root directory `apps/web` |
 | PR merged into main | `jira-on-merge.yml` moves `TNC-<n>` (from the PR title or branch) to Done | Same Jira secrets |
@@ -77,6 +78,21 @@ The API verifies Clerk session tokens (RS256, issuer, expiry, `azp`) and maps ea
 npm run typecheck
 cd apps/api && pytest && ruff check .
 npm run build -w @tnc/web && npm run e2e
+```
+
+Mobile e2e locally (Maestro on the Android emulator):
+```bash
+curl -fsSL "https://get.maestro.mobile.dev" | bash      # one-time Maestro install
+~/Library/Android/sdk/emulator/emulator -avd Pixel_8 &  # start an emulator
+npm run db:up && npm run db:migrate && npm run dev:api  # API on :8000 (dev auth)
+python3 -m http.server 8099 --directory e2e/fixtures/shop &   # fixture shop
+npm run e2e:mobile                                      # screenshots + recording in e2e/media
+```
+
+Contract between the API and the TypeScript models:
+```bash
+npm run contract:update   # after changing API models: refresh packages/shared/openapi.json
+npm run contract          # check zod schemas match the API (CI runs this)
 ```
 
 Real sign-in e2e locally (needs Clerk dev keys in your shell; the web build must use them too):

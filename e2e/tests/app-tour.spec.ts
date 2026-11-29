@@ -1,6 +1,6 @@
 import { expect, shot, test } from "./media";
+import { API_URL } from "./env";
 
-const API_URL = process.env.E2E_API_URL ?? "http://localhost:8000";
 
 test("home page explains the flow", async ({ page }, testInfo) => {
   await page.goto("/");

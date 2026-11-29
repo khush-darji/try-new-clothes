@@ -40,7 +40,12 @@ User-level skills that also apply: `react`, `node`, `fastapi-expert`, `python-pr
 - Every feature or bug-fix PR adds or updates Playwright e2e tests (`e2e/tests/`) for the user-visible behaviour it changes. A feature isn't done until an automated test proves it, so nobody has to re-test it by hand.
 - Extend `e2e/tests/walkthrough.spec.ts` (the reviewers' video) for new screens or flows, and add `shot()` screenshots.
 - Sign-in flows go in `e2e/tests/auth.spec.ts` (real Clerk, `E2E_AUTH=clerk`); everything else runs in dev-auth mode.
+- Mobile screens get Maestro flows in `apps/mobile/.maestro/` (run on an Android emulator in CI by the `e2e-mobile` job; locally `npm run e2e:mobile`).
 - API behaviour also gets pytest coverage in `apps/api/tests/`.
+
+## API ↔ TypeScript contract
+- `packages/shared/openapi.json` is a committed snapshot of the API spec. After changing API models, run `npm run contract:update` and commit it (a pytest fails if it's stale).
+- `npm run contract` checks the zod schemas in `packages/shared/src/schemas.ts` against that snapshot: fields, required/optional, nullability, enums. CI runs it.
 - CI (`.github/workflows/e2e.yml`) runs the suite on every PR and push to main and fails the PR on any broken flow.
 
 ## Checks
@@ -48,5 +53,6 @@ User-level skills that also apply: `react`, `node`, `fastapi-expert`, `python-pr
 npm run db:up
 npm run typecheck
 cd apps/api && pytest && ruff check .
+npm run contract
 npm run build -w @tnc/web && npm run e2e
 ```

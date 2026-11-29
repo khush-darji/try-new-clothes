@@ -1,14 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import type { OutfitSuggestions, Pose, TryOnResult } from "@tnc/shared";
+import type { Garment, OutfitSuggestions, Pose, SavedLook, TryOnResult } from "@tnc/shared";
 import { useApi } from "@/lib/api";
 
 export default function TryOnPage() {
   const api = useApi();
   const [productUrl, setProductUrl] = useState("");
   const [pose, setPose] = useState<Pose>("original");
+  const [garment, setGarment] = useState<Garment | null>(null);
   const [result, setResult] = useState<TryOnResult | null>(null);
+  const [lookName, setLookName] = useState("");
+  const [saved, setSaved] = useState<SavedLook | null>(null);
   const [suggestions, setSuggestions] = useState<OutfitSuggestions | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -16,12 +20,35 @@ export default function TryOnPage() {
   async function run() {
     setBusy(true);
     setError(null);
+    setSaved(null);
     try {
       const garment = await api.ingestGarment({ kind: "link", productUrl });
+      setGarment(garment);
+      setLookName(garment.title ? `Look with ${garment.title}` : "My new look");
       // TODO(TNC): replace with the signed-in user's selected photo.
       const tryOn = await api.tryOn({ personPhotoId: "demo-person", garmentIds: [garment.id], pose, makeup: "none" });
       setResult(tryOn);
       setSuggestions(await api.suggest(garment.id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveLook() {
+    if (!garment || !result) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setSaved(
+        await api.saveLook({
+          name: lookName.trim() || "My new look",
+          garmentIds: [garment.id],
+          tryOnResultIds: [result.id],
+          suggestions: suggestions?.items ?? [],
+        }),
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -58,6 +85,20 @@ export default function TryOnPage() {
         ) : (
           <p className="muted">Your try-on will appear here.</p>
         )}
+        {result &&
+          (saved ? (
+            <p role="status">
+              Saved “{saved.name}”. <Link href="/looks">View saved looks</Link>
+            </p>
+          ) : (
+            <>
+              <label htmlFor="look-name">Look name</label>
+              <input id="look-name" value={lookName} onChange={(e) => setLookName(e.target.value)} />
+              <button className="btn" style={{ marginTop: 12 }} onClick={saveLook} disabled={busy}>
+                Save look
+              </button>
+            </>
+          ))}
       </section>
 
       {suggestions && (

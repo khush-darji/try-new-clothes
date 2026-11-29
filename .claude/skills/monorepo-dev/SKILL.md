@@ -13,10 +13,11 @@ description: Use when adding features that touch more than one app in this monor
 | `packages/shared` | zod schemas, types, typed API client | imported as `@tnc/shared` |
 | Postgres 17 | Docker (`docker-compose.yml`) | `npm run db:up`, then `npm run db:migrate` |
 | `e2e` | Playwright (desktop + Pixel 7), records screenshots and video into `e2e/media/` | `npm run e2e` |
+| `apps/mobile/.maestro` | Maestro flows on Android (Expo Go) | `npm run e2e:mobile` (emulator + Maestro installed) |
 
 ## Rules
 
-- **One contract:** `packages/shared/src/schemas.ts` is the source of truth. Mirror every change in `apps/api/app/models.py` in the same PR, and add or adjust the endpoint in `packages/shared/src/api-client.ts`.
+- **One contract:** `packages/shared/src/schemas.ts` (zod) and `apps/api/app/models.py` (pydantic) must agree. Change both in the same PR, run `npm run contract:update` to refresh `packages/shared/openapi.json`, then `npm run contract` to verify. CI enforces both.
 - Web and mobile call the API only through `createApiClient`. Never call `fetch` directly against the API.
 - Feature parity: a user-facing flow ships on web and mobile together, or the PR says which platform is behind and links the follow-up Jira ticket.
 - Dependencies: JS through npm workspaces (`npm i <pkg> -w @tnc/web`); for mobile, prefer `npx expo install <pkg>` from `apps/mobile` so versions match the Expo SDK. Python dependencies go in `apps/api/pyproject.toml`.
