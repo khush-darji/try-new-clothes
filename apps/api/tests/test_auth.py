@@ -87,3 +87,11 @@ def test_users_only_see_their_own_data(clerk_client: TestClient) -> None:
 def test_dev_mode_needs_no_token(client: TestClient) -> None:
     me = client.get("/me").json()
     assert me["authMode"] == "dev"
+
+
+def test_body_profile_is_private_to_each_user(clerk_client: TestClient) -> None:
+    a, b = bearer(token("user_a")), bearer(token("user_b"))
+    assert clerk_client.put("/me/body-profile", json={"heightCm": 180}, headers=a).status_code == 200
+    assert clerk_client.get("/me/body-profile", headers=b).json()["heightCm"] is None
+    assert clerk_client.get("/me/body-profile", headers=a).json()["heightCm"] == 180
+    assert clerk_client.get("/me/body-profile").status_code == 401

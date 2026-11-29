@@ -149,3 +149,42 @@ async def add_look(session: AsyncSession, user_id: uuid.UUID, body: models.Saved
     await session.commit()
     # Reload with relationships for the response.
     return (await session.scalars(select(t.SavedLook).where(t.SavedLook.id == look.id))).one()
+
+
+# ---------- body profile ----------
+
+def _num(v: Decimal | None) -> float | None:
+    return float(v) if v is not None else None
+
+
+def body_profile_out(row: t.BodyProfile | None) -> models.BodyProfile:
+    if row is None:
+        return models.BodyProfile()
+    return models.BodyProfile(
+        heightCm=_num(row.height_cm),
+        measurements=models.BodyMeasurements(
+            chestCm=_num(row.chest_cm), waistCm=_num(row.waist_cm), hipCm=_num(row.hip_cm)
+        ),
+        shapeModelUrl=row.shape_model_url,
+        updatedAt=row.updated_at.isoformat(),
+    )
+
+
+async def get_body_profile(session: AsyncSession, user_id: uuid.UUID) -> t.BodyProfile | None:
+    return await session.get(t.BodyProfile, user_id)
+
+
+async def save_body_profile(
+    session: AsyncSession, user_id: uuid.UUID, body: models.BodyProfileIn
+) -> t.BodyProfile:
+    """Replace the user's editable measurements. shape_model_url is system-owned and kept as is."""
+    row = await session.get(t.BodyProfile, user_id) or t.BodyProfile(user_id=user_id)
+    dec = lambda v: Decimal(str(round(v, 1))) if v is not None else None
+    row.height_cm = dec(body.heightCm)
+    row.chest_cm = dec(body.measurements.chestCm)
+    row.waist_cm = dec(body.measurements.waistCm)
+    row.hip_cm = dec(body.measurements.hipCm)
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    return row

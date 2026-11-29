@@ -32,18 +32,22 @@ export const Garment = z.object({
  * Body profile captured once per user. Measurements and shape are LOCKED:
  * the try-on pipeline must never alter them (pose may change, size may not).
  */
-export const BodyProfile = z.object({
-  heightCm: z.number().positive().optional(),
-  measurements: z
-    .object({
-      chestCm: z.number().positive(),
-      waistCm: z.number().positive(),
-      hipCm: z.number().positive(),
-    })
-    .partial()
-    .optional(),
-  /** Reference to a fitted parametric body model (e.g. SMPL-X betas) used for AR/VR export. */
-  shapeModelUrl: z.string().url().optional(),
+export const BodyMeasurements = z.object({
+  chestCm: z.number().min(30).max(300).nullable(),
+  waistCm: z.number().min(30).max(300).nullable(),
+  hipCm: z.number().min(30).max(300).nullable(),
+});
+
+/** Body for PUT /me/body-profile. Every value is optional (null = not provided). */
+export const BodyProfileInput = z.object({
+  heightCm: z.number().min(50).max(272).nullable(),
+  measurements: BodyMeasurements,
+});
+
+export const BodyProfile = BodyProfileInput.extend({
+  /** Fitted parametric body model (SMPL-X) computed from photos; system-owned, never user-editable. */
+  shapeModelUrl: z.string().url().nullable(),
+  updatedAt: z.string().nullable(),
 });
 
 export const Pose = z.enum(["original", "standing-front", "standing-3q", "walking", "sitting", "custom"]);
@@ -130,6 +134,7 @@ export type GarmentCategory = z.infer<typeof GarmentCategory>;
 export type Season = z.infer<typeof Season>;
 export type Garment = z.infer<typeof Garment>;
 export type BodyProfile = z.infer<typeof BodyProfile>;
+export type BodyProfileInput = z.infer<typeof BodyProfileInput>;
 export type Pose = z.infer<typeof Pose>;
 export type TryOnRequest = z.infer<typeof TryOnRequest>;
 export type TryOnResult = z.infer<typeof TryOnResult>;

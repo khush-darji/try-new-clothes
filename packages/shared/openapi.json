@@ -1,6 +1,175 @@
 {
   "components": {
     "schemas": {
+      "BodyMeasurements-Input": {
+        "properties": {
+          "chestCm": {
+            "anyOf": [
+              {
+                "maximum": 300.0,
+                "minimum": 30.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chestcm"
+          },
+          "hipCm": {
+            "anyOf": [
+              {
+                "maximum": 300.0,
+                "minimum": 30.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hipcm"
+          },
+          "waistCm": {
+            "anyOf": [
+              {
+                "maximum": 300.0,
+                "minimum": 30.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waistcm"
+          }
+        },
+        "title": "BodyMeasurements",
+        "type": "object"
+      },
+      "BodyMeasurements-Output": {
+        "properties": {
+          "chestCm": {
+            "anyOf": [
+              {
+                "maximum": 300.0,
+                "minimum": 30.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chestcm"
+          },
+          "hipCm": {
+            "anyOf": [
+              {
+                "maximum": 300.0,
+                "minimum": 30.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hipcm"
+          },
+          "waistCm": {
+            "anyOf": [
+              {
+                "maximum": 300.0,
+                "minimum": 30.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waistcm"
+          }
+        },
+        "required": [
+          "chestCm",
+          "waistCm",
+          "hipCm"
+        ],
+        "title": "BodyMeasurements",
+        "type": "object"
+      },
+      "BodyProfile": {
+        "description": "Locked body data used by try-on and AR: pose may change, these values never do.",
+        "properties": {
+          "heightCm": {
+            "anyOf": [
+              {
+                "maximum": 272.0,
+                "minimum": 50.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heightcm"
+          },
+          "measurements": {
+            "$ref": "#/components/schemas/BodyMeasurements-Output"
+          },
+          "shapeModelUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shapemodelurl"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updatedat"
+          }
+        },
+        "required": [
+          "heightCm",
+          "measurements",
+          "shapeModelUrl",
+          "updatedAt"
+        ],
+        "title": "BodyProfile",
+        "type": "object"
+      },
+      "BodyProfileIn": {
+        "description": "What the user may edit. Everything is optional.",
+        "properties": {
+          "heightCm": {
+            "anyOf": [
+              {
+                "maximum": 272.0,
+                "minimum": 50.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heightcm"
+          },
+          "measurements": {
+            "$ref": "#/components/schemas/BodyMeasurements-Input"
+          }
+        },
+        "title": "BodyProfileIn",
+        "type": "object"
+      },
       "Garment": {
         "properties": {
           "brand": {
@@ -811,6 +980,61 @@
           }
         },
         "summary": "Me"
+      }
+    },
+    "/me/body-profile": {
+      "get": {
+        "operationId": "get_body_profile_me_body_profile_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Body Profile"
+      },
+      "put": {
+        "description": "Only the signed-in user can change their own measurements (scoped by current_user_id).",
+        "operationId": "put_body_profile_me_body_profile_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BodyProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Body Profile"
       }
     },
     "/suggestions": {

@@ -1,0 +1,21 @@
+# TNC-13: set the optional body profile on the phone and see it saved.
+appId: host.exp.exponent
+name: Save my body profile
+---
+- runFlow: subflows/open-app.yaml
+- tapOn: "My body profile"
+- assertVisible: ".*We never change your body size.*"   # part of a longer paragraph
+- tapOn:
+    id: "profile-heightCm"
+- eraseText
+- inputText: "168"
+- tapOn:
+    id: "profile-waistCm"
+- eraseText
+- inputText: "78"
+- hideKeyboard
+- tapOn: "SAVE PROFILE"   # Android uppercases Button titles
+- extendedWaitUntil:
+    visible: "Profile saved"
+    timeout: 30000
+- takeScreenshot: app-android-profile
