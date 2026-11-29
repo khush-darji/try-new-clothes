@@ -36,9 +36,17 @@ User-level skills that also apply: `react`, `node`, `fastapi-expert`, `python-pr
 - Every schema change ships with a reviewed Alembic migration; CI runs upgrade → downgrade → upgrade → `alembic check`.
 - User-owned tables cascade on user delete (privacy); every query is scoped to the acting user (`app/deps.py`).
 
+## E2E tests are mandatory
+- Every feature or bug-fix PR adds or updates Playwright e2e tests (`e2e/tests/`) for the user-visible behaviour it changes. A feature isn't done until an automated test proves it, so nobody has to re-test it by hand.
+- Extend `e2e/tests/walkthrough.spec.ts` (the reviewers' video) for new screens or flows, and add `shot()` screenshots.
+- Sign-in flows go in `e2e/tests/auth.spec.ts` (real Clerk, `E2E_AUTH=clerk`); everything else runs in dev-auth mode.
+- API behaviour also gets pytest coverage in `apps/api/tests/`.
+- CI (`.github/workflows/e2e.yml`) runs the suite on every PR and push to main and fails the PR on any broken flow.
+
 ## Checks
 ```
 npm run db:up
 npm run typecheck
 cd apps/api && pytest && ruff check .
+npm run build -w @tnc/web && npm run e2e
 ```
