@@ -14,7 +14,7 @@
   "dependencies": {
     "@clerk/clerk-expo": "^2.20.4",
     "@tnc/shared": "*",
-    "expo": "~53.0.0",
+    "expo": "~58.1.0",
     "expo-apple-authentication": "~7.2.4",
     "expo-auth-session": "~6.2.1",
     "expo-constants": "~17.1.0",
