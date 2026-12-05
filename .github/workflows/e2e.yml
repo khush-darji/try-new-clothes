@@ -8,8 +8,7 @@ name: E2E
 # ticket named in the PR title or branch.
 
 on:
-  pull_request:
-    branches: [main]
+  pull_request:   # every PR, including stacked PRs that target another feature branch
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
