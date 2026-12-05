@@ -20,7 +20,7 @@ from app.models import (
     TryOnRequest,
     TryOnResult,
 )
-from app.services import garment_ingest, stylist, tryon
+from app.services import ingest, stylist, tryon
 
 router = APIRouter()
 
@@ -59,8 +59,8 @@ async def create_garment(
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> Garment:
     try:
-        garment = await garment_ingest.ingest(source)
-    except Exception as e:  # surface ingestion failures to the client
+        garment = await ingest.ingest(source)
+    except ingest.IngestError as e:  # user-facing message, e.g. "upload a photo instead"
         raise HTTPException(422, str(e)) from e
     return repo.garment_out(await repo.add_garment(session, user_id, garment))
 

@@ -11,6 +11,7 @@ os.environ["DATABASE_POOL"] = "null"
 os.environ["ANTHROPIC_API_KEY"] = ""  # never call the real stylist from tests
 os.environ["TRYON_PROVIDER"] = "mock"
 os.environ["AUTH_MODE"] = "dev"
+os.environ.setdefault("INGEST_ALLOW_PRIVATE_HOSTS", "true")
 
 import pytest
 from alembic import command

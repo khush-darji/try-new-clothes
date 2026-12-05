@@ -1,6 +1,6 @@
 ---
 name: garment-ingestion
-description: Use when handling how users add clothes — uploaded garment photos or product page links — in apps/api/app/services/garment_ingest.py, including scraping product metadata (Open Graph, JSON-LD), extracting the product image, price, and brand, background removal, or categorising garments.
+description: Use when handling how users add clothes — uploaded garment photos or product page links — in apps/api/app/services/ingest/ (fetch.py guards, parsers.py retailer parsers), including scraping product metadata (Open Graph, JSON-LD), extracting the product image, price, and brand, background removal, or categorising garments.
 ---
 
 # Garment ingestion
