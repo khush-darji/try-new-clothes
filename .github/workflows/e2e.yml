@@ -200,13 +200,19 @@ jobs:
           (cd apps/api && nohup uvicorn app.main:app --host 0.0.0.0 --port 8000 > ../../api.log 2>&1 &)
           nohup python3 -m http.server 8099 --directory e2e/fixtures/shop > shop.log 2>&1 &
           for _ in $(seq 1 30); do curl -fs http://localhost:8000/health && break; sleep 1; done
+      - name: Free disk space for the emulator
+        # Runners ship with ~6 GB free; the emulator's userdata partition alone needs more.
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android/sdk/ndk \
+            /opt/hostedtoolcache/CodeQL "$AGENT_TOOLSDIRECTORY/CodeQL" || true
+          df -h / | tail -1
       - name: Enable KVM (hardware-accelerated emulator)
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # Android 12 "Automated Test Device" image: built for CI, boots much faster than Google APIs
-      # images and runs Expo Go fine. The booted emulator is snapshotted and cached between runs.
+      # Android 12 Google APIs image (screen capture works; the stripped "ATD" test image returned
+      # black screenshots). The booted emulator is snapshotted and cached between runs.
       - name: Cache Android emulator (AVD + boot snapshot)
         uses: actions/cache@v4
         id: avd-cache
@@ -214,16 +220,17 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-api31-aosp_atd-x86_64-pixel_6-v1
+          key: avd-api31-google_apis-x86_64-pixel_6-2g-v4
       - name: Create emulator and boot snapshot (cache miss only)
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 31
-          target: aosp_atd
+          target: google_apis
           arch: x86_64
           profile: pixel_6
           force-avd-creation: false
+          disk-size: 2048M
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
@@ -232,10 +239,11 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 31
-          target: aosp_atd
+          target: google_apis
           arch: x86_64
           profile: pixel_6
           force-avd-creation: false
+          disk-size: 2048M
           emulator-boot-timeout: 900
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true

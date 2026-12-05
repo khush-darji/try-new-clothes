@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 const clerkEnabled = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 
 // Pages that need a signed-in user. Home and the sign-in/up pages stay public.
-const isProtected = createRouteMatcher(["/try-on(.*)", "/looks(.*)"]);
+const isProtected = createRouteMatcher(["/try-on(.*)", "/looks(.*)", "/profile(.*)"]);
 
 export default clerkEnabled
   ? clerkMiddleware(async (auth, req) => {

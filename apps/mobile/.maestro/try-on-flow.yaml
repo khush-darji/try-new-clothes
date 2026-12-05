@@ -7,26 +7,34 @@ env:
 - runFlow: subflows/open-app.yaml
 - takeScreenshot: app-android-home
 
-- tapOn: "Start a try-on"
-- assertVisible: "PICK MY PHOTO"   # Android uppercases Button titles
+# Navigation taps right after launch can land before the router is ready; retry tap + check.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "Start a try-on"
+      - assertVisible: "(?i)pick my photo"   # Button titles may be uppercased on Android
 - tapOn:
     id: "product-link"
 - inputText: ${PRODUCT_URL}
-- hideKeyboard
-- tapOn: "TRY IT ON"
+# Submitting closes the keyboard. (hideKeyboard sends Back on Android and leaves the screen.)
+- pressKey: Enter
+- tapOn: "(?i)try it on"
 - extendedWaitUntil:
     visible: "Name this look"
     timeout: 60000
-- assertVisible: "Goes well with"
+# Suggestions render below the result image; scroll to them rather than asserting on-screen.
+- scrollUntilVisible:
+    element: "Goes well with"
+    direction: DOWN
 - scrollUntilVisible:
     element: "Straight-leg dark denim"
     direction: DOWN
 - takeScreenshot: app-android-try-on-result
 
 - scrollUntilVisible:
-    element: "SAVE LOOK"
+    element: "(?i)save look"
     direction: UP
-- tapOn: "SAVE LOOK"
+- tapOn: "(?i)save look"
 - extendedWaitUntil:
     visible: "Saved “Look with Classic White Tee”"
     timeout: 30000

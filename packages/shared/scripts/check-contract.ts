@@ -30,6 +30,8 @@ const PAIRS: Array<[string, ZodTypeAny, string[], Dir]> = [
   ["OutfitSuggestions", S.OutfitSuggestions, ["OutfitSuggestions"], "response"],
   ["SavedLook", S.SavedLook, ["SavedLook"], "response"],
   ["Me", S.Me, ["Me"], "response"],
+  ["BodyProfile", S.BodyProfile, ["BodyProfile"], "response"],
+  ["BodyProfileInput", S.BodyProfileInput, ["BodyProfileIn"], "request"],
   ["TryOnRequest", S.TryOnRequest, ["TryOnRequest-Input"], "request"],
   ["SavedLookInput", S.SavedLookInput, ["SavedLookIn"], "request"],
   ["SuggestRequest", S.SuggestRequest, ["SuggestRequest"], "request"],

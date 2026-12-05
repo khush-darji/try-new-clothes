@@ -118,3 +118,28 @@ class Me(BaseModel):
     id: str
     email: str | None
     authMode: Literal["dev", "clerk"]
+
+
+# ---------- body profile (TNC-13) ----------
+# Ranges are sanity limits for human measurements in centimetres.
+
+
+class BodyMeasurements(BaseModel):
+    chestCm: float | None = Field(default=None, ge=30, le=300)
+    waistCm: float | None = Field(default=None, ge=30, le=300)
+    hipCm: float | None = Field(default=None, ge=30, le=300)
+
+
+class BodyProfileIn(BaseModel):
+    """What the user may edit. Everything is optional."""
+
+    heightCm: float | None = Field(default=None, ge=50, le=272)
+    measurements: BodyMeasurements = Field(default_factory=BodyMeasurements)
+
+
+class BodyProfile(BodyProfileIn):
+    """Locked body data used by try-on and AR: pose may change, these values never do."""
+
+    # Set by the system from the user's photos (SMPL-X fit, TNC-24); never editable by the user.
+    shapeModelUrl: str | None = None
+    updatedAt: str | None = None

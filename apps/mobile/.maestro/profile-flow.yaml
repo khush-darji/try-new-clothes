@@ -1,0 +1,26 @@
+# TNC-13: set the optional body profile on the phone and see it saved.
+appId: host.exp.exponent
+name: Save my body profile
+---
+- runFlow: subflows/open-app.yaml
+# Navigation taps right after launch can land before the router is ready; retry tap + check.
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "My body profile"
+      - assertVisible: ".*We never change your body size.*"   # part of a longer paragraph
+- tapOn:
+    id: "profile-heightCm"
+- eraseText
+- inputText: "168"
+- pressKey: Enter
+- tapOn:
+    id: "profile-waistCm"
+- eraseText
+- inputText: "78"
+- pressKey: Enter   # submit closes the keyboard (hideKeyboard would press Back)
+- tapOn: "(?i)save profile"
+- extendedWaitUntil:
+    visible: "Profile saved"
+    timeout: 30000
+- takeScreenshot: app-android-profile
