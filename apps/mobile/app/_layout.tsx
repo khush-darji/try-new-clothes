@@ -12,6 +12,7 @@ function AppStack() {
         <Stack.Screen name="index" options={{ title: "Try New Clothes" }} />
         <Stack.Screen name="try-on" options={{ title: "Try on" }} />
         <Stack.Screen name="looks" options={{ title: "Saved looks" }} />
+        <Stack.Screen name="wardrobe" options={{ title: "My wardrobe" }} />
         <Stack.Screen name="profile" options={{ title: "My body profile" }} />
         <Stack.Screen name="sign-in" options={{ title: "Sign in" }} />
         <Stack.Screen name="sso-callback" options={{ headerShown: false }} />

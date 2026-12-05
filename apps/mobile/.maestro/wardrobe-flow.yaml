@@ -1,0 +1,28 @@
+# TNC-18: an added garment shows up in My wardrobe, classified, and its category can be corrected.
+appId: host.exp.exponent
+name: My wardrobe lists, filters and corrects garments
+---
+- runFlow: subflows/open-app.yaml
+# Add the fixture tee through the deep link (keeps this flow independent of the others).
+- openLink: "exp://127.0.0.1:8081/--/try-on?url=http%3A%2F%2Flocalhost%3A8099%2Fwhite-tee.html"
+- extendedWaitUntil:
+    visible: "(?i)try it on"
+    timeout: 30000
+- tapOn: "(?i)try it on"
+- extendedWaitUntil:
+    visible: "Name this look"
+    timeout: 60000
+- openLink: "exp://127.0.0.1:8081/--/wardrobe"
+- extendedWaitUntil:
+    visible: "Classic White Tee"
+    timeout: 30000
+- assertVisible: "top · all seasons"
+- takeScreenshot: app-android-wardrobe
+- tapOn: "Correct details"
+- tapOn:
+    id: "set-category-outerwear"
+- tapOn:
+    id: "filter-outerwear"
+- extendedWaitUntil:
+    visible: "outerwear · all seasons"
+    timeout: 15000

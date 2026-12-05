@@ -31,6 +31,11 @@ test("walkthrough", { tag: "@video" }, async ({ page }, testInfo) => {
   await expect(page.getByRole("heading", { name })).toBeVisible();
   await pause();
 
+  // Wardrobe (TNC-18): the tee was classified automatically.
+  await page.getByRole("link", { name: "My wardrobe" }).click();
+  await expect(page.getByRole("article", { name: "Classic White Tee" }).first()).toBeVisible();
+  await pause();
+
   // Body profile (TNC-13): optional measurements that keep the user's size locked.
   await page.getByRole("link", { name: "My profile" }).click();
   await page.getByLabel(/Height \(cm\)/).fill("");

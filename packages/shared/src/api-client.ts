@@ -2,7 +2,10 @@ import type {
   BodyProfile,
   BodyProfileInput,
   Garment,
+  GarmentCategory,
+  GarmentSeason,
   GarmentSource,
+  GarmentUpdate,
   Me,
   OutfitSuggestions,
   SavedLook,
@@ -64,6 +67,12 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     getBodyProfile: () => call<BodyProfile>("/me/body-profile"),
     saveBodyProfile: (input: BodyProfileInput) =>
       call<BodyProfile>("/me/body-profile", { method: "PUT", body: JSON.stringify(input) }),
+    listGarments: (filters: { category?: GarmentCategory; season?: GarmentSeason; color?: string } = {}) => {
+      const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as Array<[string, string]>);
+      return call<Garment[]>(`/garments${q.size ? `?${q}` : ""}`);
+    },
+    updateGarment: (id: string, update: GarmentUpdate) =>
+      call<Garment>(`/garments/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(update) }),
     ingestGarment: (source: GarmentSource) =>
       call<Garment>("/garments", { method: "POST", body: JSON.stringify(source) }),
     tryOn: (req: TryOnRequest) => call<TryOnResult>("/try-on", { method: "POST", body: JSON.stringify(req) }),

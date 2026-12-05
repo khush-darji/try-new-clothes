@@ -96,3 +96,26 @@ async def fetch_html(url: str, settings: Settings) -> tuple[str, str]:
             except httpx.HTTPError as e:
                 raise IngestError("We couldn't reach that shop. Check the link, or upload a photo instead.") from e
         raise IngestError("That link redirects too many times. Paste the product page link directly.")
+
+
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
+
+
+async def fetch_image(url: str, settings: Settings) -> bytes | None:
+    """Download a garment image with the same host/robots guards; None when it can't be used."""
+    try:
+        await _check_host(url, settings)
+    except IngestError:
+        return None
+    try:
+        async with client_factory() as client, client.stream("GET", url) as res:
+            if res.status_code >= 400 or not res.headers.get("content-type", "").startswith("image/"):
+                return None
+            body = bytearray()
+            async for chunk in res.aiter_bytes():
+                body.extend(chunk)
+                if len(body) > MAX_IMAGE_BYTES:
+                    return None
+            return bytes(body)
+    except httpx.HTTPError:
+        return None

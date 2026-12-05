@@ -25,6 +25,7 @@ const errors: string[] = [];
 /** [zod schema, OpenAPI component(s), direction] */
 const PAIRS: Array<[string, ZodTypeAny, string[], Dir]> = [
   ["Garment", S.Garment, ["Garment"], "response"],
+  ["GarmentUpdate", S.GarmentUpdate, ["GarmentUpdate"], "request"],
   ["TryOnResult", S.TryOnResult, ["TryOnResult"], "response"],
   ["SuggestionItem", S.SuggestionItem, ["SuggestionItem"], "response"],
   ["OutfitSuggestions", S.OutfitSuggestions, ["OutfitSuggestions"], "response"],
