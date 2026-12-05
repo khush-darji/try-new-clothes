@@ -1,4 +1,4 @@
-import { Link } from "expo-router";
+import { Link, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Button, Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
@@ -9,7 +9,9 @@ import { useApi } from "@/lib/api";
 function TryOn() {
   const api = useApi();
   const [personUri, setPersonUri] = useState<string | null>(null);
-  const [productUrl, setProductUrl] = useState("");
+  // Deep link: trynewclothes://try-on?url=<product link> pre-fills the product link (TNC-16).
+  const params = useLocalSearchParams<{ url?: string }>();
+  const [productUrl, setProductUrl] = useState(typeof params.url === "string" ? params.url : "");
   const [garment, setGarment] = useState<Garment | null>(null);
   const [result, setResult] = useState<TryOnResult | null>(null);
   const [lookName, setLookName] = useState("");

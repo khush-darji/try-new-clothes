@@ -1,0 +1,20 @@
+# TNC-16: a product link handed to the app via deep link (e.g. from a share action) is pre-filled.
+appId: host.exp.exponent
+name: Open a product link from outside the app
+env:
+  PRODUCT_URL: "http://localhost:8099/white-tee.html"
+---
+- runFlow: subflows/open-app.yaml
+# In Expo Go, deep links use exp://<host>/--/<path>; a standalone build uses trynewclothes://try-on?url=…
+- openLink: "exp://127.0.0.1:8081/--/try-on?url=http%3A%2F%2Flocalhost%3A8099%2Fwhite-tee.html"
+- extendedWaitUntil:
+    visible: "(?i)try it on"
+    timeout: 30000
+- assertVisible:
+    id: "product-link"
+    text: "http://localhost:8099/white-tee.html"
+- tapOn: "(?i)try it on"
+- extendedWaitUntil:
+    visible: "Name this look"
+    timeout: 60000
+- takeScreenshot: app-android-shared-link

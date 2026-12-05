@@ -26,6 +26,18 @@ export class ApiError extends Error {
   }
 }
 
+/** The API's user-facing `detail` message when present, else a generic status line. */
+async function errorMessage(res: Response): Promise<string> {
+  const text = await res.text();
+  try {
+    const detail = (JSON.parse(text) as { detail?: unknown }).detail;
+    if (typeof detail === "string" && detail) return detail;
+  } catch {
+    /* not JSON */
+  }
+  return `API ${res.status}: ${text.slice(0, 200)}`;
+}
+
 /** Tiny typed client shared by web and mobile. */
 export function createApiClient(baseUrl: string, options: ApiClientOptions = {}) {
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -40,7 +52,7 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
         ...(init?.headers ?? {}),
       },
     });
-    if (!res.ok) throw new ApiError(res.status, `API ${res.status}: ${await res.text()}`);
+    if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
     return (await res.json()) as T;
   }
 
