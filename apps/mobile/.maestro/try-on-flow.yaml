@@ -8,12 +8,12 @@ env:
 - takeScreenshot: app-android-home
 
 - tapOn: "Start a try-on"
-- assertVisible: "PICK MY PHOTO"   # Android uppercases Button titles
+- assertVisible: "(?i)pick my photo"   # Button titles may be uppercased on Android
 - tapOn:
     id: "product-link"
 - inputText: ${PRODUCT_URL}
 - hideKeyboard
-- tapOn: "TRY IT ON"
+- tapOn: "(?i)try it on"
 - extendedWaitUntil:
     visible: "Name this look"
     timeout: 60000
@@ -24,9 +24,9 @@ env:
 - takeScreenshot: app-android-try-on-result
 
 - scrollUntilVisible:
-    element: "SAVE LOOK"
+    element: "(?i)save look"
     direction: UP
-- tapOn: "SAVE LOOK"
+- tapOn: "(?i)save look"
 - extendedWaitUntil:
     visible: "Saved “Look with Classic White Tee”"
     timeout: 30000

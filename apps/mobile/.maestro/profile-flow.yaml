@@ -14,7 +14,7 @@ name: Save my body profile
 - eraseText
 - inputText: "78"
 - hideKeyboard
-- tapOn: "SAVE PROFILE"   # Android uppercases Button titles
+- tapOn: "(?i)save profile"   # Button titles may be uppercased on Android
 - extendedWaitUntil:
     visible: "Profile saved"
     timeout: 30000

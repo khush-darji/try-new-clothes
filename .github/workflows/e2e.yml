@@ -220,7 +220,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-api31-aosp_atd-x86_64-pixel_6-2g-v2
+          key: avd-api31-aosp_atd-x86_64-pixel_6-2g-guestgpu-v3
       - name: Create emulator and boot snapshot (cache miss only)
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
@@ -232,7 +232,7 @@ jobs:
           force-avd-creation: false
           disk-size: 2048M
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu guest -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           script: echo "Emulator snapshot created for caching."
       - name: Run Maestro flows on an Android emulator
@@ -245,7 +245,7 @@ jobs:
           force-avd-creation: false
           disk-size: 2048M
           emulator-boot-timeout: 900
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot-save -no-window -gpu guest -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: .github/scripts/run-mobile-e2e.sh
       - uses: actions/upload-artifact@v4
