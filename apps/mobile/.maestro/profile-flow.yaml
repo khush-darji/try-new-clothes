@@ -1,6 +1,5 @@
 # TNC-13: set the optional body profile on the phone and see it saved.
 appId: host.exp.exponent
-name: Save my body profile
 ---
 - runFlow: subflows/open-app.yaml
 # Navigation taps right after launch can land before the router is ready; retry tap + check.

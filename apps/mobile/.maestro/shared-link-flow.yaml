@@ -1,6 +1,5 @@
 # TNC-16: a product link handed to the app via deep link (e.g. from a share action) is pre-filled.
 appId: host.exp.exponent
-name: Open a product link from outside the app
 env:
   PRODUCT_URL: "http://localhost:8099/white-tee.html"
 ---
