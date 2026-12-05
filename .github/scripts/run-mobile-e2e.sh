@@ -10,9 +10,6 @@ mkdir -p "$MEDIA_DIR"
 export MAESTRO_CLI_NO_ANALYTICS=1 EXPO_NO_TELEMETRY=1
 
 adb wait-for-device
-# Slow CI emulators can pop "System UI isn't responding" (ANR) dialogs over the app; don't show them.
-adb shell settings put global hide_error_dialogs 1 || true
-adb shell settings put global anr_show_background 0 || true
 # The app reaches Metro, the API and the shop on the host through adb reverse, so `localhost` works.
 for port in 8081 8000 8099; do adb reverse "tcp:$port" "tcp:$port"; done
 
