@@ -10,6 +10,10 @@ tags:
 - tapOn:
     text: "Continue"
     optional: true
+# If Android still shows an "isn't responding" dialog on a slow emulator, keep waiting.
+- tapOn:
+    text: "Wait"
+    optional: true
 - extendedWaitUntil:
     visible: "See it on you before you buy it."
     timeout: 240000   # first bundle on a CI emulator is slow
