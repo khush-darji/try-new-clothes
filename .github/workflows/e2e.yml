@@ -222,7 +222,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-api31-google_apis-x86_64-pixel_6-2g-v4
+          key: avd-api31-google_apis-x86_64-pixel_6-2g-3c-v5
       - name: Create emulator and boot snapshot (cache miss only)
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
@@ -233,6 +233,8 @@ jobs:
           profile: pixel_6
           force-avd-creation: false
           disk-size: 2048M
+          cores: 3          # 2 cores made Android's System UI stop responding under load
+          ram-size: 3072M
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
@@ -246,6 +248,8 @@ jobs:
           profile: pixel_6
           force-avd-creation: false
           disk-size: 2048M
+          cores: 3          # 2 cores made Android's System UI stop responding under load
+          ram-size: 3072M
           emulator-boot-timeout: 900
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
