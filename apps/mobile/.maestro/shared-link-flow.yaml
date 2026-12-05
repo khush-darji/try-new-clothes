@@ -5,7 +5,9 @@ env:
 ---
 # Cold-start the app straight into the deep link (a second link into a running Expo Go breaks its JS
 # runtime). In Expo Go deep links are exp://<host>/--/<path>; a standalone build uses trynewclothes://try-on?url=…
-- stopApp: host.exp.exponent
+# Wipe Expo Go's saved state: a re-opened Expo Go restores the previous flow's session, in which
+# taps are ignored. Every flow therefore starts like a first launch (the case that always passes).
+- clearState: host.exp.exponent
 - openLink: "exp://127.0.0.1:8081/--/try-on?url=http%3A%2F%2Flocalhost%3A8099%2Fwhite-tee.html"
 - tapOn:
     text: "Continue"
