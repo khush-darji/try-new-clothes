@@ -16,6 +16,7 @@ function TryOn() {
   const [result, setResult] = useState<TryOnResult | null>(null);
   const [lookName, setLookName] = useState("");
   const [saved, setSaved] = useState<SavedLook | null>(null);
+  const [askConsent, setAskConsent] = useState(false);
   const [suggestions, setSuggestions] = useState<OutfitSuggestions | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,6 +27,10 @@ function TryOn() {
   }
 
   async function run() {
+    if (!(await api.me()).photoConsentAt) {
+      setAskConsent(true); // TNC-14: explain photo processing before the first try-on
+      return;
+    }
     setBusy(true);
     setError(null);
     setSaved(null);
@@ -41,6 +46,12 @@ function TryOn() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function agreeAndRun() {
+    await api.givePhotoConsent();
+    setAskConsent(false);
+    await run();
   }
 
   async function saveLook() {
@@ -78,6 +89,17 @@ function TryOn() {
         testID="product-link"
       />
       <Button title="Try it on" onPress={run} disabled={busy || !productUrl} />
+      {askConsent && (
+        <View style={styles.card} accessibilityRole="alert">
+          <Text style={styles.heading}>Before your first try-on</Text>
+          <Text>
+            Your photo and the garment image are processed by Google Cloud Vertex AI (try-on image) and Anthropic
+            Claude (matching suggestions from the garment). Your face stays as it is and your size never changes.
+          </Text>
+          <Button title="I agree" onPress={agreeAndRun} testID="consent-agree" />
+          <Button title="Not now" color="#6d675f" onPress={() => setAskConsent(false)} />
+        </View>
+      )}
       {busy && <ActivityIndicator />}
       {error && <Text style={styles.error}>{error}</Text>}
       {result && (

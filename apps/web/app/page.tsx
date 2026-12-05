@@ -8,9 +8,15 @@ const steps = [
   { title: "5. Save the look", body: "Saved looks can be exported for AR and VR later." },
 ];
 
-export default function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
+  const { deleted } = await searchParams;
   return (
     <>
+      {deleted && (
+        <p role="status" className="card">
+          Your account and all your data have been deleted.
+        </p>
+      )}
       <h1>See it on you before you buy it.</h1>
       <p className="muted">Virtual try-on and outfit pairing, on web and mobile.</p>
       <div className="grid" style={{ margin: "24px 0" }}>

@@ -1,6 +1,7 @@
 import { ApiError, type BodyProfile } from "@tnc/shared";
 import { useEffect, useState } from "react";
-import { Button, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Alert, Button, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
 
@@ -22,6 +23,25 @@ const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", "."))
 
 function Profile() {
   const api = useApi();
+  const router = useRouter();
+
+  function confirmDelete() {
+    Alert.alert(
+      "Delete my account?",
+      "Permanently deletes your photos, measurements, garments, try-ons, saved looks and AR/VR exports.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete everything",
+          style: "destructive",
+          onPress: async () => {
+            await api.deleteAccount();
+            router.replace("/");
+          },
+        },
+      ],
+    );
+  }
   const [form, setForm] = useState<Record<Field, string>>({ heightCm: "", chestCm: "", waistCm: "", hipCm: "" });
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +95,10 @@ function Profile() {
       <Button title="Save profile" onPress={save} disabled={busy} />
       {status && <Text style={styles.ok}>{status}</Text>}
       {error && <Text style={styles.error}>{error}</Text>}
+      <View style={{ marginTop: 24, gap: 8 }}>
+        <Text style={styles.muted}>Permanently delete your account and all your data.</Text>
+        <Button title="Delete my account" color="#9b1c1c" onPress={confirmDelete} testID="delete-account" />
+      </View>
     </ScrollView>
   );
 }

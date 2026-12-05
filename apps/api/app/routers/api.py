@@ -4,6 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import account
 from app import repositories as repo
 from app.config import Settings, get_settings
 from app.db.session import get_session
@@ -33,8 +34,41 @@ async def me(
     session: AsyncSession = Depends(get_session),
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> Me:
-    user = await get_user(session, user_id)
-    return Me(id=str(user.id), email=user.email, authMode=settings.auth_mode)
+    return _me(await get_user(session, user_id), settings)
+
+
+def _me(user, settings: Settings) -> Me:  # type: ignore[no-untyped-def]
+    consent = user.photo_consent_at.isoformat() if user.photo_consent_at else None
+    return Me(id=str(user.id), email=user.email, authMode=settings.auth_mode, photoConsentAt=consent)
+
+
+@router.post("/me/photo-consent", response_model=Me)
+async def give_photo_consent(
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> Me:
+    """The user agrees that their photos are processed by our AI providers (see /privacy)."""
+    return _me(await account.set_photo_consent(session, user_id, True), settings)
+
+
+@router.delete("/me/photo-consent", response_model=Me)
+async def withdraw_photo_consent(
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> Me:
+    return _me(await account.set_photo_consent(session, user_id, False), settings)
+
+
+@router.delete("/me", status_code=204)
+async def delete_me(
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> None:
+    """Delete my account and all my data (photos, body profile, garments, try-ons, looks, exports)."""
+    await account.delete_account(session, user_id, settings)
 
 
 @router.get("/me/body-profile", response_model=BodyProfile)
@@ -105,6 +139,8 @@ async def try_on(
         rows = await repo.get_garments(session, user_id, req.garmentIds)
     except repo.NotFoundError as e:
         raise HTTPException(404, str(e)) from e
+    if (await get_user(session, user_id)).photo_consent_at is None:
+        raise HTTPException(403, "Please review and accept how your photos are processed before trying on.")
     garments = [repo.garment_out(r) for r in rows]
     # TODO(TNC-12): resolve personPhotoId from the user's photo library.
     person_url = garments[0].imageUrl

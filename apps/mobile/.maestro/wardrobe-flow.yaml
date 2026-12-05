@@ -9,6 +9,10 @@ name: My wardrobe lists, filters and corrects garments
     visible: "(?i)try it on"
     timeout: 30000
 - tapOn: "(?i)try it on"
+# First try-on asks for photo-processing consent (TNC-14).
+- tapOn:
+    id: "consent-agree"
+    optional: true
 - extendedWaitUntil:
     visible: "Name this look"
     timeout: 60000

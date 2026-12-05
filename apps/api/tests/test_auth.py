@@ -103,3 +103,12 @@ def test_wardrobe_is_private_to_each_user(clerk_client: TestClient) -> None:
     assert [g["id"] for g in clerk_client.get("/garments", headers=a).json()] == [gid]
     assert clerk_client.get("/garments", headers=b).json() == []
     assert clerk_client.patch(f"/garments/{gid}", json={"season": "winter"}, headers=b).status_code == 404
+
+
+def test_deleting_one_account_keeps_other_users_data(clerk_client: TestClient) -> None:
+    a, b = bearer(token("user_a")), bearer(token("user_b"))
+    clerk_client.post("/garments", json={"kind": "upload", "imageUrl": "https://x.test/a.jpg"}, headers=a)
+    clerk_client.post("/garments", json={"kind": "upload", "imageUrl": "https://x.test/b.jpg"}, headers=b)
+    assert clerk_client.delete("/me", headers=a).status_code == 204
+    assert sql("SELECT auth_subject FROM users") == [("user_b",)]
+    assert len(clerk_client.get("/garments", headers=b).json()) == 1

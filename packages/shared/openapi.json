@@ -519,12 +519,24 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "photoConsentAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photoconsentat"
           }
         },
         "required": [
           "id",
           "email",
-          "authMode"
+          "authMode",
+          "photoConsentAt"
         ],
         "title": "Me",
         "type": "object"
@@ -1191,6 +1203,16 @@
       }
     },
     "/me": {
+      "delete": {
+        "description": "Delete my account and all my data (photos, body profile, garments, try-ons, looks, exports).",
+        "operationId": "delete_me_me_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Me"
+      },
       "get": {
         "operationId": "me_me_get",
         "responses": {
@@ -1261,6 +1283,41 @@
           }
         },
         "summary": "Put Body Profile"
+      }
+    },
+    "/me/photo-consent": {
+      "delete": {
+        "operationId": "withdraw_photo_consent_me_photo_consent_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Withdraw Photo Consent"
+      },
+      "post": {
+        "description": "The user agrees that their photos are processed by our AI providers (see /privacy).",
+        "operationId": "give_photo_consent_me_photo_consent_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Give Photo Consent"
       }
     },
     "/suggestions": {

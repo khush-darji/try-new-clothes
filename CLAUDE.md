@@ -7,6 +7,11 @@ Users upload their own photos, add clothes (a photo or a product link), see the 
 - **Pose may change; body size and shape may not.**
 - User photos and body data are private. Never log them, commit them, or send them to services other than the configured providers.
 
+## Privacy rules (TNC-14)
+- Try-on requires photo-processing consent (`users.photo_consent_at`; `POST/DELETE /me/photo-consent`). Keep the provider list in `apps/web/app/privacy/page.tsx` and the consent prompts accurate when adding a provider.
+- `DELETE /me` relies on FK cascades from `users`. Any new user-owned table or stored file must be deleted with the account (add a test in `tests/test_privacy.py`).
+- Never log image bytes, signed URLs or tokens. `app/log_scrub.py` redacts them; extend its patterns for new providers.
+
 ## Layout
 - `apps/web`: Next.js 15 · `apps/mobile`: Expo SDK 53 · `apps/api`: FastAPI · `packages/shared`: zod schemas and API client
 - Architecture: `docs/architecture.md`
