@@ -4,7 +4,9 @@ tags:
   - subflow
 ---
 # Start from a single, fresh Expo Go instance so the app is opened exactly once per flow.
-- stopApp: host.exp.exponent
+# Wipe Expo Go's saved state: a re-opened Expo Go restores the previous flow's session, in which
+# taps are ignored. Every flow therefore starts like a first launch (the case that always passes).
+- clearState: host.exp.exponent
 - openLink: "exp://127.0.0.1:8081"
 # First launch of Expo Go shows a developer-menu introduction.
 - tapOn:
