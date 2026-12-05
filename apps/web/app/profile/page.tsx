@@ -1,0 +1,92 @@
+"use client";
+
+import { ApiError, type BodyProfile } from "@tnc/shared";
+import { useEffect, useState } from "react";
+import { useApi } from "@/lib/api";
+
+type Field = "heightCm" | "chestCm" | "waistCm" | "hipCm";
+const FIELDS: Array<{ key: Field; label: string; hint: string }> = [
+  { key: "heightCm", label: "Height (cm)", hint: "50–272" },
+  { key: "chestCm", label: "Chest (cm)", hint: "optional" },
+  { key: "waistCm", label: "Waist (cm)", hint: "optional" },
+  { key: "hipCm", label: "Hip (cm)", hint: "optional" },
+];
+
+const toForm = (p: BodyProfile): Record<Field, string> => ({
+  heightCm: p.heightCm?.toString() ?? "",
+  chestCm: p.measurements.chestCm?.toString() ?? "",
+  waistCm: p.measurements.waistCm?.toString() ?? "",
+  hipCm: p.measurements.hipCm?.toString() ?? "",
+});
+const num = (v: string) => (v.trim() === "" ? null : Number(v));
+
+export default function ProfilePage() {
+  const api = useApi();
+  const [form, setForm] = useState<Record<Field, string>>({ heightCm: "", chestCm: "", waistCm: "", hipCm: "" });
+  const [status, setStatus] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api.getBodyProfile().then((p) => setForm(toForm(p))).catch((e: unknown) => setError(String(e)));
+  }, [api]);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setStatus(null);
+    setError(null);
+    try {
+      const saved = await api.saveBodyProfile({
+        heightCm: num(form.heightCm),
+        measurements: { chestCm: num(form.chestCm), waistCm: num(form.waistCm), hipCm: num(form.hipCm) },
+      });
+      setForm(toForm(saved));
+      setStatus("Profile saved");
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 422
+          ? "Please check the values: height 50–272 cm, measurements 30–300 cm."
+          : String(err),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card" style={{ maxWidth: 520 }}>
+      <h1 style={{ marginTop: 0 }}>My body profile</h1>
+      <p className="muted">
+        Optional. Try-on and AR use these to keep your size exactly as it is. We never change your body size or
+        comment on it. If you leave them empty, your shape is estimated from your photos.
+      </p>
+      <form onSubmit={save}>
+        {FIELDS.map((f) => (
+          <div key={f.key}>
+            <label htmlFor={f.key}>
+              {f.label} <span className="muted">({f.hint})</span>
+            </label>
+            <input
+              id={f.key}
+              type="number"
+              inputMode="decimal"
+              step="0.1"
+              value={form[f.key]}
+              onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
+            />
+          </div>
+        ))}
+        <button className="btn" style={{ marginTop: 16 }} type="submit" disabled={busy}>
+          {busy ? "Saving…" : "Save profile"}
+        </button>
+      </form>
+      {status && <p role="status">{status}</p>}
+      {error && (
+        <p role="alert" style={{ color: "var(--accent)" }}>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

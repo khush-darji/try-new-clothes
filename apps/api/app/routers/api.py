@@ -8,6 +8,8 @@ from app.config import Settings, get_settings
 from app.db.session import get_session
 from app.deps import current_user_id, get_user
 from app.models import (
+    BodyProfile,
+    BodyProfileIn,
     Garment,
     GarmentSource,
     Me,
@@ -31,6 +33,23 @@ async def me(
 ) -> Me:
     user = await get_user(session, user_id)
     return Me(id=str(user.id), email=user.email, authMode=settings.auth_mode)
+
+
+@router.get("/me/body-profile", response_model=BodyProfile)
+async def get_body_profile(
+    session: AsyncSession = Depends(get_session), user_id: uuid.UUID = Depends(current_user_id)
+) -> BodyProfile:
+    return repo.body_profile_out(await repo.get_body_profile(session, user_id))
+
+
+@router.put("/me/body-profile", response_model=BodyProfile)
+async def put_body_profile(
+    body: BodyProfileIn,
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> BodyProfile:
+    """Only the signed-in user can change their own measurements (scoped by current_user_id)."""
+    return repo.body_profile_out(await repo.save_body_profile(session, user_id, body))
 
 
 @router.post("/garments", response_model=Garment)

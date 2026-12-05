@@ -30,4 +30,12 @@ test("walkthrough", { tag: "@video" }, async ({ page }, testInfo) => {
   await page.getByRole("link", { name: "View saved looks" }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
   await pause();
+
+  // Body profile (TNC-13): optional measurements that keep the user's size locked.
+  await page.getByRole("link", { name: "My profile" }).click();
+  await page.getByLabel(/Height \(cm\)/).fill("");
+  await page.getByLabel(/Height \(cm\)/).pressSequentially("170", { delay: 60 });
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByRole("status")).toHaveText("Profile saved");
+  await pause();
 });

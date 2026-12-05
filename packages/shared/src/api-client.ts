@@ -1,4 +1,6 @@
 import type {
+  BodyProfile,
+  BodyProfileInput,
   Garment,
   GarmentSource,
   Me,
@@ -59,6 +61,9 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
   return {
     health: () => call<{ status: string }>("/health"),
     me: () => call<Me>("/me"),
+    getBodyProfile: () => call<BodyProfile>("/me/body-profile"),
+    saveBodyProfile: (input: BodyProfileInput) =>
+      call<BodyProfile>("/me/body-profile", { method: "PUT", body: JSON.stringify(input) }),
     ingestGarment: (source: GarmentSource) =>
       call<Garment>("/garments", { method: "POST", body: JSON.stringify(source) }),
     tryOn: (req: TryOnRequest) => call<TryOnResult>("/try-on", { method: "POST", body: JSON.stringify(req) }),
