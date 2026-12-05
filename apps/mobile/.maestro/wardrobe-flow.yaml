@@ -1,13 +1,16 @@
 # TNC-18: an added garment shows up in My wardrobe, classified, and its category can be corrected.
 appId: host.exp.exponent
-name: My wardrobe lists, filters and corrects garments
 ---
-- runFlow: subflows/open-app.yaml
-# Add the fixture tee through the deep link (keeps this flow independent of the others).
+# Add the fixture tee via a cold-start deep link (keeps this flow independent of the others; a second
+# link into a running Expo Go breaks its JS runtime).
+- stopApp: host.exp.exponent
 - openLink: "exp://127.0.0.1:8081/--/try-on?url=http%3A%2F%2Flocalhost%3A8099%2Fwhite-tee.html"
+- tapOn:
+    text: "Continue"
+    optional: true
 - extendedWaitUntil:
     visible: "(?i)try it on"
-    timeout: 30000
+    timeout: 240000
 - tapOn: "(?i)try it on"
 # First try-on asks for photo-processing consent (TNC-14).
 - tapOn:
@@ -16,7 +19,13 @@ name: My wardrobe lists, filters and corrects garments
 - extendedWaitUntil:
     visible: "Name this look"
     timeout: 60000
-- openLink: "exp://127.0.0.1:8081/--/wardrobe"
+# Navigate in-app (Back to home, then My wardrobe) rather than opening another link.
+- back
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "My wardrobe"
+      - assertVisible: "(?i)all|top"
 - extendedWaitUntil:
     visible: "Classic White Tee"
     timeout: 30000
