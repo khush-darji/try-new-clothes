@@ -92,6 +92,8 @@ export const SuggestionItem = z.object({
   links: z.array(z.object({ label: z.string(), url: z.string().url() })),
   /** Reference image for hairstyle cards (TNC-30). */
   referenceImageUrl: z.string().nullable().default(null),
+  /** TNC-33: set when the piece is already in the user's wardrobe ("You own this"). */
+  ownedGarmentId: z.string().nullable().default(null),
 });
 
 export const OutfitSuggestions = z.object({
@@ -156,7 +158,8 @@ export const LookDetail = z.object({
 });
 
 /** Body for POST /suggestions. */
-export const SuggestRequest = z.object({ garmentId: z.string() });
+export const SuggestMode = z.enum(["shop", "mixed", "wardrobe"]);
+export const SuggestRequest = z.object({ garmentId: z.string(), mode: SuggestMode.default("shop") });
 
 /** Body for POST /suggestions/try-on (TNC-31): the current outfit plus one suggested piece. */
 export const SuggestionTryOnRequest = z.object({
@@ -200,6 +203,7 @@ export type LookUpdate = z.infer<typeof LookUpdate>;
 export type LookDetail = z.infer<typeof LookDetail>;
 export type SavedLookInput = z.input<typeof SavedLookInput>;
 export type SuggestRequest = z.infer<typeof SuggestRequest>;
+export type SuggestMode = z.infer<typeof SuggestMode>;
 export type SuggestionTryOnRequest = z.input<typeof SuggestionTryOnRequest>;
 export type SuggestionTryOnResult = z.infer<typeof SuggestionTryOnResult>;
 export type Me = z.infer<typeof Me>;

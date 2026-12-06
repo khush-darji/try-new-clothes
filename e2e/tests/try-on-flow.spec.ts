@@ -1,4 +1,4 @@
-import { JACKET_URL, JEANS_URL, PRODUCT_URL } from "./env";
+import { API_URL, JACKET_URL, JEANS_URL, PRODUCT_URL } from "./env";
 import { expect, shot, test } from "./media";
 
 /**
@@ -130,4 +130,39 @@ test("a suggestion for a layer that is already taken shows a helpful error", asy
   // The anchor is already a top, and the summer suggestion is another top.
   await page.getByRole("button", { name: "Try Linen short-sleeve shirt with my outfit" }).click();
   await expect(page.getByText(/at most one garment per layer/i)).toBeVisible();
+});
+
+// TNC-33: suggestions can use what the user already owns.
+test("suggestions use my wardrobe: You own this, wardrobe first, only my wardrobe", async ({ page, request }, testInfo) => {
+  const jeans = await (await request.post(`${API_URL}/garments`, { data: { kind: "link", productUrl: JEANS_URL } })).json();
+  expect(jeans.category).toBe("bottom");
+
+  await page.goto("/try-on");
+  await page.getByLabel("Product link").fill(PRODUCT_URL);
+  await page.getByRole("button", { name: "Try it on" }).click();
+  await expect(page.getByRole("img", { name: "You wearing the selected garment" })).toBeVisible();
+
+  // Default: shop ideas only, nothing marked as owned.
+  await expect(page.getByRole("button", { name: "Shop new items" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("owned-badge")).toHaveCount(0);
+
+  // Wardrobe first: the owned jeans replace the shop idea for the bottom.
+  await page.getByRole("button", { name: "Wardrobe first" }).click();
+  await expect(page.getByRole("button", { name: "Wardrobe first" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("suggestions-matching").getByTestId("owned-badge").first()).toBeVisible();
+  await expect(page.getByTestId("suggestions-accessories")).toBeVisible(); // shop ideas stay for what I don't own
+  await shot(page, testInfo, "suggestions-wardrobe-first");
+
+  // Only my wardrobe: nothing to buy.
+  await page.getByRole("button", { name: "Only my wardrobe" }).click();
+  await expect(page.getByTestId("suggestions-accessories")).toHaveCount(0);
+  await expect(page.getByTestId("owned-badge").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Search Google Shopping" })).toHaveCount(0);
+  await shot(page, testInfo, "suggestions-only-wardrobe");
+
+  // Trying an owned piece reuses it (no duplicate in the wardrobe) and adds it to the outfit.
+  const before = (await (await request.get(`${API_URL}/garments`)).json()).length;
+  await page.getByTestId("suggestions-matching").getByRole("button", { name: /^Try .* with my outfit$/ }).first().click();
+  await expect(page.getByRole("status").first()).toContainText("(2 pieces)");
+  expect((await (await request.get(`${API_URL}/garments`)).json()).length).toBe(before);
 });

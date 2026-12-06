@@ -177,7 +177,11 @@ async def suggestions(
         (row,) = await repo.get_garments(session, user_id, [req.garmentId])
     except repo.NotFoundError as e:
         raise HTTPException(404, "Unknown garment id") from e
-    return await stylist.suggest(repo.garment_out(row), settings)
+    wardrobe: list[Garment] = []
+    if req.mode != "shop":
+        rows = await repo.list_garments(session, user_id, category=None, season=None, color=None)
+        wardrobe = [repo.garment_out(r) for r in rows]
+    return await stylist.suggest(repo.garment_out(row), settings, wardrobe, req.mode)
 
 
 # Suggestion kinds that can be rendered by the try-on provider (accessories follow later).
@@ -205,6 +209,18 @@ async def try_suggestion(
         tryon.layer_order([*base, type("Piece", (), {"category": category})()])
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
+    if req.suggestion.ownedGarmentId:  # TNC-33: an owned piece is used as is, nothing new is stored
+        if req.suggestion.ownedGarmentId in req.garmentIds:
+            raise HTTPException(422, "That piece is already in your outfit.")
+        try:
+            (owned,) = await repo.get_garments(session, user_id, [req.suggestion.ownedGarmentId])
+        except repo.NotFoundError as e:
+            raise HTTPException(404, "Unknown garment id") from e
+        if owned.category != category:
+            raise HTTPException(422, "Suggestion does not match the owned garment.")
+        treq = TryOnRequest(personPhotoId="demo-person", garmentIds=[*req.garmentIds, str(owned.id)], pose=req.pose)
+        result = await _perform_try_on(session, user_id, settings, treq)
+        return SuggestionTryOnResult(garment=repo.garment_out(owned), result=repo.try_on_out(result))
     link = req.suggestion.links[0].url if req.suggestion.links else None
     piece = Garment(
         category=category,  # type: ignore[arg-type]
