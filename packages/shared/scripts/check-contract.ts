@@ -11,7 +11,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ZodTypeAny } from "zod";
+import type { ZodType } from "zod";
+
 import * as S from "../src/schemas";
 
 type Json = Record<string, any>;
@@ -23,7 +24,7 @@ const components: Json = spec.components.schemas;
 const errors: string[] = [];
 
 /** [zod schema, OpenAPI component(s), direction] */
-const PAIRS: Array<[string, ZodTypeAny, string[], Dir]> = [
+const PAIRS: Array<[string, ZodType, string[], Dir]> = [
   ["Garment", S.Garment, ["Garment"], "response"],
   ["GarmentUpdate", S.GarmentUpdate, ["GarmentUpdate"], "request"],
   ["TryOnResult", S.TryOnResult, ["TryOnResult"], "response"],
@@ -39,25 +40,28 @@ const PAIRS: Array<[string, ZodTypeAny, string[], Dir]> = [
   ["GarmentSource", S.GarmentSource, ["GarmentSourceUpload", "GarmentSourceLink"], "request"],
 ];
 
-// ---------- zod introspection (zod v3) ----------
-type Unwrapped = { node: ZodTypeAny; optional: boolean; nullable: boolean };
+// ---------- zod introspection (zod v4: `schema._zod.def`, with `def.type` as the discriminator) ----------
+const def = (z: ZodType): Json => (z as any)._zod.def;
+const kind = (z: ZodType): string => def(z).type;
+type Unwrapped = { node: ZodType; optional: boolean; nullable: boolean };
 /** A zod .default() is optional for what the client sends (request), but always present in what the
  *  client parses (response), so it only counts as optional for requests. */
-function unwrap(z: ZodTypeAny, dir: Dir): Unwrapped {
+function unwrap(z: ZodType, dir: Dir): Unwrapped {
   let node = z, optional = false, nullable = false;
   for (;;) {
-    const t = node._def.typeName;
-    if (t === "ZodOptional") { optional = true; node = node._def.innerType; }
-    else if (t === "ZodDefault") { optional ||= dir === "request"; node = node._def.innerType; }
-    else if (t === "ZodNullable") { nullable = true; node = node._def.innerType; }
-    else if (t === "ZodEffects") node = node._def.schema;
+    const t = kind(node);
+    if (t === "optional") { optional = true; node = def(node).innerType; }
+    else if (t === "default" || t === "prefault") { optional ||= dir === "request"; node = def(node).innerType; }
+    else if (t === "nullable") { nullable = true; node = def(node).innerType; }
+    else if (t === "pipe") node = def(node).in; // transforms/refinements wrap the input schema
+    else if (t === "readonly" || t === "catch") node = def(node).innerType;
     else return { node, optional, nullable };
   }
 }
-const zodEnum = (z: ZodTypeAny): string[] | null => {
-  const t = z._def.typeName;
-  if (t === "ZodEnum") return [...z._def.values].sort();
-  if (t === "ZodLiteral") return [String(z._def.value)];
+const zodEnum = (z: ZodType): string[] | null => {
+  const t = kind(z);
+  if (t === "enum") return Object.values(def(z).entries as Record<string, string | number>).map(String).sort();
+  if (t === "literal") return (def(z).values as unknown[]).map(String).sort();
   return null;
 };
 
@@ -75,9 +79,9 @@ const apiEnum = (s: Json): string[] | null =>
   s.enum ? [...s.enum].map(String).sort() : s.const !== undefined ? [String(s.const)] : null;
 
 // ---------- comparison ----------
-function compareObject(where: string, z: ZodTypeAny, api: Json, dir: Dir) {
-  if (z._def.typeName !== "ZodObject") return errors.push(`${where}: zod is ${z._def.typeName}, API is an object`);
-  const shape: Record<string, ZodTypeAny> = z._def.shape();
+function compareObject(where: string, z: ZodType, api: Json, dir: Dir) {
+  if (kind(z) !== "object") return errors.push(`${where}: zod is ${kind(z)}, API is an object`);
+  const shape: Record<string, ZodType> = def(z).shape;
   const props: Json = api.properties ?? {};
   const required = new Set<string>(api.required ?? []);
   for (const key of Object.keys(props)) if (!(key in shape)) errors.push(`${where}.${key}: in API, missing in zod`);
@@ -96,20 +100,20 @@ function compareValue(where: string, zu: Unwrapped, apiProp: Json, dir: Dir) {
   if (nullable && !zu.nullable) errors.push(`${where}: API may return null, zod does not allow null`);
   if (!nullable && zu.nullable) errors.push(`${where}: zod allows null, API never sends null`);
   const target = resolve(schema);
-  const zt = zu.node._def.typeName;
+  const zt = kind(zu.node);
 
   const ze = zodEnum(zu.node), ae = apiEnum(target);
   if (ze || ae) {
     if (JSON.stringify(ze) !== JSON.stringify(ae)) errors.push(`${where}: enum ${JSON.stringify(ze)} vs API ${JSON.stringify(ae)}`);
     return;
   }
-  if (zt === "ZodObject") return compareObject(where, zu.node, target, dir);
-  if (zt === "ZodArray") {
+  if (zt === "object") return compareObject(where, zu.node, target, dir);
+  if (zt === "array") {
     if (target.type !== "array") return errors.push(`${where}: zod array, API ${target.type}`);
-    return compareValue(`${where}[]`, unwrap(zu.node._def.type, dir), target.items, dir);
+    return compareValue(`${where}[]`, unwrap(def(zu.node).element, dir), target.items, dir);
   }
   const scalar: Record<string, string[]> = {
-    ZodString: ["string"], ZodNumber: ["number", "integer"], ZodBoolean: ["boolean"],
+    string: ["string"], number: ["number", "integer"], boolean: ["boolean"],
   };
   if (scalar[zt] && !scalar[zt]!.includes(target.type)) errors.push(`${where}: zod ${zt}, API ${target.type}`);
 }
@@ -117,8 +121,8 @@ function compareValue(where: string, zu: Unwrapped, apiProp: Json, dir: Dir) {
 for (const [name, zod, apiNames, dir] of PAIRS) {
   const missing = apiNames.filter((n) => !components[n]);
   if (missing.length) { errors.push(`${name}: API schema(s) not found: ${missing.join(", ")}`); continue; }
-  if (zod._def.typeName === "ZodDiscriminatedUnion") {
-    const options: ZodTypeAny[] = [...zod._def.options];
+  if (kind(zod) === "union") {
+    const options: ZodType[] = [...def(zod).options];
     if (options.length !== apiNames.length) errors.push(`${name}: ${options.length} zod variants vs ${apiNames.length} API`);
     options.forEach((opt, i) => compareObject(`${name}[${apiNames[i]}]`, opt, components[apiNames[i]!], dir));
   } else {
