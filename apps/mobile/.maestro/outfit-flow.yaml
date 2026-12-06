@@ -20,11 +20,18 @@ env:
 - inputText: ${JEANS_URL}
 - pressKey: Enter
 - takeScreenshot: app-android-outfit-inputs
-- tapOn: "(?i)try it on"
-- tapOn:
-    id: "consent-agree"
-    optional: true
-- extendedWaitUntil:
-    visible: "Name this look"
-    timeout: 60000
+# A tap made while the keyboard is open can be swallowed (it only dismisses the keyboard), so retry the tap.
+- retry:
+    maxRetries: 3
+    commands:
+      - scrollUntilVisible:
+          element: "(?i)try it on"
+          direction: DOWN
+      - tapOn: "(?i)try it on"
+      - tapOn:
+          id: "consent-agree"
+          optional: true
+      - extendedWaitUntil:
+          visible: "Name this look"
+          timeout: 25000
 - takeScreenshot: app-android-outfit-result
