@@ -22,16 +22,14 @@ env:
 - tapOn:
     id: "consent-agree"
     optional: true
-# The result screen is taller than the viewport (image, Try again, ...), and off-screen nodes are
-# not in the Android hierarchy, so scroll to the form instead of waiting for it on-screen.
-- scrollUntilVisible:
-    element: "Name this look"
-    direction: DOWN
-    timeout: 90000
-- scrollUntilVisible:
-    element: "(?i)see matching pieces"
-    direction: UP
+# Wait for the result card. "Try again" sits right under the image; since TNC-22/23 added more
+# controls, "Name this look" is below the fold and Maestro only sees on-screen elements.
+- extendedWaitUntil:
+    visible:
+      id: "try-again"
+    timeout: 60000
 - assertVisible: "(?i)try again"
+- assertVisible: "(?i)see matching pieces"
 # Suggestions render below the result image; scroll to them rather than asserting on-screen.
 - scrollUntilVisible:
     element: "Goes well with"

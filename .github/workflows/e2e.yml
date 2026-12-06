@@ -170,12 +170,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/node-deps
       - name: Cache keys
-        # Computed once, up front: `expo prebuild` rewrites app.json and package.json, so hashing them
-        # again at save time would give a key the next run never asks for.
+        # Computed up front: `expo prebuild` rewrites app.json and package.json. The APK key is the
+        # Expo native fingerprint, so JS-only changes (app code, JS-only dependencies) reuse the APK.
         id: keys
         run: |
-          echo "apk=apk-debug-x86_64-${{ hashFiles('package-lock.json', 'apps/mobile/app.json', 'apps/mobile/package.json') }}" >> "$GITHUB_OUTPUT"
+          echo "apk=$(.github/scripts/apk-cache-key.sh)" >> "$GITHUB_OUTPUT"
           echo "gradle=gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'apps/mobile/app.json') }}" >> "$GITHUB_OUTPUT"
       - name: Restore APK cache
         id: apk
@@ -189,8 +190,6 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/share/swift \
             /opt/hostedtoolcache/CodeQL "$AGENT_TOOLSDIRECTORY/CodeQL" || true
           df -h / | tail -1
-      - uses: ./.github/actions/node-deps
-        if: steps.apk.outputs.cache-hit != 'true'
       - uses: actions/setup-java@v4
         if: steps.apk.outputs.cache-hit != 'true'
         with: { distribution: temurin, java-version: "17" }
@@ -282,17 +281,20 @@ jobs:
             /usr/share/swift /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/az \
             /usr/lib/google-cloud-sdk /opt/hostedtoolcache/CodeQL; touch /tmp/cleanup.done' \
             > /tmp/cleanup.log 2>&1 &
-      - name: Restore APK cache (if the native app hasn't changed)
-        uses: actions/cache/restore@v4
-        with:
-          path: apk/app-debug.apk
-          key: apk-debug-x86_64-${{ hashFiles('package-lock.json', 'apps/mobile/app.json', 'apps/mobile/package.json') }}
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip, cache-dependency-path: apps/api/pyproject.toml }
       - name: Install API and migrate
         working-directory: apps/api
         run: pip install -e . && alembic upgrade head
       - uses: ./.github/actions/node-deps
+      - name: APK cache key (Expo native fingerprint)
+        id: apkkey
+        run: echo "key=$(.github/scripts/apk-cache-key.sh)" >> "$GITHUB_OUTPUT"
+      - name: Restore APK cache (if the native app hasn't changed)
+        uses: actions/cache/restore@v4
+        with:
+          path: apk/app-debug.apk
+          key: ${{ steps.apkkey.outputs.key }}
       - name: Install Maestro
         run: |
           curl -fsSL "https://get.maestro.mobile.dev" | bash

@@ -12,4 +12,4 @@ tags:
     optional: true
 - extendedWaitUntil:
     visible: "See it on you before you buy it."
-    timeout: 240000   # first bundle on a CI emulator is slow
+    timeout: 120000   # Metro pre-bundles while the emulator boots; a broken launch fails in 2 min, not 4
