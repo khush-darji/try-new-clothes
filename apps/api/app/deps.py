@@ -62,3 +62,10 @@ async def current_user_id(
 
 async def get_user(session: AsyncSession, user_id: uuid.UUID) -> User:
     return (await session.scalars(select(User).where(User.id == user_id))).one()
+
+
+def forget_user(user_id: uuid.UUID, subject: str | None) -> None:
+    """Drop cached ids after account deletion, so the next request starts fresh."""
+    _dev_user_ready.discard(user_id)
+    if subject:
+        _subject_to_user.pop(subject, None)

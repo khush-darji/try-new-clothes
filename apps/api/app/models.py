@@ -122,6 +122,8 @@ class Me(BaseModel):
     id: str
     email: str | None
     authMode: Literal["dev", "clerk"]
+    # ISO timestamp when the user consented to photo processing; null = not yet (or withdrawn).
+    photoConsentAt: str | None
 
 
 # ---------- body profile (TNC-13) ----------

@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     clerk_issuer: str | None = None
     # Origins allowed in the token's `azp` claim (web). Native tokens carry no azp and are accepted.
     clerk_authorized_parties: list[str] = ["http://localhost:3000"]
+    # Clerk Backend API key; when set, deleting an account also deletes the Clerk user.
+    clerk_secret_key: str | None = None
 
     # Allow product links on private/loopback hosts (local e2e fixture shop only; never in production).
     ingest_allow_private_hosts: bool = False

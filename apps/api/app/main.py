@@ -1,8 +1,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import log_scrub
 from app.config import get_settings
 from app.routers.api import router
+
+log_scrub.install()  # no image bytes, signed URLs or tokens in logs (TNC-14)
 
 app = FastAPI(title="Try New Clothes API", version="0.1.0")
 app.add_middleware(

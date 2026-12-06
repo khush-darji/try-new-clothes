@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Garment, OutfitSuggestions, Pose, SavedLook, TryOnResult } from "@tnc/shared";
+import { PhotoConsent } from "@/components/PhotoConsent";
 import { useApi } from "@/lib/api";
 
 export default function TryOnPage() {
@@ -13,11 +14,16 @@ export default function TryOnPage() {
   const [result, setResult] = useState<TryOnResult | null>(null);
   const [lookName, setLookName] = useState("");
   const [saved, setSaved] = useState<SavedLook | null>(null);
+  const [askConsent, setAskConsent] = useState(false);
   const [suggestions, setSuggestions] = useState<OutfitSuggestions | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function run() {
+    if (!(await api.me()).photoConsentAt) {
+      setAskConsent(true);
+      return;
+    }
     setBusy(true);
     setError(null);
     setSaved(null);
@@ -34,6 +40,17 @@ export default function TryOnPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function agreeAndRun() {
+    setBusy(true);
+    try {
+      await api.givePhotoConsent();
+      setAskConsent(false);
+    } finally {
+      setBusy(false);
+    }
+    await run();
   }
 
   async function saveLook() {
@@ -58,6 +75,7 @@ export default function TryOnPage() {
 
   return (
     <div className="grid">
+      {askConsent && <PhotoConsent busy={busy} onAgree={agreeAndRun} onCancel={() => setAskConsent(false)} />}
       <section className="card">
         <h2 style={{ marginTop: 0 }}>Try something on</h2>
         <label htmlFor="url">Product link</label>

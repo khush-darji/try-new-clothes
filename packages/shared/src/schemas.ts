@@ -138,6 +138,8 @@ export const Me = z.object({
   id: z.string(),
   email: z.string().nullable(),
   authMode: z.enum(["dev", "clerk"]),
+  /** When the user accepted photo processing (null = not yet / withdrawn). Try-on requires it. */
+  photoConsentAt: z.string().nullable(),
 });
 
 export type GarmentSource = z.infer<typeof GarmentSource>;

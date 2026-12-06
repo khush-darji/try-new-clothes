@@ -65,7 +65,10 @@ def clean_db() -> Iterator[None]:
 
 @pytest.fixture
 def client() -> TestClient:
-    return TestClient(app)
+    """Dev-mode client whose user has accepted photo processing (most tests try on)."""
+    c = TestClient(app)
+    assert c.post("/me/photo-consent").status_code == 200
+    return c
 
 
 def sql(query: str) -> list[tuple]:
