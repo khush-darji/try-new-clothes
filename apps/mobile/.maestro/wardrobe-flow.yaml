@@ -12,9 +12,12 @@ appId: com.khushdarji.trynewclothes
 - tapOn:
     id: "consent-agree"
     optional: true
-- extendedWaitUntil:
-    visible: "Name this look"
-    timeout: 60000
+# The result screen is taller than the viewport (image, Try again, ...), and off-screen nodes are
+# not in the Android hierarchy, so scroll to the form instead of waiting for it on-screen.
+- scrollUntilVisible:
+    element: "Name this look"
+    direction: DOWN
+    timeout: 90000
 # A cold-start deep link leaves try-on as the only screen, so Android "back" would exit the app.
 # Open the home route instead (keeps app data), then navigate in-app to My wardrobe.
 - openLink: "trynewclothes://"

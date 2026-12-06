@@ -17,7 +17,10 @@ env:
 - tapOn:
     id: "consent-agree"
     optional: true
-- extendedWaitUntil:
-    visible: "Name this look"
-    timeout: 60000
+# The result screen is taller than the viewport (image, Try again, ...), and off-screen nodes are
+# not in the Android hierarchy, so scroll to the form instead of waiting for it on-screen.
+- scrollUntilVisible:
+    element: "Name this look"
+    direction: DOWN
+    timeout: 90000
 - takeScreenshot: app-android-shared-link
