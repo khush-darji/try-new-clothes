@@ -1,4 +1,5 @@
 [project]
+license = { text = "Proprietary. Copyright (c) 2026 Khush Darji. All rights reserved." }
 name = "tnc-api"
 version = "0.1.0"
 description = "Try New Clothes: try-on, garment ingestion, stylist suggestions, saved looks"
