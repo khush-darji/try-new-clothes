@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     # Origins allowed in the token's `azp` claim (web). Native tokens carry no azp and are accepted.
     clerk_authorized_parties: list[str] = ["http://localhost:3000"]
 
+    # Allow product links on private/loopback hosts (local e2e fixture shop only; never in production).
+    ingest_allow_private_hosts: bool = False
+
     tryon_provider: Literal["mock", "vertex"] = "mock"
     google_cloud_project: str | None = None
     google_cloud_location: str = "us-central1"
