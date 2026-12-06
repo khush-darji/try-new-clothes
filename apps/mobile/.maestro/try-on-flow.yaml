@@ -1,5 +1,6 @@
 # Core journey on the phone: product link -> try on -> suggestions -> save look -> saved looks.
 appId: com.khushdarji.trynewclothes
+name: Try on from a product link and save the look
 env:
   PRODUCT_URL: "http://localhost:8099/white-tee.html"
 ---
