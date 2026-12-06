@@ -12,6 +12,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  workflow_dispatch:   # started by the Merge ready workflow after it updates a PR branch
 
 permissions:
   contents: write        # publish media to the pr-media branch
