@@ -1,6 +1,7 @@
 {
   "name": "try-new-clothes",
   "private": true,
+  "license": "UNLICENSED",
   "version": "0.1.0",
   "description": "Virtual try-on + outfit stylist for web and mobile",
   "packageManager": "npm@10.9.7",
@@ -75,6 +76,7 @@
     },
     "rimraf": {
       "glob": "^7.2.3"
-    }
+    },
+    "decode-uri-component": "^0.5.1"
   }
 }
