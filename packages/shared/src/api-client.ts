@@ -6,6 +6,7 @@ import type {
   GarmentSeason,
   GarmentSource,
   GarmentUpdate,
+  UploadResult,
   LookDetail,
   LookUpdate,
   Me,
@@ -87,6 +88,9 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     },
     updateGarment: (id: string, update: GarmentUpdate) =>
       call<Garment>(`/garments/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(update) }),
+    /** TNC-15: upload a garment photo (jpeg/png/webp, max 8 MB); then add it with ingestGarment({kind:"upload", uploadId}). */
+    uploadImage: (data: Blob, contentType: string) =>
+      call<UploadResult>("/uploads", { method: "POST", body: data, headers: { "content-type": contentType } }),
     ingestGarment: (source: GarmentSource) =>
       call<Garment>("/garments", { method: "POST", body: JSON.stringify(source) }),
     tryOn: (req: TryOnRequest) => call<TryOnResult>("/try-on", { method: "POST", body: JSON.stringify(req) }),

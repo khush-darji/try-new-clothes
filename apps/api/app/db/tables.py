@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     SmallInteger,
     String,
@@ -82,6 +83,23 @@ class PersonPhoto(Base):
     user_id: Mapped[uuid.UUID] = _user_fk()
     storage_key: Mapped[str] = mapped_column(Text, nullable=False)
     is_default: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))
+    created_at: Mapped[datetime] = _created()
+
+
+class Upload(Base):
+    """A garment photo uploaded by the user (TNC-15). Bytes live in Postgres, so deleting the user
+    cascades to them; swap for object storage when photos move to GCS (TNC-12)."""
+
+    __tablename__ = "uploads"
+    __table_args__ = (
+        CheckConstraint("content_type IN ('image/jpeg', 'image/png', 'image/webp')", name="content_type_valid"),
+        Index("uploads_user_id_idx", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    content_type: Mapped[str] = mapped_column(Text, nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     created_at: Mapped[datetime] = _created()
 
 

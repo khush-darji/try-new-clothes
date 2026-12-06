@@ -34,6 +34,8 @@ class Settings(BaseSettings):
 
     # Minimum face-identity similarity a render must keep vs. the source photo.
     identity_threshold: float = 0.85
+    # Public base URL of this API; used to build links to uploaded garment photos (TNC-15).
+    public_api_url: str = "http://localhost:8000"
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:8081"]
 
 

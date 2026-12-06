@@ -1,6 +1,7 @@
 import type { Garment, GarmentCategory, GarmentSeason } from "@tnc/shared";
 import { useCallback, useEffect, useState } from "react";
-import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
 
@@ -60,6 +61,59 @@ function GarmentRow({ garment, onChanged }: { garment: Garment; onChanged: () =>
   );
 }
 
+const MIME_BY_EXT: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+
+/** TNC-15: add a garment from the camera or the photo library. */
+function AddGarmentPhoto({ onAdded }: { onAdded: () => void }) {
+  const api = useApi();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function upload(asset: ImagePicker.ImagePickerAsset) {
+    setBusy(true);
+    try {
+      const ext = asset.uri.split("?")[0].split(".").pop()?.toLowerCase() ?? "";
+      const type = asset.mimeType ?? MIME_BY_EXT[ext] ?? "image/jpeg";
+      const blob = await (await fetch(asset.uri)).blob();
+      const up = await api.uploadImage(blob, type);
+      const garment = await api.ingestGarment({ kind: "upload", uploadId: up.id });
+      setMessage(`Added to your wardrobe as ${garment.category}.`);
+      onAdded();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function pick(source: "camera" | "library") {
+    setError(null);
+    setMessage(null);
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.9 };
+    if (source === "camera") {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) return setError("Allow camera access in Settings to take a photo, or choose one from your gallery.");
+    }
+    const res = source === "camera" ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+    if (!res.canceled && res.assets[0]) await upload(res.assets[0]);
+  }
+
+  return (
+    <View style={{ gap: 8, marginBottom: 12 }}>
+      <Text style={styles.title}>Add a garment photo</Text>
+      <Text style={styles.muted}>A flat-lay, a hanger shot, or a photo of someone wearing it.</Text>
+      <View style={styles.chips}>
+        <Chip label="Take a photo" active={false} onPress={() => void pick("camera")} testID="add-garment-camera" />
+        <Chip label="Choose from gallery" active={false} onPress={() => void pick("library")} testID="add-garment-gallery" />
+      </View>
+      {busy && <ActivityIndicator />}
+      {message && <Text accessibilityRole="text" testID="add-garment-ok">{message}</Text>}
+      {error && <Text accessibilityRole="alert" style={{ color: "#b4532a" }}>{error}</Text>}
+    </View>
+  );
+}
+
 function Wardrobe() {
   const api = useApi();
   const [category, setCategory] = useState<GarmentCategory | null>(null);
@@ -76,14 +130,17 @@ function Wardrobe() {
       data={garments}
       keyExtractor={(g) => g.id}
       ListHeaderComponent={
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip label="all" active={category === null} onPress={() => setCategory(null)} testID="filter-all" />
-          {CATEGORIES.map((c) => (
-            <Chip key={c} label={c} active={category === c} onPress={() => setCategory(c)} testID={`filter-${c}`} />
-          ))}
-        </ScrollView>
+        <View>
+          <AddGarmentPhoto onAdded={load} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            <Chip label="all" active={category === null} onPress={() => setCategory(null)} testID="filter-all" />
+            {CATEGORIES.map((c) => (
+              <Chip key={c} label={c} active={category === c} onPress={() => setCategory(c)} testID={`filter-${c}`} />
+            ))}
+          </ScrollView>
+        </View>
       }
-      ListEmptyComponent={<Text style={styles.muted}>{error ?? "No garments yet. Add one from Try on."}</Text>}
+      ListEmptyComponent={<Text style={styles.muted}>{error ?? "No garments yet. Add a photo above, or a product link on Try on."}</Text>}
       renderItem={({ item }) => <GarmentRow garment={item} onChanged={load} />}
     />
   );

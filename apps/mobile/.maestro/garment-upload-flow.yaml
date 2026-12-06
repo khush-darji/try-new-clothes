@@ -1,0 +1,20 @@
+# TNC-15: My wardrobe offers camera and gallery to add a garment from a photo.
+# (The system photo picker can't be driven reliably on CI emulators; the upload itself is covered by
+# the API pytest and the web Playwright spec.)
+appId: com.khushdarji.trynewclothes
+---
+- runFlow: subflows/open-app.yaml
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "My wardrobe"
+      - assertVisible: "Add a garment photo"
+- extendedWaitUntil:
+    visible: "Add a garment photo"
+    timeout: 60000
+- assertVisible:
+    id: "add-garment-camera"
+- assertVisible:
+    id: "add-garment-gallery"
+- assertVisible: "Choose from gallery"
+- takeScreenshot: app-android-garment-upload

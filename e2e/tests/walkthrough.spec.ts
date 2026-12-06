@@ -1,3 +1,4 @@
+import path from "node:path";
 import { PRODUCT_URL } from "./env";
 import { expect, shot, test } from "./media";
 
@@ -46,6 +47,10 @@ test("walkthrough", { tag: "@video" }, async ({ page }, testInfo) => {
   // Wardrobe (TNC-18): the tee was classified automatically.
   await page.getByRole("link", { name: "My wardrobe" }).click();
   await expect(page.getByRole("article", { name: "Classic White Tee" }).first()).toBeVisible();
+  // TNC-15: add a garment from a photo.
+  await page.getByLabel("Garment photo", { exact: true }).setInputFiles(path.join(__dirname, "../fixtures/red-tee.png"));
+  await expect(page.getByText(/Added to your wardrobe as/)).toBeVisible();
+  await shot(page, testInfo, "wardrobe-upload");
   await pause();
 
   // Body profile (TNC-13): optional measurements that keep the user's size locked.

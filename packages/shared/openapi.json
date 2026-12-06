@@ -292,23 +292,41 @@
         "type": "object"
       },
       "GarmentSourceUpload": {
+        "description": "A garment photo: either one the user uploaded (`uploadId`, from POST /uploads) or a plain image URL.",
         "properties": {
           "imageUrl": {
-            "format": "uri",
-            "maxLength": 2083,
-            "minLength": 1,
-            "title": "Imageurl",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imageurl"
           },
           "kind": {
             "const": "upload",
             "title": "Kind",
             "type": "string"
+          },
+          "uploadId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploadid"
           }
         },
         "required": [
-          "kind",
-          "imageUrl"
+          "kind"
         ],
         "title": "GarmentSourceUpload",
         "type": "object"
@@ -1378,6 +1396,24 @@
         "title": "TryOnResult",
         "type": "object"
       },
+      "UploadResult": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "imageUrl": {
+            "title": "Imageurl",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "imageUrl"
+        ],
+        "title": "UploadResult",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -2307,6 +2343,25 @@
           }
         },
         "summary": "Try On"
+      }
+    },
+    "/uploads": {
+      "post": {
+        "description": "Upload a garment photo as the raw request body (Content-Type image/jpeg|png|webp, up to 8 MB).\n\nPass the returned `id` to `POST /garments {kind: \"upload\", uploadId}`.",
+        "operationId": "upload_image_uploads_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Upload Image"
       }
     }
   }

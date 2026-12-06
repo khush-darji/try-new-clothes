@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.log_scrub import ScrubFilter, install, scrub
 from app.main import app
 from tests.conftest import sql
+from tests.test_uploads import png
 
 
 def test_try_on_requires_photo_consent() -> None:
@@ -31,11 +32,12 @@ def test_delete_my_account_removes_everything(client: TestClient) -> None:
     lid = client.post("/looks", json={"name": "L", "garmentIds": [gid], "tryOnResultIds": [tid]}).json()["id"]
     token = client.post(f"/looks/{lid}/share").json()["token"]
     client.put("/me/body-profile", json={"heightCm": 170})
+    client.post("/uploads", content=png(), headers={"content-type": "image/png"})
     sql("INSERT INTO look_exports (saved_look_id, version, status) SELECT id, 1, 'ready' FROM saved_looks")
 
     assert client.delete("/me").status_code == 204
     for table in ("users", "garments", "try_on_results", "saved_looks", "look_exports", "body_profiles",
-                  "person_photos", "saved_look_garments", "try_on_result_garments"):
+                  "person_photos", "uploads", "saved_look_garments", "try_on_result_garments"):
         assert sql(f"SELECT count(*) FROM {table}") == [(0,)], table
 
     assert client.get(f"/shared/{token}").status_code == 404  # TNC-36: the private link dies with the account

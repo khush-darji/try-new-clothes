@@ -69,6 +69,60 @@ function GarmentCard({ garment, onSaved }: { garment: Garment; onSaved: (g: Garm
   );
 }
 
+const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
+
+/** TNC-15: add a garment from a photo (file picker, or drag and drop). */
+function AddGarmentPhoto({ onAdded }: { onAdded: () => void }) {
+  const api = useApi();
+  const [busy, setBusy] = useState(false);
+  const [over, setOver] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function add(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    setMessage(null);
+    if (!ACCEPTED.includes(file.type)) return setError("Upload a JPEG, PNG or WebP photo.");
+    setBusy(true);
+    try {
+      const up = await api.uploadImage(file, file.type);
+      const garment = await api.ingestGarment({ kind: "upload", uploadId: up.id });
+      setMessage(`Added to your wardrobe as ${garment.category}.`);
+      onAdded();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section
+      className="card"
+      aria-labelledby="add-photo-heading"
+      onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => { e.preventDefault(); setOver(false); void add(e.dataTransfer.files[0]); }}
+      style={{ marginBottom: 16, outline: over ? "2px dashed var(--accent)" : undefined }}
+    >
+      <h2 id="add-photo-heading" style={{ marginTop: 0 }}>Add a garment photo</h2>
+      <p className="muted">A flat-lay, a hanger shot, or a photo of someone wearing it. Drop it here or choose a file.</p>
+      <label htmlFor="garment-photo">Garment photo</label>
+      <input
+        id="garment-photo"
+        type="file"
+        accept={ACCEPTED.join(",")}
+        disabled={busy}
+        onChange={(e) => { void add(e.target.files?.[0]); e.target.value = ""; }}
+      />
+      {busy && <p className="muted" role="status">Uploading…</p>}
+      {message && <p role="status">{message}</p>}
+      {error && <p role="alert" style={{ color: "var(--accent)" }}>{error}</p>}
+    </section>
+  );
+}
+
 export default function WardrobePage() {
   const api = useApi();
   const [category, setCategory] = useState<GarmentCategory | "">("");
@@ -89,6 +143,7 @@ export default function WardrobePage() {
     <>
       <h1>My wardrobe</h1>
       <p className="muted">Category, season and colours are detected automatically. Correct them anytime.</p>
+      <AddGarmentPhoto onAdded={load} />
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", marginBottom: 16 }}>
         <div>
           <label htmlFor="f-category">Category</label>
@@ -114,7 +169,7 @@ export default function WardrobePage() {
         </div>
       </div>
       {error && <p className="muted">Could not load your wardrobe: {error}</p>}
-      {garments?.length === 0 && <p className="muted">No garments match. Add one from the Try on page.</p>}
+      {garments?.length === 0 && <p className="muted">No garments match. Add a photo above, or a product link on the Try on page.</p>}
       <div className="grid">
         {garments?.map((g) => (
           <GarmentCard key={`${g.id}-${g.category}-${g.season}-${g.colors.join()}`} garment={g} onSaved={load} />
