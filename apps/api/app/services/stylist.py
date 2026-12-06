@@ -50,14 +50,39 @@ def _shop_links(search: str) -> list[Link]:
     return [Link(label="Search Google Shopping", url=f"https://www.google.com/search?tbm=shop&q={q}")]
 
 
+def _hair_reference(title: str) -> str:
+    """Placeholder reference illustration (inline SVG, no external request or user data)."""
+    label = title.replace("&", "and").replace("<", "").replace(">", "")
+    svg = (
+        "<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'>"
+        "<rect width='240' height='240' fill='#efe9df'/>"
+        "<circle cx='120' cy='110' r='52' fill='#d9c9b4'/>"
+        "<path d='M64 104c0-40 28-62 56-62s56 22 56 62c-18-22-38-30-56-30s-38 8-56 30z' fill='#6d4c3a'/>"
+        f"<text x='120' y='214' font-size='16' text-anchor='middle' fill='#4a4540' font-family='sans-serif'>{label}</text>"
+        "</svg>"
+    )
+    return "data:image/svg+xml;utf8," + quote_plus(svg).replace("+", "%20")
+
+
+def _hair_links(title: str) -> list[Link]:
+    return [Link(label="See reference photos", url=f"https://www.google.com/search?tbm=isch&q={quote_plus(title + ' hairstyle')}")]
+
+
 def _mock(garment: Garment) -> OutfitSuggestions:
     items = [
         SuggestionItem(kind="bottom", title="Straight-leg dark denim", reason="Neutral base that works with most tops.",
                        season="all", colors=["indigo"], links=_shop_links("straight leg dark jeans")),
         SuggestionItem(kind="shoes", title="White leather sneakers", reason="Clean and easy to match.",
                        season="all", colors=["white"], links=_shop_links("white leather sneakers")),
+        SuggestionItem(kind="top", title="Linen short-sleeve shirt", reason="Light and breathable for hot days.",
+                       season="summer", colors=["sand"], links=_shop_links("linen short sleeve shirt")),
+        SuggestionItem(kind="outerwear", title="Wool overcoat", reason="Warm layer that keeps the look sharp.",
+                       season="winter", colors=["charcoal"], links=_shop_links("charcoal wool overcoat")),
+        SuggestionItem(kind="accessory", title="Leather belt", reason="Ties the neutrals together.",
+                       season="all", colors=["brown"], links=_shop_links("brown leather belt")),
         SuggestionItem(kind="hairstyle", title="Textured crop", reason="Casual, low-maintenance finish.",
-                       season="all", colors=[], links=[]),
+                       season="all", colors=[], links=_hair_links("Textured crop"),
+                       referenceImageUrl=_hair_reference("Textured crop")),
     ]
     return OutfitSuggestions(anchorGarmentId=garment.id, items=items)
 
@@ -90,6 +115,11 @@ async def suggest(garment: Garment, settings: Settings) -> OutfitSuggestions:
     text = next(b.text for b in response.content if b.type == "text")
     raw = json.loads(text)["items"]
     items = [
-        SuggestionItem(**{k: v for k, v in it.items() if k != "search"}, links=_shop_links(it["search"])) for it in raw
+        SuggestionItem(
+            **{k: v for k, v in it.items() if k != "search"},
+            links=_hair_links(it["title"]) if it["kind"] == "hairstyle" else _shop_links(it["search"]),
+            referenceImageUrl=_hair_reference(it["title"]) if it["kind"] == "hairstyle" else None,
+        )
+        for it in raw
     ]
     return OutfitSuggestions(anchorGarmentId=garment.id, items=items)

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { groupSuggestions } from "@tnc/shared";
 import type { Garment, OutfitSuggestions, Pose, SavedLook, TryOnResult } from "@tnc/shared";
 import { PhotoConsent } from "@/components/PhotoConsent";
 import { useApi } from "@/lib/api";
@@ -187,20 +188,30 @@ export default function TryOnPage() {
       {suggestions && (
         <section id="matching-pieces" className="card" style={{ gridColumn: "1 / -1" }}>
           <h2 style={{ marginTop: 0 }}>Goes well with</h2>
-          <div className="grid">
-            {suggestions.items.map((item) => (
-              <div key={item.kind + item.title} className="card">
-                <small className="muted">{item.kind} · {item.season}</small>
-                <h4 style={{ margin: "6px 0" }}>{item.title}</h4>
-                <p className="muted">{item.reason}</p>
-                {item.links.map((l) => (
-                  <a key={l.url} href={l.url} target="_blank" rel="noreferrer" style={{ display: "block" }}>
-                    {l.label}
-                  </a>
+          {groupSuggestions(suggestions.items).map((section) => (
+            <div key={section.id} data-testid={`suggestions-${section.id}`} style={{ marginTop: 16 }}>
+              <h3 style={{ marginBottom: 8 }}>{section.title}</h3>
+              <div className="grid">
+                {section.items.map((item) => (
+                  <div key={item.kind + item.title} className="card">
+                    {item.referenceImageUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={item.referenceImageUrl} alt={`${item.title} reference`} style={{ width: "100%", borderRadius: 8 }} />
+                    )}
+                    <small className="muted">{item.kind} · {item.season}</small>
+                    <h4 style={{ margin: "6px 0" }}>{item.title}</h4>
+                    {item.colors.length > 0 && <small className="muted">Colours: {item.colors.join(", ")}</small>}
+                    <p className="muted">{item.reason}</p>
+                    {item.links.map((l) => (
+                      <a key={l.url} href={l.url} target="_blank" rel="noreferrer" style={{ display: "block" }}>
+                        {l.label}
+                      </a>
+                    ))}
+                  </div>
                 ))}
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </section>
       )}
     </div>

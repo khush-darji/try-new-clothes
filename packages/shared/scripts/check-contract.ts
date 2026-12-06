@@ -28,7 +28,7 @@ const PAIRS: Array<[string, ZodType, string[], Dir]> = [
   ["Garment", S.Garment, ["Garment"], "response"],
   ["GarmentUpdate", S.GarmentUpdate, ["GarmentUpdate"], "request"],
   ["TryOnResult", S.TryOnResult, ["TryOnResult"], "response"],
-  ["SuggestionItem", S.SuggestionItem, ["SuggestionItem"], "response"],
+  ["SuggestionItem", S.SuggestionItem, ["SuggestionItem-Output"], "response"],
   ["OutfitSuggestions", S.OutfitSuggestions, ["OutfitSuggestions"], "response"],
   ["SavedLook", S.SavedLook, ["SavedLook"], "response"],
   ["LookDetail", S.LookDetail, ["LookDetail"], "response"],

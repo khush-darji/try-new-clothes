@@ -617,7 +617,7 @@
           },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/SuggestionItem"
+              "$ref": "#/components/schemas/SuggestionItem-Output"
             },
             "title": "Items",
             "type": "array"
@@ -732,7 +732,7 @@
           "suggestions": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/SuggestionItem"
+              "$ref": "#/components/schemas/SuggestionItem-Output"
             },
             "title": "Suggestions",
             "type": "array"
@@ -818,7 +818,7 @@
           "suggestions": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/SuggestionItem"
+              "$ref": "#/components/schemas/SuggestionItem-Input"
             },
             "title": "Suggestions",
             "type": "array"
@@ -852,7 +852,7 @@
         "title": "SuggestRequest",
         "type": "object"
       },
-      "SuggestionItem": {
+      "SuggestionItem-Input": {
         "properties": {
           "colors": {
             "items": {
@@ -885,6 +885,17 @@
             "title": "Reason",
             "type": "string"
           },
+          "referenceImageUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referenceimageurl"
+          },
           "season": {
             "enum": [
               "summer",
@@ -908,6 +919,78 @@
           "season",
           "colors",
           "links"
+        ],
+        "title": "SuggestionItem",
+        "type": "object"
+      },
+      "SuggestionItem-Output": {
+        "properties": {
+          "colors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Colors",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "bottom",
+              "top",
+              "outerwear",
+              "shoes",
+              "accessory",
+              "hairstyle",
+              "full-outfit"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "referenceImageUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referenceimageurl"
+          },
+          "season": {
+            "enum": [
+              "summer",
+              "winter",
+              "spring",
+              "autumn",
+              "all"
+            ],
+            "title": "Season",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "reason",
+          "season",
+          "colors",
+          "links",
+          "referenceImageUrl"
         ],
         "title": "SuggestionItem",
         "type": "object"
