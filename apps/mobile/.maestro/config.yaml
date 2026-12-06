@@ -3,3 +3,8 @@ flows:
   - "*.yaml"
 excludeTags:
   - subflow
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - try-on-flow
+    - profile-flow
