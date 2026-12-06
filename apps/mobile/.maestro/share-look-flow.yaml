@@ -1,0 +1,27 @@
+# TNC-36: share a look via a private link (off by default, revocable).
+appId: com.khushdarji.trynewclothes
+---
+- runScript: scripts/seed-look.js
+- runFlow: subflows/open-app.yaml
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "Saved looks"
+      - assertVisible: "Maestro gallery look"
+- tapOn: "Maestro gallery look"
+- extendedWaitUntil:
+    visible:
+      id: "render-count"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Sharing is off. Only you can see this look."
+- tapOn: "(?i)create private link"
+- extendedWaitUntil:
+    visible:
+      id: "share-link"
+      text: ".*/s/.*"
+    timeout: 20000
+- assertVisible: "(?i)send link"
+- takeScreenshot: app-android-share-look
+- tapOn: "(?i)turn off link"
+- assertVisible: "Sharing is off. Only you can see this look."

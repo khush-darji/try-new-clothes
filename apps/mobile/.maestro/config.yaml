@@ -14,3 +14,4 @@ executionOrder:
     - look-detail-flow
     - shared-link-flow
     - wardrobe-suggestions-flow
+    - share-look-flow

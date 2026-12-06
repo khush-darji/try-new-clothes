@@ -22,6 +22,8 @@ from app.models import (
     RenderRequest,
     SavedLook,
     SavedLookIn,
+    SharedLook,
+    ShareState,
     SuggestionTryOnRequest,
     SuggestionTryOnResult,
     SuggestRequest,
@@ -311,3 +313,47 @@ async def save_look(
     except repo.NotFoundError as e:
         raise HTTPException(404, str(e)) from e
     return repo.look_out(look)
+
+
+# ---------- sharing a look (TNC-36) ----------
+
+
+@router.get("/looks/{look_id}/share", response_model=ShareState)
+async def get_share(
+    look_id: str, session: AsyncSession = Depends(get_session), user_id: uuid.UUID = Depends(current_user_id)
+) -> ShareState:
+    try:
+        return repo.share_out(await repo.get_look(session, user_id, look_id))
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@router.post("/looks/{look_id}/share", response_model=ShareState)
+async def enable_share(
+    look_id: str, session: AsyncSession = Depends(get_session), user_id: uuid.UUID = Depends(current_user_id)
+) -> ShareState:
+    """Turn the private link on (sharing is off by default). Idempotent: the link stays the same."""
+    try:
+        return repo.share_out(await repo.set_share(session, user_id, look_id, True))
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@router.delete("/looks/{look_id}/share", response_model=ShareState)
+async def revoke_share(
+    look_id: str, session: AsyncSession = Depends(get_session), user_id: uuid.UUID = Depends(current_user_id)
+) -> ShareState:
+    """Revoke the link at any time; a new link gets a new token."""
+    try:
+        return repo.share_out(await repo.set_share(session, user_id, look_id, False))
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@router.get("/shared/{token}", response_model=SharedLook)
+async def shared_look(token: str, session: AsyncSession = Depends(get_session)) -> SharedLook:
+    """Public (no sign-in): the token is the capability. Returns only the render and item links."""
+    try:
+        return await repo.get_shared_look(session, token)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e

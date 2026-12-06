@@ -28,7 +28,8 @@ def test_try_on_requires_photo_consent() -> None:
 def test_delete_my_account_removes_everything(client: TestClient) -> None:
     gid = client.post("/garments", json={"kind": "upload", "imageUrl": "https://example.com/t.jpg"}).json()["id"]
     tid = client.post("/try-on", json={"personPhotoId": "p", "garmentIds": [gid]}).json()["id"]
-    client.post("/looks", json={"name": "L", "garmentIds": [gid], "tryOnResultIds": [tid]})
+    lid = client.post("/looks", json={"name": "L", "garmentIds": [gid], "tryOnResultIds": [tid]}).json()["id"]
+    token = client.post(f"/looks/{lid}/share").json()["token"]
     client.put("/me/body-profile", json={"heightCm": 170})
     sql("INSERT INTO look_exports (saved_look_id, version, status) SELECT id, 1, 'ready' FROM saved_looks")
 
@@ -36,6 +37,8 @@ def test_delete_my_account_removes_everything(client: TestClient) -> None:
     for table in ("users", "garments", "try_on_results", "saved_looks", "look_exports", "body_profiles",
                   "person_photos", "saved_look_garments", "try_on_result_garments"):
         assert sql(f"SELECT count(*) FROM {table}") == [(0,)], table
+
+    assert client.get(f"/shared/{token}").status_code == 404  # TNC-36: the private link dies with the account
 
     # The next request starts a fresh, empty account (no consent carried over).
     assert client.get("/me").json()["photoConsentAt"] is None

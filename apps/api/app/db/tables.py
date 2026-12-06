@@ -182,12 +182,15 @@ class SavedLook(Base):
         CheckConstraint("length(name) BETWEEN 1 AND 200", name="name_length"),
         CheckConstraint("occasion IS NULL OR " + _in("occasion", OCCASIONS), name="occasion_valid"),
         Index("saved_looks_user_id_created_at_idx", "user_id", "created_at"),
+        UniqueConstraint("share_token", name="saved_looks_share_token_key"),
     )
 
     id: Mapped[uuid.UUID] = _pk()
     user_id: Mapped[uuid.UUID] = _user_fk()
     name: Mapped[str] = mapped_column(Text, nullable=False)
     occasion: Mapped[str | None] = mapped_column(Text)
+    # TNC-36: unguessable token of the revocable public link; NULL = not shared (the default).
+    share_token: Mapped[str | None] = mapped_column(Text)
     # Suggestion items the user kept (shape: packages/shared SuggestionItem[]).
     suggestions: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")

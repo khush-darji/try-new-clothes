@@ -154,6 +154,32 @@ class LookUpdate(BaseModel):
     occasion: Occasion | None = None
 
 
+class ShareState(BaseModel):
+    """TNC-36: whether a look has a public link. `path` is the web path to append to the site origin."""
+
+    enabled: bool = False
+    token: str | None = None
+    path: str | None = None
+
+
+class SharedItem(BaseModel):
+    title: str | None = None
+    category: GarmentCategory
+    brand: str | None = None
+    price: Price | None = None
+    productUrl: str | None = None
+
+
+class SharedLook(BaseModel):
+    """What the public link shows: the look name, its latest render and item links. Nothing else."""
+
+    name: str
+    occasion: Occasion | None = None
+    season: Literal["summer", "winter", "all"] = "all"
+    imageUrl: str | None = None
+    items: list[SharedItem]
+
+
 class RenderRequest(BaseModel):
     pose: Pose = "original"
 

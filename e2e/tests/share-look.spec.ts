@@ -1,0 +1,35 @@
+import { API_URL, PRODUCT_URL } from "./env";
+import { expect, shot, test } from "./media";
+
+/** TNC-36: share a look via a private link: off by default, preview for messaging apps, revocable. */
+test("create, open and revoke a private look link", async ({ page, request, browser }, testInfo) => {
+  const name = `Shared look ${testInfo.project.name} ${Date.now()}`;
+  const garment = await (await request.post(`${API_URL}/garments`, { data: { kind: "link", productUrl: PRODUCT_URL } })).json();
+  const render = await (await request.post(`${API_URL}/try-on`, { data: { personPhotoId: "p", garmentIds: [garment.id] } })).json();
+  const look = await (await request.post(`${API_URL}/looks`, { data: { name, garmentIds: [garment.id], tryOnResultIds: [render.id] } })).json();
+
+  await page.goto(`/looks/${look.id}`);
+  await expect(page.getByText("Sharing is off")).toBeVisible();
+  await page.getByRole("button", { name: "Create private link" }).click();
+  const link = page.getByLabel("Private link");
+  await expect(link).toBeVisible();
+  const url = await link.inputValue();
+  expect(url).toMatch(/\/s\/[\w-]{30,}$/);
+  await shot(page, testInfo, "look-share");
+
+  // A visitor without a session opens the link: render and item link, plus a preview image for messaging apps.
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(url);
+  await expect(visitor.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await expect(visitor.getByRole("img", { name: `${name}, shared look` })).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "View in shop" })).toHaveAttribute("href", PRODUCT_URL);
+  await expect(visitor.locator('meta[property="og:image"]')).toHaveAttribute("content", /.+/);
+  await expect(visitor.locator('meta[property="og:title"]')).toHaveAttribute("content", new RegExp(name));
+  await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+
+  // Revoke: the same link stops working.
+  await page.getByRole("button", { name: "Turn off link" }).click();
+  await expect(page.getByText("Sharing is off")).toBeVisible();
+  await visitor.reload();
+  await expect(visitor.getByRole("heading", { name: "This link is not available" })).toBeVisible();
+});

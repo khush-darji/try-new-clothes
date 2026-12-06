@@ -157,6 +157,30 @@ export const LookDetail = z.object({
   tryOns: z.array(TryOnResult),
 });
 
+/** TNC-36: a look's private link. Off by default; `path` is appended to the web origin. */
+export const ShareState = z.object({
+  enabled: z.boolean(),
+  token: z.string().nullable(),
+  path: z.string().nullable(),
+});
+
+/** GET /shared/{token} (public): only the render and item links of a look. */
+export const SharedLook = z.object({
+  name: z.string(),
+  occasion: Occasion.nullable(),
+  season: z.enum(["summer", "winter", "all"]),
+  imageUrl: z.string().nullable(),
+  items: z.array(
+    z.object({
+      title: z.string().nullable(),
+      category: GarmentCategory,
+      brand: z.string().nullable(),
+      price: z.object({ amount: z.number(), currency: z.string() }).nullable(),
+      productUrl: z.string().nullable(),
+    }),
+  ),
+});
+
 /** Body for POST /suggestions. */
 export const SuggestMode = z.enum(["shop", "mixed", "wardrobe"]);
 export const SuggestRequest = z.object({ garmentId: z.string(), mode: SuggestMode.default("shop") });
@@ -201,6 +225,8 @@ export type SavedLook = z.infer<typeof SavedLook>;
 export type Occasion = z.infer<typeof Occasion>;
 export type LookUpdate = z.infer<typeof LookUpdate>;
 export type LookDetail = z.infer<typeof LookDetail>;
+export type ShareState = z.infer<typeof ShareState>;
+export type SharedLook = z.infer<typeof SharedLook>;
 export type SavedLookInput = z.input<typeof SavedLookInput>;
 export type SuggestRequest = z.infer<typeof SuggestRequest>;
 export type SuggestMode = z.infer<typeof SuggestMode>;

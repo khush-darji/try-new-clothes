@@ -1,6 +1,6 @@
 "use client";
 
-import type { LookDetail, Occasion, Pose } from "@tnc/shared";
+import type { LookDetail, Occasion, Pose, ShareState } from "@tnc/shared";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -27,6 +27,7 @@ export default function LookPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [share, setShare] = useState<ShareState | null>(null);
 
   const show = (d: LookDetail) => {
     setDetail(d);
@@ -35,7 +36,21 @@ export default function LookPage() {
   };
   useEffect(() => {
     api.getLook(id).then(show).catch((e: unknown) => setError(String(e)));
+    api.getShare(id).then(setShare).catch(() => undefined);
   }, [api, id]);
+
+  async function toggleShare(on: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      setShare(on ? await api.enableShare(id) : await api.revokeShare(id));
+      setStatus(on ? "Link created" : "Link turned off");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function act(fn: () => Promise<LookDetail | void>, done: string) {
     setBusy(true);
@@ -113,6 +128,22 @@ export default function LookPage() {
           onClick={() => act(() => api.rerenderLook(id, pose), "New render added")}>
           {busy ? "Working…" : "Re-render with this pose"}
         </button>
+
+        <h2>Share</h2>
+        {!share?.enabled ? (
+          <>
+            <p className="muted">Sharing is off. Only you can see this look.</p>
+            <button className="btn" disabled={busy} onClick={() => toggleShare(true)}>Create private link</button>
+          </>
+        ) : (
+          <>
+            <p className="muted">Anyone with this link sees the render and item links, nothing else.</p>
+            <input aria-label="Private link" readOnly value={`${window.location.origin}${share.path}`}
+              onFocus={(e) => e.currentTarget.select()} />
+            <button className="btn" style={{ marginTop: 8, background: "var(--muted)" }} disabled={busy}
+              onClick={() => toggleShare(false)}>Turn off link</button>
+          </>
+        )}
 
         <h2>Delete</h2>
         {!confirmDelete ? (

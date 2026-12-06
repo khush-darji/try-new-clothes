@@ -1,5 +1,5 @@
 import { PRODUCT_URL } from "./env";
-import { expect, test } from "./media";
+import { expect, shot, test } from "./media";
 
 /**
  * A paced walkthrough recorded as video for PR and Jira review.
@@ -34,6 +34,13 @@ test("walkthrough", { tag: "@video" }, async ({ page }, testInfo) => {
 
   await page.getByRole("link", { name: "View saved looks" }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
+  await pause();
+
+  // Share a look via a private link (TNC-36): off until the owner creates it.
+  await page.getByRole("link", { name }).click();
+  await page.getByRole("button", { name: "Create private link" }).click();
+  await expect(page.getByLabel("Private link")).toBeVisible();
+  await shot(page, testInfo, "look-share-link");
   await pause();
 
   // Wardrobe (TNC-18): the tee was classified automatically.

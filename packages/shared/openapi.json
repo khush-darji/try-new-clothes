@@ -839,6 +839,178 @@
         "title": "SavedLookIn",
         "type": "object"
       },
+      "ShareState": {
+        "description": "TNC-36: whether a look has a public link. `path` is the web path to append to the site origin.",
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "required": [
+          "enabled",
+          "token",
+          "path"
+        ],
+        "title": "ShareState",
+        "type": "object"
+      },
+      "SharedItem": {
+        "properties": {
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "category": {
+            "enum": [
+              "top",
+              "bottom",
+              "dress",
+              "outerwear",
+              "shoes",
+              "accessory"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Price"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Producturl"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "title",
+          "category",
+          "brand",
+          "price",
+          "productUrl"
+        ],
+        "title": "SharedItem",
+        "type": "object"
+      },
+      "SharedLook": {
+        "description": "What the public link shows: the look name, its latest render and item links. Nothing else.",
+        "properties": {
+          "imageUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imageurl"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SharedItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "occasion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "casual",
+                  "work",
+                  "party",
+                  "sport",
+                  "formal",
+                  "travel"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occasion"
+          },
+          "season": {
+            "default": "all",
+            "enum": [
+              "summer",
+              "winter",
+              "all"
+            ],
+            "title": "Season",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "occasion",
+          "season",
+          "imageUrl",
+          "items"
+        ],
+        "title": "SharedLook",
+        "type": "object"
+      },
       "SuggestRequest": {
         "properties": {
           "garmentId": {
@@ -1749,6 +1921,121 @@
         "summary": "Rerender Look"
       }
     },
+    "/looks/{look_id}/share": {
+      "delete": {
+        "description": "Revoke the link at any time; a new link gets a new token.",
+        "operationId": "revoke_share_looks__look_id__share_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "look_id",
+            "required": true,
+            "schema": {
+              "title": "Look Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Share"
+      },
+      "get": {
+        "operationId": "get_share_looks__look_id__share_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "look_id",
+            "required": true,
+            "schema": {
+              "title": "Look Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Share"
+      },
+      "post": {
+        "description": "Turn the private link on (sharing is off by default). Idempotent: the link stays the same.",
+        "operationId": "enable_share_looks__look_id__share_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "look_id",
+            "required": true,
+            "schema": {
+              "title": "Look Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enable Share"
+      }
+    },
     "/me": {
       "delete": {
         "description": "Delete my account and all my data (photos, body profile, garments, try-ons, looks, exports).",
@@ -1865,6 +2152,46 @@
           }
         },
         "summary": "Give Photo Consent"
+      }
+    },
+    "/shared/{token}": {
+      "get": {
+        "description": "Public (no sign-in): the token is the capability. Returns only the render and item links.",
+        "operationId": "shared_look_shared__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedLook"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shared Look"
       }
     },
     "/suggestions": {
