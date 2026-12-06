@@ -17,7 +17,10 @@ env:
 - tapOn:
     id: "consent-agree"
     optional: true
+# Wait for the result card. "Try again" sits right under the image; since TNC-22/23 added more
+# controls, "Name this look" is below the fold and Maestro only sees on-screen elements.
 - extendedWaitUntil:
-    visible: "Name this look"
+    visible:
+      id: "try-again"
     timeout: 60000
 - takeScreenshot: app-android-shared-link
