@@ -27,6 +27,7 @@ GARMENT_CATEGORIES = ("top", "bottom", "dress", "outerwear", "shoes", "accessory
 SEASONS = ("summer", "winter", "all")
 POSES = ("original", "standing-front", "standing-3q", "walking", "sitting", "custom")
 EXPORT_STATUSES = ("pending", "ready", "failed")
+OCCASIONS = ("casual", "work", "party", "sport", "formal", "travel")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -179,12 +180,14 @@ class SavedLook(Base):
     __tablename__ = "saved_looks"
     __table_args__ = (
         CheckConstraint("length(name) BETWEEN 1 AND 200", name="name_length"),
+        CheckConstraint("occasion IS NULL OR " + _in("occasion", OCCASIONS), name="occasion_valid"),
         Index("saved_looks_user_id_created_at_idx", "user_id", "created_at"),
     )
 
     id: Mapped[uuid.UUID] = _pk()
     user_id: Mapped[uuid.UUID] = _user_fk()
     name: Mapped[str] = mapped_column(Text, nullable=False)
+    occasion: Mapped[str | None] = mapped_column(Text)
     # Suggestion items the user kept (shape: packages/shared SuggestionItem[]).
     suggestions: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
@@ -214,6 +217,7 @@ class SavedLookGarment(Base):
         UUID(as_uuid=True), ForeignKey("garments.id", ondelete="CASCADE"), primary_key=True
     )
     position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    garment: Mapped["Garment"] = relationship(lazy="selectin")
 
 
 class SavedLookTryOn(Base):
@@ -226,6 +230,7 @@ class SavedLookTryOn(Base):
     try_on_result_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("try_on_results.id", ondelete="CASCADE"), primary_key=True
     )
+    try_on: Mapped["TryOnResult"] = relationship(lazy="selectin")
 
 
 class LookExport(Base):

@@ -1,0 +1,45 @@
+import { API_URL, PRODUCT_URL } from "./env";
+import { expect, shot, test } from "./media";
+
+/** TNC-35: looks gallery with filters, detail page, rename, re-render with a new pose, delete. */
+test("browse, open, rename, re-render and delete a look", async ({ page, request }, testInfo) => {
+  const name = `Gallery look ${testInfo.project.name} ${Date.now()}`;
+  const garment = await (await request.post(`${API_URL}/garments`, { data: { kind: "link", productUrl: PRODUCT_URL } })).json();
+  const render = await (await request.post(`${API_URL}/try-on`, { data: { personPhotoId: "p", garmentIds: [garment.id] } })).json();
+  await request.post(`${API_URL}/looks`, { data: { name, garmentIds: [garment.id], tryOnResultIds: [render.id], occasion: "party" } });
+
+  await page.goto("/looks");
+  await page.getByLabel("Occasion").selectOption("party");
+  const card = page.getByRole("link", { name });
+  await expect(card).toBeVisible();
+  await expect(card.getByText(/party/)).toBeVisible();
+  await page.getByLabel("Occasion").selectOption("sport");
+  await expect(page.getByRole("link", { name })).toHaveCount(0);
+  await page.getByLabel("Occasion").selectOption("party");
+  await shot(page, testInfo, "looks-gallery");
+
+  // Detail: renders and items with a shop link.
+  await page.getByRole("link", { name }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Render, pose original" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "View in shop" })).toHaveAttribute("href", PRODUCT_URL);
+
+  // Rename.
+  const renamed = `${name} (renamed)`;
+  await page.getByLabel("Name").fill(renamed);
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("heading", { name: renamed, level: 1 })).toBeVisible();
+
+  // Re-render with a new pose.
+  await page.getByLabel("New pose").selectOption("walking");
+  await page.getByRole("button", { name: "Re-render with this pose" }).click();
+  await expect(page.getByRole("status")).toHaveText("New render added");
+  await expect(page.getByRole("img", { name: "Render, pose walking" })).toBeVisible();
+  await shot(page, testInfo, "look-detail");
+
+  // Delete.
+  await page.getByRole("button", { name: "Delete look" }).click();
+  await page.getByRole("button", { name: "Yes, delete look" }).click();
+  await expect(page).toHaveURL(/\/looks$/);
+  await expect(page.getByRole("link", { name: renamed })).toHaveCount(0);
+});

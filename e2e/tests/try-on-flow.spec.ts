@@ -31,7 +31,7 @@ test("add garment from a link, try on, get suggestions, save the look", async ({
   await expect(page.getByRole("status")).toContainText(`Saved “${lookName}”`);
   await page.getByRole("link", { name: "View saved looks" }).click();
   await expect(page.getByRole("heading", { name: lookName })).toBeVisible();
-  await expect(page.getByText(/1 item · AR\/VR export: not started/).first()).toBeVisible();
+  await expect(page.getByText(/1 item · .*AR\/VR export: not started/).first()).toBeVisible();
   await shot(page, testInfo, "look-saved");
 });
 

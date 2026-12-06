@@ -112,3 +112,12 @@ def test_deleting_one_account_keeps_other_users_data(clerk_client: TestClient) -
     assert clerk_client.delete("/me", headers=a).status_code == 204
     assert sql("SELECT auth_subject FROM users") == [("user_b",)]
     assert len(clerk_client.get("/garments", headers=b).json()) == 1
+
+
+def test_looks_are_private_to_each_user(clerk_client: TestClient) -> None:
+    a, b = bearer(token("user_a")), bearer(token("user_b"))
+    gid = clerk_client.post("/garments", json={"kind": "upload", "imageUrl": "https://x.test/a.jpg"}, headers=a).json()["id"]
+    lid = clerk_client.post("/looks", json={"name": "A", "garmentIds": [gid], "tryOnResultIds": []}, headers=a).json()["id"]
+    for method, path in (("get", f"/looks/{lid}"), ("patch", f"/looks/{lid}"), ("delete", f"/looks/{lid}")):
+        kwargs = {"json": {"name": "x"}} if method == "patch" else {}
+        assert getattr(clerk_client, method)(path, headers=b, **kwargs).status_code == 404

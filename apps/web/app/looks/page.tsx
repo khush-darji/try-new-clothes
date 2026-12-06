@@ -1,29 +1,66 @@
 "use client";
 
+import type { GarmentSeason, Occasion, SavedLook } from "@tnc/shared";
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { SavedLook } from "@tnc/shared";
 import { useApi } from "@/lib/api";
+
+const OCCASIONS: Occasion[] = ["casual", "work", "party", "sport", "formal", "travel"];
 
 export default function LooksPage() {
   const api = useApi();
+  const [season, setSeason] = useState<GarmentSeason | "">("");
+  const [occasion, setOccasion] = useState<Occasion | "">("");
   const [looks, setLooks] = useState<SavedLook[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.listLooks().then(setLooks).catch((e: unknown) => setError(String(e)));
-  }, [api]);
+    api
+      .listLooks({ season: season || undefined, occasion: occasion || undefined })
+      .then(setLooks)
+      .catch((e: unknown) => setError(String(e)));
+  }, [api, season, occasion]);
 
   return (
     <>
       <h1>Saved looks</h1>
+      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", marginBottom: 16 }}>
+        <div>
+          <label htmlFor="f-look-season">Season</label>
+          <select id="f-look-season" value={season} onChange={(e) => setSeason(e.target.value as GarmentSeason | "")}>
+            <option value="">Any season</option>
+            <option value="summer">summer</option>
+            <option value="winter">winter</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="f-look-occasion">Occasion</label>
+          <select id="f-look-occasion" value={occasion} onChange={(e) => setOccasion(e.target.value as Occasion | "")}>
+            <option value="">Any occasion</option>
+            {OCCASIONS.map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+        </div>
+      </div>
       {error && <p className="muted">Could not load looks: {error}</p>}
-      {looks?.length === 0 && <p className="muted">No saved looks yet.</p>}
+      {looks?.length === 0 && <p className="muted">No saved looks match.</p>}
       <div className="grid">
         {looks?.map((look) => (
-          <div key={look.id} className="card">
-            <h3 style={{ marginTop: 0 }}>{look.name}</h3>
-            <p className="muted">{look.garmentIds.length} {look.garmentIds.length === 1 ? "item" : "items"} · AR/VR export: {look.export?.status ?? "not started"}</p>
-          </div>
+          <Link key={look.id} href={`/looks/${look.id}`} className="card" style={{ textDecoration: "none" }} aria-label={look.name}>
+            {look.thumbnailUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={look.thumbnailUrl} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 8 }} />
+            ) : (
+              <div className="muted" style={{ aspectRatio: "1", display: "grid", placeItems: "center", background: "var(--bg)", borderRadius: 8 }}>
+                No render yet
+              </div>
+            )}
+            <h3 style={{ margin: "10px 0 4px" }}>{look.name}</h3>
+            <p className="muted" style={{ margin: 0 }}>
+              {look.garmentIds.length} {look.garmentIds.length === 1 ? "item" : "items"} ·{" "}
+              {look.season === "all" ? "all seasons" : look.season}
+              {look.occasion ? ` · ${look.occasion}` : ""} · AR/VR export: {look.export?.status ?? "not started"}
+            </p>
+          </Link>
         ))}
       </div>
     </>

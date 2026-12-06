@@ -97,6 +97,8 @@ export const OutfitSuggestions = z.object({
   items: z.array(SuggestionItem),
 });
 
+export const Occasion = z.enum(["casual", "work", "party", "sport", "formal", "travel"]);
+
 /** Latest AR/VR export of a saved look. */
 export const LookExport = z.object({
   glbUrl: z.string().url().nullable(),
@@ -113,11 +115,16 @@ export const SavedLook = z.object({
   suggestions: z.array(SuggestionItem),
   /** glTF/GLB asset for AR (Quick Look / Scene Viewer) and VR (WebXR). Filled by the export job. */
   export: LookExport.nullable(),
+  occasion: Occasion.nullable(),
   createdAt: z.string(),
+  /** Latest render (gallery thumbnail) and the season the outfit suits, derived by the API. */
+  thumbnailUrl: z.string().nullable(),
+  season: GarmentSeason,
 });
 
 /** Body for POST /looks (suggestions and export are optional when saving). */
-export const SavedLookInput = SavedLook.omit({ id: true, createdAt: true }).extend({
+export const SavedLookInput = SavedLook.omit({ id: true, createdAt: true, thumbnailUrl: true, season: true }).extend({
+  occasion: Occasion.nullable().optional(),
   suggestions: z.array(SuggestionItem).default([]),
   export: LookExport.partial({ glbUrl: true, usdzUrl: true }).nullable().optional(),
 });
@@ -128,6 +135,22 @@ export const GarmentUpdate = z.object({
   category: GarmentCategory.nullable().optional(),
   season: GarmentSeason.nullable().optional(),
   colors: z.array(z.string()).max(3).nullable().optional(),
+});
+
+/** PATCH /looks/{id}: rename or set the occasion. */
+export const LookUpdate = z.object({
+  name: z.string().min(1).max(200).nullable().optional(),
+  occasion: Occasion.nullable().optional(),
+});
+
+/** POST /looks/{id}/render: render the look again with a new pose. */
+export const RenderRequest = z.object({ pose: Pose.default("original") });
+
+/** GET /looks/{id}: the look, its items (with shop links) and every render (newest first). */
+export const LookDetail = z.object({
+  look: SavedLook,
+  garments: z.array(Garment),
+  tryOns: z.array(TryOnResult),
 });
 
 /** Body for POST /suggestions. */
@@ -157,6 +180,9 @@ export type SuggestionItem = z.infer<typeof SuggestionItem>;
 export type OutfitSuggestions = z.infer<typeof OutfitSuggestions>;
 export type LookExport = z.infer<typeof LookExport>;
 export type SavedLook = z.infer<typeof SavedLook>;
+export type Occasion = z.infer<typeof Occasion>;
+export type LookUpdate = z.infer<typeof LookUpdate>;
+export type LookDetail = z.infer<typeof LookDetail>;
 export type SavedLookInput = z.input<typeof SavedLookInput>;
 export type SuggestRequest = z.infer<typeof SuggestRequest>;
 export type Me = z.infer<typeof Me>;

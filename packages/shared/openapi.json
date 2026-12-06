@@ -414,6 +414,35 @@
         "title": "Link",
         "type": "object"
       },
+      "LookDetail": {
+        "description": "Everything the look page shows: the look, its items (with shop links) and every render.",
+        "properties": {
+          "garments": {
+            "items": {
+              "$ref": "#/components/schemas/Garment"
+            },
+            "title": "Garments",
+            "type": "array"
+          },
+          "look": {
+            "$ref": "#/components/schemas/SavedLook"
+          },
+          "tryOns": {
+            "items": {
+              "$ref": "#/components/schemas/TryOnResult"
+            },
+            "title": "Tryons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "look",
+          "garments",
+          "tryOns"
+        ],
+        "title": "LookDetail",
+        "type": "object"
+      },
       "LookExport-Input": {
         "properties": {
           "glbUrl": {
@@ -493,6 +522,45 @@
           "status"
         ],
         "title": "LookExport",
+        "type": "object"
+      },
+      "LookUpdate": {
+        "description": "Rename a look or set its occasion. Only provided fields change.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "occasion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "casual",
+                  "work",
+                  "party",
+                  "sport",
+                  "formal",
+                  "travel"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occasion"
+          }
+        },
+        "title": "LookUpdate",
         "type": "object"
       },
       "Me": {
@@ -580,6 +648,25 @@
         "title": "Price",
         "type": "object"
       },
+      "RenderRequest": {
+        "properties": {
+          "pose": {
+            "default": "original",
+            "enum": [
+              "original",
+              "standing-front",
+              "standing-3q",
+              "walking",
+              "sitting",
+              "custom"
+            ],
+            "title": "Pose",
+            "type": "string"
+          }
+        },
+        "title": "RenderRequest",
+        "type": "object"
+      },
       "SavedLook": {
         "properties": {
           "createdAt": {
@@ -608,7 +695,38 @@
             "type": "string"
           },
           "name": {
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Name",
+            "type": "string"
+          },
+          "occasion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "casual",
+                  "work",
+                  "party",
+                  "sport",
+                  "formal",
+                  "travel"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occasion"
+          },
+          "season": {
+            "default": "all",
+            "enum": [
+              "summer",
+              "winter",
+              "all"
+            ],
+            "title": "Season",
             "type": "string"
           },
           "suggestions": {
@@ -618,6 +736,17 @@
             },
             "title": "Suggestions",
             "type": "array"
+          },
+          "thumbnailUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnailurl"
           },
           "tryOnResultIds": {
             "items": {
@@ -633,8 +762,11 @@
           "tryOnResultIds",
           "suggestions",
           "export",
+          "occasion",
           "id",
-          "createdAt"
+          "createdAt",
+          "thumbnailUrl",
+          "season"
         ],
         "title": "SavedLook",
         "type": "object"
@@ -659,8 +791,29 @@
             "type": "array"
           },
           "name": {
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "occasion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "casual",
+                  "work",
+                  "party",
+                  "sport",
+                  "formal",
+                  "travel"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occasion"
           },
           "suggestions": {
             "default": [],
@@ -1147,6 +1300,53 @@
     "/looks": {
       "get": {
         "operationId": "list_looks_looks_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "season",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "summer",
+                    "winter",
+                    "all"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Season"
+            }
+          },
+          {
+            "in": "query",
+            "name": "occasion",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "casual",
+                    "work",
+                    "party",
+                    "sport",
+                    "formal",
+                    "travel"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Occasion"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -1161,6 +1361,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Looks"
@@ -1200,6 +1410,173 @@
           }
         },
         "summary": "Save Look"
+      }
+    },
+    "/looks/{look_id}": {
+      "delete": {
+        "description": "Delete a look, its AR/VR exports, and its renders (unless another look uses them).",
+        "operationId": "delete_look_looks__look_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "look_id",
+            "required": true,
+            "schema": {
+              "title": "Look Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Look"
+      },
+      "get": {
+        "operationId": "get_look_looks__look_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "look_id",
+            "required": true,
+            "schema": {
+              "title": "Look Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Look"
+      },
+      "patch": {
+        "operationId": "update_look_looks__look_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "look_id",
+            "required": true,
+            "schema": {
+              "title": "Look Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Look"
+      }
+    },
+    "/looks/{look_id}/render": {
+      "post": {
+        "description": "Render the look's garments again with a new pose and add it to the look.",
+        "operationId": "rerender_look_looks__look_id__render_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "look_id",
+            "required": true,
+            "schema": {
+              "title": "Look Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rerender Look"
       }
     },
     "/me": {

@@ -15,8 +15,11 @@ from app.models import (
     Garment,
     GarmentSource,
     GarmentUpdate,
+    LookDetail,
+    LookUpdate,
     Me,
     OutfitSuggestions,
+    RenderRequest,
     SavedLook,
     SavedLookIn,
     SuggestRequest,
@@ -135,6 +138,11 @@ async def try_on(
     session: AsyncSession = Depends(get_session),
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> TryOnResult:
+    return repo.try_on_out(await _perform_try_on(session, user_id, settings, req))
+
+
+async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: Settings, req: TryOnRequest):  # type: ignore[no-untyped-def]
+    """Shared by POST /try-on and look re-renders: consent, provider render, identity check, persist."""
     try:
         rows = await repo.get_garments(session, user_id, req.garmentIds)
     except repo.NotFoundError as e:
@@ -148,7 +156,7 @@ async def try_on(
     score = await tryon.identity_score(person_url, image_url)
     if score < settings.identity_threshold:
         raise HTTPException(409, "Render changed the face too much; retrying with a stronger face lock is required")
-    return repo.try_on_out(await repo.add_try_on(session, user_id, req, rows, image_url, score))
+    return await repo.add_try_on(session, user_id, req, rows, image_url, score)
 
 
 @router.post("/suggestions", response_model=OutfitSuggestions)
@@ -167,9 +175,66 @@ async def suggestions(
 
 @router.get("/looks", response_model=list[SavedLook])
 async def list_looks(
-    session: AsyncSession = Depends(get_session), user_id: uuid.UUID = Depends(current_user_id)
+    season: Literal["summer", "winter", "all"] | None = None,
+    occasion: Literal["casual", "work", "party", "sport", "formal", "travel"] | None = None,
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
 ) -> list[SavedLook]:
-    return [repo.look_out(look) for look in await repo.list_looks(session, user_id)]
+    looks = await repo.list_looks(session, user_id, season=season, occasion=occasion)
+    return [repo.look_out(look) for look in looks]
+
+
+@router.get("/looks/{look_id}", response_model=LookDetail)
+async def get_look(
+    look_id: str, session: AsyncSession = Depends(get_session), user_id: uuid.UUID = Depends(current_user_id)
+) -> LookDetail:
+    try:
+        return repo.look_detail_out(await repo.get_look(session, user_id, look_id))
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@router.patch("/looks/{look_id}", response_model=LookDetail)
+async def update_look(
+    look_id: str,
+    body: LookUpdate,
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> LookDetail:
+    try:
+        return repo.look_detail_out(await repo.update_look(session, user_id, look_id, body))
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@router.delete("/looks/{look_id}", status_code=204)
+async def delete_look(
+    look_id: str, session: AsyncSession = Depends(get_session), user_id: uuid.UUID = Depends(current_user_id)
+) -> None:
+    """Delete a look, its AR/VR exports, and its renders (unless another look uses them)."""
+    try:
+        await repo.delete_look(session, user_id, look_id)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@router.post("/looks/{look_id}/render", response_model=LookDetail)
+async def rerender_look(
+    look_id: str,
+    body: RenderRequest,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> LookDetail:
+    """Render the look's garments again with a new pose and add it to the look."""
+    try:
+        look = await repo.get_look(session, user_id, look_id)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+    garment_ids = [str(g.garment_id) for g in look.garments]
+    req = TryOnRequest(personPhotoId="demo-person", garmentIds=garment_ids, pose=body.pose)
+    render = await _perform_try_on(session, user_id, settings, req)
+    return repo.look_detail_out(await repo.attach_render(session, look, render))
 
 
 @router.post("/looks", response_model=SavedLook)

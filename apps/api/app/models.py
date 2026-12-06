@@ -105,17 +105,43 @@ class LookExport(BaseModel):
     status: Literal["pending", "ready", "failed"] = "pending"
 
 
+Occasion = Literal["casual", "work", "party", "sport", "formal", "travel"]
+
+
 class SavedLookIn(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=200)
     garmentIds: list[str]
     tryOnResultIds: list[str]
     suggestions: list[SuggestionItem] = []
     export: LookExport | None = None
+    occasion: Occasion | None = None
 
 
 class SavedLook(SavedLookIn):
     id: str = Field(default_factory=_id)
     createdAt: str = Field(default_factory=_now)
+    # Derived for the gallery (TNC-35): latest render, and the season the outfit suits.
+    thumbnailUrl: str | None = None
+    season: Literal["summer", "winter", "all"] = "all"
+
+
+class LookUpdate(BaseModel):
+    """Rename a look or set its occasion. Only provided fields change."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    occasion: Occasion | None = None
+
+
+class RenderRequest(BaseModel):
+    pose: Pose = "original"
+
+
+class LookDetail(BaseModel):
+    """Everything the look page shows: the look, its items (with shop links) and every render."""
+
+    look: SavedLook
+    garments: list[Garment]
+    tryOns: list[TryOnResult]
 
 
 class Me(BaseModel):
