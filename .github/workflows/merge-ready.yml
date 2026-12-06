@@ -7,7 +7,10 @@ name: Merge ready
 # - Auto-merge, opted in per PR by ticking "Merge automatically when all checks pass" in the PR
 #   description (or adding the `automerge` label). It merges once merge-ready is green and only
 #   into `main`, so a stacked PR never lands on a stale feature branch.
-# - When a PR merges, PRs stacked on its branch are retargeted to the branch it merged into.
+# - A ticked PR that's behind its base is updated (latest base merged in) and CI/E2E are started on
+#   the new commit, so what merges was tested against the latest main.
+# - When a PR merges, PRs stacked on its branch are retargeted to the branch it merged into, and the
+#   other ticked PRs on that branch are updated.
 # Note: workflow_run triggers only use this file from the default branch (main).
 
 on:
@@ -22,7 +25,7 @@ permissions:
   pull-requests: write   # merge, retarget
   statuses: write        # the merge-ready status
   checks: read
-  actions: read
+  actions: write         # start CI/E2E on a branch after updating it (workflow_dispatch)
 
 concurrency:
   group: merge-ready-${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
