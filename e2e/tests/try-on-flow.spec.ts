@@ -39,5 +39,5 @@ test("a product page without an image shows a helpful error", async ({ page }) =
   await page.goto("/try-on");
   await page.getByLabel("Product link").fill(PRODUCT_URL.replace("white-tee.html", "no-image.html"));
   await page.getByRole("button", { name: "Try it on" }).click();
-  await expect(page.getByText(/upload a photo instead|API 422/i)).toBeVisible();
+  await expect(page.getByText("We couldn't find a product photo on that page. Upload a photo of it instead.")).toBeVisible();
 });

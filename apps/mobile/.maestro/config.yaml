@@ -1,4 +1,4 @@
-# Maestro mobile e2e (TNC-43). Run: npm run e2e:mobile  (needs a running Android emulator + Maestro)
+# Maestro mobile e2e. Run: npm run e2e:mobile  (needs a running Android emulator + Maestro)
 flows:
   - "*.yaml"
 excludeTags:
@@ -9,3 +9,4 @@ executionOrder:
   flowsOrder:
     - try-on-flow
     - profile-flow
+    - shared-link-flow   # deep-link flow last
