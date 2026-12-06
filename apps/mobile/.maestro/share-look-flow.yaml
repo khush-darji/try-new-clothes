@@ -13,15 +13,24 @@ appId: com.khushdarji.trynewclothes
     visible:
       id: "render-count"
     timeout: 30000
+# The Share section is below the fold. Centre the button so the tap isn't lost under the screen edge.
 - scrollUntilVisible:
-    element: "Sharing is off. Only you can see this look."
+    element: "(?i)create private link"
+    visibilityPercentage: 100
+    centerElement: true
+- assertVisible: "Sharing is off. Only you can see this look."
 - tapOn: "(?i)create private link"
-# The button turns into "Send link" once the API has created the link; it may sit below the fold.
+- extendedWaitUntil:
+    visible: "Link created"
+    timeout: 30000
 - scrollUntilVisible:
     element: "(?i)send link"
-    timeout: 30000
+    visibilityPercentage: 100
+    centerElement: true
 - assertVisible:
     id: "share-link"
 - takeScreenshot: app-android-share-look
 - tapOn: "(?i)turn off link"
-- assertVisible: "Sharing is off. Only you can see this look."
+- extendedWaitUntil:
+    visible: "Link turned off"
+    timeout: 30000
