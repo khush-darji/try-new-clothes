@@ -1,0 +1,26 @@
+# TNC-35: open a saved look, see its render and items, re-render with a new pose.
+appId: com.khushdarji.trynewclothes
+---
+- runScript: scripts/seed-look.js
+- runFlow: subflows/open-app.yaml
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "Saved looks"
+      - assertVisible: "Maestro gallery look"
+- tapOn: "Maestro gallery look"
+- extendedWaitUntil:
+    visible:
+      id: "render-count"
+      text: "1 render"
+    timeout: 30000
+- assertVisible: "View in shop"
+- tapOn:
+    id: "pose-walking"
+- tapOn: "(?i)re-render"
+- extendedWaitUntil:
+    visible:
+      id: "render-count"
+      text: "2 renders"
+    timeout: 60000
+- takeScreenshot: app-android-look-detail

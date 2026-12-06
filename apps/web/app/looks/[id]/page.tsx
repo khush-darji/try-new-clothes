@@ -1,0 +1,134 @@
+"use client";
+
+import type { LookDetail, Occasion, Pose } from "@tnc/shared";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useApi } from "@/lib/api";
+
+const OCCASIONS: Occasion[] = ["casual", "work", "party", "sport", "formal", "travel"];
+const POSES: Array<[Pose, string]> = [
+  ["original", "Keep my pose"],
+  ["standing-front", "Standing, front"],
+  ["standing-3q", "Standing, three-quarter"],
+  ["walking", "Walking"],
+  ["sitting", "Sitting"],
+];
+
+export default function LookPage() {
+  const api = useApi();
+  const router = useRouter();
+  const { id } = useParams<{ id: string }>();
+  const [detail, setDetail] = useState<LookDetail | null>(null);
+  const [name, setName] = useState("");
+  const [occasion, setOccasion] = useState<Occasion | "">("");
+  const [pose, setPose] = useState<Pose>("walking");
+  const [status, setStatus] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const show = (d: LookDetail) => {
+    setDetail(d);
+    setName(d.look.name);
+    setOccasion(d.look.occasion ?? "");
+  };
+  useEffect(() => {
+    api.getLook(id).then(show).catch((e: unknown) => setError(String(e)));
+  }, [api, id]);
+
+  async function act(fn: () => Promise<LookDetail | void>, done: string) {
+    setBusy(true);
+    setError(null);
+    setStatus(null);
+    try {
+      const d = await fn();
+      if (d) show(d);
+      setStatus(done);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error && !detail) return <p className="muted">{error}</p>;
+  if (!detail) return <p className="muted">Loading…</p>;
+  const { look, garments, tryOns } = detail;
+
+  return (
+    <div className="grid" style={{ gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)" }}>
+      <section className="card">
+        <p><Link href="/looks">← All looks</Link></p>
+        <h1 style={{ marginTop: 0 }}>{look.name}</h1>
+        <p className="muted">
+          {look.season === "all" ? "all seasons" : look.season}
+          {look.occasion ? ` · ${look.occasion}` : ""} · AR/VR export: {look.export?.status ?? "not started"}
+        </p>
+        <h2>Renders</h2>
+        {tryOns.length === 0 && <p className="muted">No renders yet. Render one below.</p>}
+        <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))" }}>
+          {tryOns.map((r) => (
+            <figure key={r.id} style={{ margin: 0 }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={r.imageUrl} alt={`Render, pose ${r.request.pose}`} style={{ width: "100%", borderRadius: 8 }} />
+              <figcaption className="muted">{r.request.pose}</figcaption>
+            </figure>
+          ))}
+        </div>
+        <h2>Items</h2>
+        <ul>
+          {garments.map((g) => (
+            <li key={g.id}>
+              {g.title ?? "Untitled garment"} ({g.category})
+              {g.price ? ` · ${g.price.amount} ${g.price.currency}` : ""}
+              {g.productUrl && (
+                <> · <a href={g.productUrl} target="_blank" rel="noreferrer">View in shop</a></>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <aside className="card">
+        <h2 style={{ marginTop: 0 }}>Edit</h2>
+        <label htmlFor="look-name">Name</label>
+        <input id="look-name" value={name} onChange={(e) => setName(e.target.value)} />
+        <label htmlFor="look-occasion">Occasion</label>
+        <select id="look-occasion" value={occasion} onChange={(e) => setOccasion(e.target.value as Occasion | "")}>
+          <option value="">None</option>
+          {OCCASIONS.map((o) => <option key={o} value={o}>{o}</option>)}
+        </select>
+        <button className="btn" style={{ marginTop: 12 }} disabled={busy}
+          onClick={() => act(() => api.updateLook(id, { name, occasion: occasion || null }), "Saved")}>
+          Save changes
+        </button>
+
+        <h2>Re-render</h2>
+        <label htmlFor="look-pose">New pose</label>
+        <select id="look-pose" value={pose} onChange={(e) => setPose(e.target.value as Pose)}>
+          {POSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        <button className="btn" style={{ marginTop: 12 }} disabled={busy}
+          onClick={() => act(() => api.rerenderLook(id, pose), "New render added")}>
+          {busy ? "Working…" : "Re-render with this pose"}
+        </button>
+
+        <h2>Delete</h2>
+        {!confirmDelete ? (
+          <button className="btn" onClick={() => setConfirmDelete(true)}>Delete look</button>
+        ) : (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="btn" style={{ background: "#9b1c1c" }} disabled={busy}
+              onClick={async () => { await api.deleteLook(id); router.push("/looks"); }}>
+              Yes, delete look
+            </button>
+            <button className="btn" style={{ background: "var(--muted)" }} onClick={() => setConfirmDelete(false)}>Cancel</button>
+          </div>
+        )}
+        {status && <p role="status">{status}</p>}
+        {error && <p role="alert" style={{ color: "var(--accent)" }}>{error}</p>}
+      </aside>
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
-import { FlatList, StyleSheet, Text, View } from "react-native";
 import type { SavedLook } from "@tnc/shared";
+import { Link, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { FlatList, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
 
@@ -9,9 +10,12 @@ function Looks() {
   const [looks, setLooks] = useState<SavedLook[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    api.listLooks().then(setLooks).catch((e: unknown) => setError(String(e)));
-  }, [api]);
+  // Refresh when coming back from a look (renamed, deleted, re-rendered).
+  useFocusEffect(
+    useCallback(() => {
+      api.listLooks().then(setLooks).catch((e: unknown) => setError(String(e)));
+    }, [api]),
+  );
 
   return (
     <FlatList
@@ -20,20 +24,27 @@ function Looks() {
       keyExtractor={(l) => l.id}
       ListEmptyComponent={<Text style={styles.muted}>{error ?? "No saved looks yet."}</Text>}
       renderItem={({ item }) => (
-        <View style={styles.card}>
-          <Text style={styles.title}>{item.name}</Text>
-          <Text style={styles.muted}>AR/VR export: {item.export?.status ?? "not started"}</Text>
-        </View>
+        <Link href={{ pathname: "/look/[id]", params: { id: item.id } }} asChild>
+          <Pressable style={styles.card} accessibilityRole="button" accessibilityLabel={item.name}>
+            {item.thumbnailUrl ? (
+              <Image source={{ uri: item.thumbnailUrl }} style={styles.thumb} />
+            ) : (
+              <View style={[styles.thumb, styles.placeholder]} />
+            )}
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={styles.title}>{item.name}</Text>
+              <Text style={styles.muted}>
+                {item.season === "all" ? "all seasons" : item.season}
+                {item.occasion ? ` · ${item.occasion}` : ""}
+              </Text>
+              <Text style={styles.muted}>AR/VR export: {item.export?.status ?? "not started"}</Text>
+            </View>
+          </Pressable>
+        </Link>
       )}
     />
   );
 }
-
-const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderColor: "#e7e2da", borderRadius: 10, padding: 12 },
-  title: { fontWeight: "600", fontSize: 16 },
-  muted: { color: "#6d675f" },
-});
 
 export default function LooksScreen() {
   return (
@@ -42,3 +53,11 @@ export default function LooksScreen() {
     </RequireAuth>
   );
 }
+
+const styles = StyleSheet.create({
+  card: { flexDirection: "row", gap: 12, borderWidth: 1, borderColor: "#e7e2da", borderRadius: 10, padding: 12 },
+  thumb: { width: 72, height: 72, borderRadius: 8 },
+  placeholder: { backgroundColor: "#efe9e1" },
+  title: { fontWeight: "600", fontSize: 16 },
+  muted: { color: "#6d675f" },
+});

@@ -4,6 +4,7 @@ import uuid
 from decimal import Decimal
 
 from sqlalchemy import any_, select
+from sqlalchemy import delete as sa_delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
@@ -42,9 +43,27 @@ def try_on_out(r: t.TryOnResult) -> models.TryOnResult:
     )
 
 
+def _look_season(look: t.SavedLook) -> str:
+    """Winter if it has winter pieces and no summer ones, and vice versa; otherwise all-season."""
+    seasons = {g.garment.season for g in look.garments}
+    if "winter" in seasons and "summer" not in seasons:
+        return "winter"
+    if "summer" in seasons and "winter" not in seasons:
+        return "summer"
+    return "all"
+
+
+def _renders(look: t.SavedLook) -> list[t.TryOnResult]:
+    return sorted((x.try_on for x in look.try_ons), key=lambda r: r.created_at, reverse=True)
+
+
 def look_out(look: t.SavedLook) -> models.SavedLook:
     latest = look.exports[0] if look.exports else None
+    renders = _renders(look)
     return models.SavedLook(
+        occasion=look.occasion,
+        season=_look_season(look),
+        thumbnailUrl=renders[0].image_url if renders else None,
         id=str(look.id),
         name=look.name,
         garmentIds=[str(g.garment_id) for g in look.garments],
@@ -112,9 +131,74 @@ async def add_try_on(
 
 # ---------- saved looks ----------
 
-async def list_looks(session: AsyncSession, user_id: uuid.UUID) -> list[t.SavedLook]:
+async def list_looks(
+    session: AsyncSession, user_id: uuid.UUID, *, season: str | None = None, occasion: str | None = None
+) -> list[t.SavedLook]:
     stmt = select(t.SavedLook).where(t.SavedLook.user_id == user_id).order_by(t.SavedLook.created_at.desc())
-    return list((await session.scalars(stmt)).all())
+    if occasion:
+        stmt = stmt.where(t.SavedLook.occasion == occasion)
+    looks = list((await session.scalars(stmt)).all())
+    if season and season != "all":  # summer/winter also include all-season looks
+        looks = [lk for lk in looks if _look_season(lk) in (season, "all")]
+    return looks
+
+
+async def get_look(session: AsyncSession, user_id: uuid.UUID, look_id: str) -> t.SavedLook:
+    (lid,) = parse_ids([look_id])
+    look = await session.scalar(select(t.SavedLook).where(t.SavedLook.id == lid, t.SavedLook.user_id == user_id))
+    if look is None:
+        raise NotFoundError("Unknown look id")
+    return look
+
+
+def look_detail_out(look: t.SavedLook) -> models.LookDetail:
+    return models.LookDetail(
+        look=look_out(look),
+        garments=[garment_out(g.garment) for g in look.garments],
+        tryOns=[try_on_out(r) for r in _renders(look)],
+    )
+
+
+async def update_look(session: AsyncSession, user_id: uuid.UUID, look_id: str, body: models.LookUpdate) -> t.SavedLook:
+    look = await get_look(session, user_id, look_id)
+    changes = body.model_dump(exclude_unset=True)
+    if changes.get("name"):
+        look.name = changes["name"]
+    if "occasion" in changes:
+        look.occasion = changes["occasion"]
+    await session.commit()
+    return await _reload_look(session, look.id)
+
+
+async def delete_look(session: AsyncSession, user_id: uuid.UUID, look_id: str) -> None:
+    """Delete the look, its exports, and its renders unless another look still uses them."""
+    look = await get_look(session, user_id, look_id)
+    render_ids = [x.try_on_result_id for x in look.try_ons]
+    await session.delete(look)
+    await session.flush()
+    if render_ids:
+        still_used = set(
+            (await session.scalars(
+                select(t.SavedLookTryOn.try_on_result_id).where(t.SavedLookTryOn.try_on_result_id.in_(render_ids))
+            )).all()
+        )
+        orphaned = [r for r in render_ids if r not in still_used]
+        if orphaned:
+            await session.execute(
+                sa_delete(t.TryOnResult).where(t.TryOnResult.id.in_(orphaned), t.TryOnResult.user_id == user_id)
+            )
+    await session.commit()
+
+
+async def attach_render(session: AsyncSession, look: t.SavedLook, render: t.TryOnResult) -> t.SavedLook:
+    session.add(t.SavedLookTryOn(saved_look_id=look.id, try_on_result_id=render.id))
+    await session.commit()
+    return await _reload_look(session, look.id)
+
+
+async def _reload_look(session: AsyncSession, look_id: uuid.UUID) -> t.SavedLook:
+    session.expire_all()
+    return (await session.scalars(select(t.SavedLook).where(t.SavedLook.id == look_id))).one()
 
 
 async def add_look(session: AsyncSession, user_id: uuid.UUID, body: models.SavedLookIn) -> t.SavedLook:
@@ -136,6 +220,7 @@ async def add_look(session: AsyncSession, user_id: uuid.UUID, body: models.Saved
     look = t.SavedLook(
         user_id=user_id,
         name=body.name,
+        occasion=body.occasion,
         suggestions=[s.model_dump() for s in body.suggestions],
         garments=[t.SavedLookGarment(garment_id=g.id, position=i) for i, g in enumerate(garments)],
         try_ons=[t.SavedLookTryOn(try_on_result_id=i) for i in dict.fromkeys(try_on_ids)],
@@ -147,8 +232,7 @@ async def add_look(session: AsyncSession, user_id: uuid.UUID, body: models.Saved
         ]
     session.add(look)
     await session.commit()
-    # Reload with relationships for the response.
-    return (await session.scalars(select(t.SavedLook).where(t.SavedLook.id == look.id))).one()
+    return await _reload_look(session, look.id)
 
 
 # ---------- body profile ----------
