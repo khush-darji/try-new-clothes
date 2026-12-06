@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- Fixture product page for e2e: the API ingests it like a real shop link (Open Graph + JSON-LD). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Black Denim Jacket | Fixture Shop</title>
+    <meta property="og:title" content="Black Denim Jacket" />
+    <meta property="og:image" content="http://localhost:8099/white-tee.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        "name": "Black Denim Jacket",
+        "image": ["http://localhost:8099/white-tee.png"],
+        "brand": { "@type": "Brand", "name": "Fixture" },
+        "offers": { "@type": "Offer", "price": "19.99", "priceCurrency": "USD" }
+      }
+    </script>
+  </head>
+  <body>
+    <h1>Black Denim Jacket</h1>
+    <img src="white-tee.png" alt="Black Denim Jacket" width="300" />
+  </body>
+</html>

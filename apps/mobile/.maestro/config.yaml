@@ -8,6 +8,7 @@ executionOrder:
   continueOnFailure: true
   flowsOrder:
     - try-on-flow
+    - outfit-flow
     - profile-flow
     - wardrobe-flow
     - look-detail-flow

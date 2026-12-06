@@ -12,7 +12,9 @@ function TryOn() {
   // Deep link: trynewclothes://try-on?url=<product link> pre-fills the product link (TNC-16).
   const params = useLocalSearchParams<{ url?: string }>();
   const [productUrl, setProductUrl] = useState(typeof params.url === "string" ? params.url : "");
-  const [garment, setGarment] = useState<Garment | null>(null);
+  // TNC-22: up to 2 extra pieces; the API layers them bottom -> top -> outerwear.
+  const [extraUrls, setExtraUrls] = useState<string[]>([]);
+  const [garments, setGarments] = useState<Garment[]>([]);
   const [result, setResult] = useState<TryOnResult | null>(null);
   const [lookName, setLookName] = useState("");
   const [saved, setSaved] = useState<SavedLook | null>(null);
@@ -36,10 +38,13 @@ function TryOn() {
     setSaved(null);
     try {
       // TODO(TNC-12): upload personUri to /photos and use the returned id.
-      const garment = await api.ingestGarment({ kind: "link", productUrl: productUrl.trim() });
-      setGarment(garment);
+      const urls = [productUrl, ...extraUrls].map((u) => u.trim()).filter(Boolean);
+      const ingested: Garment[] = [];
+      for (const url of urls) ingested.push(await api.ingestGarment({ kind: "link", productUrl: url }));
+      const garment = ingested[0]!;
+      setGarments(ingested);
       setLookName(garment.title ? `Look with ${garment.title}` : "My new look");
-      setResult(await api.tryOn({ personPhotoId: "demo-person", garmentIds: [garment.id], pose: "original", makeup: "none" }));
+      setResult(await api.tryOn({ personPhotoId: "demo-person", garmentIds: ingested.map((g) => g.id), pose: "original", makeup: "none" }));
       setSuggestions(await api.suggest(garment.id));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -55,14 +60,14 @@ function TryOn() {
   }
 
   async function saveLook() {
-    if (!garment || !result) return;
+    if (!garments.length || !result) return;
     setBusy(true);
     setError(null);
     try {
       setSaved(
         await api.saveLook({
           name: lookName.trim() || "My new look",
-          garmentIds: [garment.id],
+          garmentIds: result.request.garmentIds,
           tryOnResultIds: [result.id],
           suggestions: suggestions?.items ?? [],
         }),
@@ -88,6 +93,22 @@ function TryOn() {
         keyboardType="url"
         testID="product-link"
       />
+      {extraUrls.map((u, i) => (
+        <View key={i} style={{ gap: 6 }}>
+          <TextInput
+            style={styles.input}
+            placeholder={`Extra piece ${i + 1} link`}
+            value={u}
+            onChangeText={(v) => setExtraUrls(extraUrls.map((x, j) => (j === i ? v : x)))}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            testID={`extra-link-${i}`}
+          />
+          <Button title={`Remove extra piece ${i + 1}`} color="#6d675f" onPress={() => setExtraUrls(extraUrls.filter((_, j) => j !== i))} />
+        </View>
+      ))}
+      {extraUrls.length < 2 && <Button title="Add another piece" onPress={() => setExtraUrls([...extraUrls, ""])} testID="add-piece" />}
       <Button title="Try it on" onPress={run} disabled={busy || !productUrl} />
       {askConsent && (
         <View style={styles.card} accessibilityRole="alert">

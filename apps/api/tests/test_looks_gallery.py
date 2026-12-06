@@ -5,9 +5,9 @@ from fastapi.testclient import TestClient
 from tests.conftest import sql
 
 
-def garment(client: TestClient, season: str = "all", title: str = "Tee") -> str:
+def garment(client: TestClient, season: str = "all", title: str = "Tee", category: str = "top") -> str:
     gid = client.post("/garments", json={"kind": "upload", "imageUrl": f"https://example.com/{title}.jpg"}).json()["id"]
-    client.patch(f"/garments/{gid}", json={"season": season, "title": title})
+    client.patch(f"/garments/{gid}", json={"season": season, "title": title, "category": category})
     return gid
 
 
@@ -38,7 +38,7 @@ def test_gallery_has_thumbnails_season_and_occasion_filters(client: TestClient) 
 
 
 def test_detail_rename_and_occasion(client: TestClient) -> None:
-    lk = look(client, "Draft", [garment(client, title="Tee"), garment(client, title="Jeans")])
+    lk = look(client, "Draft", [garment(client, title="Tee"), garment(client, title="Jeans", category="bottom")])
     d = client.get(f"/looks/{lk['id']}").json()
     assert [g["title"] for g in d["garments"]] == ["Tee", "Jeans"] and len(d["tryOns"]) == 1
 

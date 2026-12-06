@@ -918,6 +918,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 3,
             "minItems": 1,
             "title": "Garmentids",
             "type": "array"
@@ -962,6 +963,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 3,
             "minItems": 1,
             "title": "Garmentids",
             "type": "array"

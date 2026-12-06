@@ -10,7 +10,9 @@ export default function TryOnPage() {
   const api = useApi();
   const [productUrl, setProductUrl] = useState("");
   const [pose, setPose] = useState<Pose>("original");
-  const [garment, setGarment] = useState<Garment | null>(null);
+  // TNC-22: up to 2 extra pieces; the API layers them bottom -> top -> outerwear.
+  const [extraUrls, setExtraUrls] = useState<string[]>([]);
+  const [garments, setGarments] = useState<Garment[]>([]);
   const [result, setResult] = useState<TryOnResult | null>(null);
   const [lookName, setLookName] = useState("");
   const [saved, setSaved] = useState<SavedLook | null>(null);
@@ -28,11 +30,14 @@ export default function TryOnPage() {
     setError(null);
     setSaved(null);
     try {
-      const garment = await api.ingestGarment({ kind: "link", productUrl });
-      setGarment(garment);
+      const urls = [productUrl, ...extraUrls].map((u) => u.trim()).filter(Boolean);
+      const ingested: Garment[] = [];
+      for (const url of urls) ingested.push(await api.ingestGarment({ kind: "link", productUrl: url }));
+      const garment = ingested[0]!;
+      setGarments(ingested);
       setLookName(garment.title ? `Look with ${garment.title}` : "My new look");
       // TODO(TNC): replace with the signed-in user's selected photo.
-      const tryOn = await api.tryOn({ personPhotoId: "demo-person", garmentIds: [garment.id], pose, makeup: "none" });
+      const tryOn = await api.tryOn({ personPhotoId: "demo-person", garmentIds: ingested.map((g) => g.id), pose, makeup: "none" });
       setResult(tryOn);
       setSuggestions(await api.suggest(garment.id));
     } catch (e) {
@@ -54,14 +59,14 @@ export default function TryOnPage() {
   }
 
   async function saveLook() {
-    if (!garment || !result) return;
+    if (!garments.length || !result) return;
     setBusy(true);
     setError(null);
     try {
       setSaved(
         await api.saveLook({
           name: lookName.trim() || "My new look",
-          garmentIds: [garment.id],
+          garmentIds: result.request.garmentIds,
           tryOnResultIds: [result.id],
           suggestions: suggestions?.items ?? [],
         }),
@@ -80,6 +85,21 @@ export default function TryOnPage() {
         <h2 style={{ marginTop: 0 }}>Try something on</h2>
         <label htmlFor="url">Product link</label>
         <input id="url" placeholder="https://shop.example.com/t-shirt" value={productUrl} onChange={(e) => setProductUrl(e.target.value)} />
+        {extraUrls.map((u, i) => (
+          <div key={i}>
+            <label htmlFor={`extra-${i}`}>{`Extra piece ${i + 1} link`}</label>
+            <input id={`extra-${i}`} placeholder="https://shop.example.com/jeans" value={u} onChange={(e) => setExtraUrls(extraUrls.map((x, j) => (j === i ? e.target.value : x)))} />
+            <button type="button" className="btn" onClick={() => setExtraUrls(extraUrls.filter((_, j) => j !== i))}>
+              {`Remove extra piece ${i + 1}`}
+            </button>
+          </div>
+        ))}
+        {extraUrls.length < 2 && (
+          <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => setExtraUrls([...extraUrls, ""])}>
+            Add another piece
+          </button>
+        )}
+        <p className="muted" style={{ fontSize: 13 }}>Up to 3 pieces, one per layer (bottom, top, outerwear).</p>
         <label htmlFor="pose">Pose</label>
         <select id="pose" value={pose} onChange={(e) => setPose(e.target.value as Pose)}>
           <option value="original">Keep my pose</option>
