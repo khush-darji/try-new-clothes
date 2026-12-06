@@ -149,6 +149,11 @@ async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: S
         raise HTTPException(404, str(e)) from e
     if (await get_user(session, user_id)).photo_consent_at is None:
         raise HTTPException(403, "Please review and accept how your photos are processed before trying on.")
+    try:
+        rows = tryon.layer_order(rows)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    req = req.model_copy(update={"garmentIds": [str(r.id) for r in rows]})
     garments = [repo.garment_out(r) for r in rows]
     # TODO(TNC-12): resolve personPhotoId from the user's photo library.
     person_url = garments[0].imageUrl

@@ -48,6 +48,7 @@ def test_try_on_unknown_garment_is_404(client: TestClient) -> None:
 
 def test_save_and_list_looks(client: TestClient) -> None:
     top, bottom = _garment(client), _garment(client, "https://example.com/jeans.jpg")
+    client.patch(f"/garments/{bottom}", json={"category": "bottom"})
     tid = client.post("/try-on", json={"personPhotoId": "p1", "garmentIds": [top, bottom]}).json()["id"]
     suggestion = {"kind": "shoes", "title": "White sneakers", "reason": "Clean.", "season": "all",
                   "colors": ["white"], "links": []}

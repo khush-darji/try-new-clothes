@@ -1,4 +1,4 @@
-import { PRODUCT_URL } from "./env";
+import { JACKET_URL, JEANS_URL, PRODUCT_URL } from "./env";
 import { expect, shot, test } from "./media";
 
 /**
@@ -40,4 +40,26 @@ test("a product page without an image shows a helpful error", async ({ page }) =
   await page.getByLabel("Product link").fill(PRODUCT_URL.replace("white-tee.html", "no-image.html"));
   await page.getByRole("button", { name: "Try it on" }).click();
   await expect(page.getByText("We couldn't find a product photo on that page. Upload a photo of it instead.")).toBeVisible();
+});
+
+// TNC-22: a full outfit (tee + jeans + jacket) is tried on at once, layered bottom -> top -> outerwear.
+test("try on a three-piece outfit and save it as one look", async ({ page }, testInfo) => {
+  const lookName = `E2E outfit ${testInfo.project.name} ${Date.now()}`;
+  await page.goto("/try-on");
+  await page.getByLabel("Product link").fill(PRODUCT_URL);
+  await page.getByRole("button", { name: "Add another piece" }).click();
+  await page.getByLabel("Extra piece 1 link").fill(JACKET_URL);
+  await page.getByRole("button", { name: "Add another piece" }).click();
+  await page.getByLabel("Extra piece 2 link").fill(JEANS_URL);
+  await expect(page.getByRole("button", { name: "Add another piece" })).toHaveCount(0); // max 3 pieces
+  await shot(page, testInfo, "outfit-three-pieces");
+  await page.getByRole("button", { name: "Try it on" }).click();
+  await expect(page.getByRole("img", { name: "You wearing the selected garment" })).toBeVisible();
+
+  await page.getByLabel("Look name").fill(lookName);
+  await page.getByRole("button", { name: "Save look" }).click();
+  await expect(page.getByRole("status")).toContainText(`Saved “${lookName}”`);
+  await page.getByRole("link", { name: "View saved looks" }).click();
+  await expect(page.getByText(/3 items/).first()).toBeVisible();
+  await shot(page, testInfo, "outfit-saved");
 });
