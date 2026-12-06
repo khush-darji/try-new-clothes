@@ -648,6 +648,35 @@
         "title": "OutfitSuggestions",
         "type": "object"
       },
+      "PersonPhoto": {
+        "description": "One of the user's own photos used for try-on (TNC-12).",
+        "properties": {
+          "createdAt": {
+            "title": "Createdat",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "imageUrl": {
+            "title": "Imageurl",
+            "type": "string"
+          },
+          "isDefault": {
+            "title": "Isdefault",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "imageUrl",
+          "isDefault",
+          "createdAt"
+        ],
+        "title": "PersonPhoto",
+        "type": "object"
+      },
       "Price": {
         "properties": {
           "amount": {
@@ -2188,6 +2217,116 @@
           }
         },
         "summary": "Give Photo Consent"
+      }
+    },
+    "/photos": {
+      "get": {
+        "operationId": "list_photos_photos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PersonPhoto"
+                  },
+                  "title": "Response List Photos Photos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Photos"
+      },
+      "post": {
+        "description": "Upload a photo of yourself as the raw body (jpeg/png/webp, up to 8 MB). The first one becomes the default.",
+        "operationId": "upload_photo_photos_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonPhoto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Upload Photo"
+      }
+    },
+    "/photos/{photo_id}": {
+      "delete": {
+        "operationId": "delete_photo_photos__photo_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "title": "Photo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Photo"
+      }
+    },
+    "/photos/{photo_id}/default": {
+      "post": {
+        "operationId": "make_default_photo_photos__photo_id__default_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "required": true,
+            "schema": {
+              "title": "Photo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonPhoto"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Default Photo"
       }
     },
     "/shared/{token}": {

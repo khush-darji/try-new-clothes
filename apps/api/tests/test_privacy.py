@@ -33,6 +33,7 @@ def test_delete_my_account_removes_everything(client: TestClient) -> None:
     token = client.post(f"/looks/{lid}/share").json()["token"]
     client.put("/me/body-profile", json={"heightCm": 170})
     client.post("/uploads", content=png(), headers={"content-type": "image/png"})
+    client.post("/photos", content=png(size=(300, 400)), headers={"content-type": "image/png"})
     sql("INSERT INTO look_exports (saved_look_id, version, status) SELECT id, 1, 'ready' FROM saved_looks")
 
     assert client.delete("/me").status_code == 204

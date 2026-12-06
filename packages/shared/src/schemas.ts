@@ -7,6 +7,10 @@ export const GarmentSource = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("link"), productUrl: z.string().url() }),
 ]);
 
+/** One of the user's own photos used for try-on (TNC-12). */
+export const PersonPhoto = z.object({ id: z.string(), imageUrl: z.string(), isDefault: z.boolean(), createdAt: z.string() });
+export type PersonPhoto = z.infer<typeof PersonPhoto>;
+
 /** A garment photo stored by POST /uploads. */
 export const UploadResult = z.object({ id: z.string(), imageUrl: z.string() });
 export type UploadResult = z.infer<typeof UploadResult>;

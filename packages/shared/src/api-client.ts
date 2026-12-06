@@ -6,6 +6,7 @@ import type {
   GarmentSeason,
   GarmentSource,
   GarmentUpdate,
+  PersonPhoto,
   UploadResult,
   LookDetail,
   LookUpdate,
@@ -91,6 +92,12 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     /** TNC-15: upload a garment photo (jpeg/png/webp, max 8 MB); then add it with ingestGarment({kind:"upload", uploadId}). */
     uploadImage: (data: Blob, contentType: string) =>
       call<UploadResult>("/uploads", { method: "POST", body: data, headers: { "content-type": contentType } }),
+    /** TNC-12: my photos for try-on. The first upload becomes the default. */
+    listPhotos: () => call<PersonPhoto[]>("/photos"),
+    uploadPhoto: (data: Blob, contentType: string) =>
+      call<PersonPhoto>("/photos", { method: "POST", body: data, headers: { "content-type": contentType } }),
+    makeDefaultPhoto: (id: string) => call<PersonPhoto>(`/photos/${encodeURIComponent(id)}/default`, { method: "POST" }),
+    deletePhoto: (id: string) => call<void>(`/photos/${encodeURIComponent(id)}`, { method: "DELETE" }),
     ingestGarment: (source: GarmentSource) =>
       call<Garment>("/garments", { method: "POST", body: JSON.stringify(source) }),
     tryOn: (req: TryOnRequest) => call<TryOnResult>("/try-on", { method: "POST", body: JSON.stringify(req) }),
