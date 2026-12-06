@@ -6,7 +6,7 @@ appId: com.khushdarji.trynewclothes
 - openLink: "trynewclothes://try-on?url=http%3A%2F%2Flocalhost%3A8099%2Fwhite-tee.html"
 - extendedWaitUntil:
     visible: "(?i)try it on"
-    timeout: 240000
+    timeout: 120000
 - tapOn: "(?i)try it on"
 # First try-on asks for photo-processing consent (TNC-14).
 - tapOn:

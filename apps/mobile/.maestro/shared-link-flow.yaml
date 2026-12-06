@@ -8,7 +8,7 @@ env:
 - openLink: "trynewclothes://try-on?url=http%3A%2F%2Flocalhost%3A8099%2Fwhite-tee.html"
 - extendedWaitUntil:
     visible: "(?i)try it on"
-    timeout: 240000
+    timeout: 120000
 - assertVisible:
     id: "product-link"
     text: "http://localhost:8099/white-tee.html"
