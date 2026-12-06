@@ -64,11 +64,11 @@ env:
     direction: UP
 - tapOn:
     id: "try-suggestion-bottom"
-# The notice sits above the result image, which the pose picker (TNC-27) pushed further up: scroll up to it.
+# The app scrolls to the top after adding a piece; the pose picker (TNC-27) now pushes the notice below the fold.
 - scrollUntilVisible:
     element:
       id: "outfit-notice"
-    direction: UP
+    direction: DOWN
     timeout: 60000
 - assertVisible: "Added “Straight-leg dark denim” to your outfit (2 pieces)."
 - takeScreenshot: app-android-try-suggestion
