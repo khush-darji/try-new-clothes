@@ -26,6 +26,18 @@ export default function ProfilePage() {
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  async function deleteAccount() {
+    setBusy(true);
+    try {
+      await api.deleteAccount();
+      window.location.assign("/?deleted=1");
+    } catch (err) {
+      setError(String(err));
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     api.getBodyProfile().then((p) => setForm(toForm(p))).catch((e: unknown) => setError(String(e)));
@@ -87,6 +99,23 @@ export default function ProfilePage() {
           {error}
         </p>
       )}
+
+      <section aria-labelledby="danger" style={{ marginTop: 32, borderTop: "1px solid var(--border)", paddingTop: 16 }}>
+        <h2 id="danger">Delete my account</h2>
+        <p className="muted">
+          Permanently deletes your photos, measurements, garments, try-ons, saved looks and AR/VR exports. This can&apos;t be undone.
+        </p>
+        {!confirmDelete ? (
+          <button className="btn" onClick={() => setConfirmDelete(true)} disabled={busy}>Delete my account</button>
+        ) : (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="btn" style={{ background: "#9b1c1c" }} onClick={deleteAccount} disabled={busy}>
+              Yes, delete everything
+            </button>
+            <button className="btn" style={{ background: "var(--muted)" }} onClick={() => setConfirmDelete(false)}>Cancel</button>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

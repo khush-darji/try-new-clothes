@@ -23,6 +23,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <AuthNav />
         </nav>
         <main className="container">{children}</main>
+        <footer className="container muted" style={{ fontSize: 14 }}>
+          <Link href="/privacy">Privacy</Link>
+        </footer>
       </body>
     </html>
   );

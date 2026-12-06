@@ -18,6 +18,10 @@ env:
 # Submitting closes the keyboard. (hideKeyboard sends Back on Android and leaves the screen.)
 - pressKey: Enter
 - tapOn: "(?i)try it on"
+# First try-on asks for photo-processing consent (TNC-14).
+- tapOn:
+    id: "consent-agree"
+    optional: true
 - extendedWaitUntil:
     visible: "Name this look"
     timeout: 60000

@@ -58,12 +58,17 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
       },
     });
     if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
+    if (res.status === 204) return undefined as T;
     return (await res.json()) as T;
   }
 
   return {
     health: () => call<{ status: string }>("/health"),
     me: () => call<Me>("/me"),
+    givePhotoConsent: () => call<Me>("/me/photo-consent", { method: "POST" }),
+    withdrawPhotoConsent: () => call<Me>("/me/photo-consent", { method: "DELETE" }),
+    /** Permanently deletes the account and all data. */
+    deleteAccount: () => call<void>("/me", { method: "DELETE" }),
     getBodyProfile: () => call<BodyProfile>("/me/body-profile"),
     saveBodyProfile: (input: BodyProfileInput) =>
       call<BodyProfile>("/me/body-profile", { method: "PUT", body: JSON.stringify(input) }),
