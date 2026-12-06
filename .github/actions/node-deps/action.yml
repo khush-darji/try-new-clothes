@@ -1,0 +1,21 @@
+name: Node deps (cached)
+description: Set up Node 22 and restore node_modules from cache (keyed on package-lock.json); npm ci only on a miss.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with: { node-version: 22 }
+    - name: Restore node_modules
+      id: nm
+      uses: actions/cache@v4
+      with:
+        path: |
+          node_modules
+          apps/*/node_modules
+          packages/*/node_modules
+          e2e/node_modules
+        key: nm-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+    - name: npm ci (cache miss)
+      if: steps.nm.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci

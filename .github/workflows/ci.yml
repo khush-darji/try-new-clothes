@@ -18,11 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/node-deps
       - run: npm run typecheck
       - name: Contract check (zod schemas vs API OpenAPI snapshot)
         run: npm run contract
