@@ -42,6 +42,15 @@ class GarmentSourceUpload(BaseModel):
         return self
 
 
+class PersonPhoto(BaseModel):
+    """One of the user's own photos used for try-on (TNC-12)."""
+
+    id: str
+    imageUrl: str
+    isDefault: bool
+    createdAt: str
+
+
 class UploadResult(BaseModel):
     id: str
     imageUrl: str

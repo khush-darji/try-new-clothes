@@ -82,7 +82,7 @@ function TryOn() {
       const garment = ingested[0]!;
       setGarments(ingested);
       setLookName(garment.title ? `Look with ${garment.title}` : "My new look");
-      setResult(await api.tryOn({ personPhotoId: "demo-person", garmentIds: ingested.map((g) => g.id), pose: "original", makeup: "none" }));
+      setResult(await api.tryOn({ personPhotoId: "default", garmentIds: ingested.map((g) => g.id), pose: "original", makeup: "none" }));
       setSuggestions(await api.suggest(garment.id));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

@@ -4,7 +4,7 @@ import secrets
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import any_, select
+from sqlalchemy import any_, select, update
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -108,6 +108,83 @@ async def get_upload_by_link(session: AsyncSession, upload_id: str) -> t.Upload:
     if row is None:
         raise NotFoundError
     return row
+
+
+# ---------- my photos (TNC-12) ----------
+
+def person_photo_out(row: t.PersonPhoto, image_url: str) -> models.PersonPhoto:
+    return models.PersonPhoto(id=str(row.id), imageUrl=image_url, isDefault=row.is_default, createdAt=row.created_at.isoformat())
+
+
+async def list_person_photos(session: AsyncSession, user_id: uuid.UUID) -> list[t.PersonPhoto]:
+    q = select(t.PersonPhoto).where(t.PersonPhoto.user_id == user_id).order_by(t.PersonPhoto.created_at.desc(), t.PersonPhoto.id)
+    return list((await session.scalars(q)).all())
+
+
+async def add_person_photo(session: AsyncSession, user_id: uuid.UUID, content_type: str, data: bytes) -> t.PersonPhoto:
+    has_default = await session.scalar(
+        select(t.PersonPhoto.id).where(t.PersonPhoto.user_id == user_id, t.PersonPhoto.is_default).limit(1)
+    )
+    row = t.PersonPhoto(user_id=user_id, storage_key="db", content_type=content_type, data=data, is_default=has_default is None)
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    return row
+
+
+async def get_person_photo(session: AsyncSession, user_id: uuid.UUID, photo_id: str) -> t.PersonPhoto:
+    try:
+        key = uuid.UUID(photo_id)
+    except ValueError as e:
+        raise NotFoundError from e
+    row = await session.scalar(select(t.PersonPhoto).where(t.PersonPhoto.id == key, t.PersonPhoto.user_id == user_id))
+    if row is None:
+        raise NotFoundError
+    return row
+
+
+async def get_person_photo_by_link(session: AsyncSession, photo_id: str) -> t.PersonPhoto:
+    """Served to whoever holds the unguessable link (<img> can't send tokens), like /uploads."""
+    try:
+        key = uuid.UUID(photo_id)
+    except ValueError as e:
+        raise NotFoundError from e
+    row = await session.get(t.PersonPhoto, key)
+    if row is None:
+        raise NotFoundError
+    return row
+
+
+async def default_person_photo(session: AsyncSession, user_id: uuid.UUID) -> t.PersonPhoto | None:
+    return await session.scalar(select(t.PersonPhoto).where(t.PersonPhoto.user_id == user_id, t.PersonPhoto.is_default))
+
+
+async def set_default_person_photo(session: AsyncSession, user_id: uuid.UUID, photo_id: str) -> t.PersonPhoto:
+    row = await get_person_photo(session, user_id, photo_id)
+    if not row.is_default:
+        await session.execute(
+            update(t.PersonPhoto).where(t.PersonPhoto.user_id == user_id, t.PersonPhoto.is_default).values(is_default=False)
+        )
+        row.is_default = True
+        await session.commit()
+        await session.refresh(row)
+    return row
+
+
+async def delete_person_photo(session: AsyncSession, user_id: uuid.UUID, photo_id: str) -> None:
+    """Deletes the stored bytes; try-on results keep no reference (FK is SET NULL). Promotes the newest
+    remaining photo when the default is deleted."""
+    row = await get_person_photo(session, user_id, photo_id)
+    was_default = row.is_default
+    await session.delete(row)
+    await session.flush()
+    if was_default:
+        newest = await session.scalar(
+            select(t.PersonPhoto).where(t.PersonPhoto.user_id == user_id).order_by(t.PersonPhoto.created_at.desc()).limit(1)
+        )
+        if newest is not None:
+            newest.is_default = True
+    await session.commit()
 
 
 # ---------- garments ----------

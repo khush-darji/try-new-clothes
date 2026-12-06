@@ -10,6 +10,7 @@ export default function Home() {
       <Text style={styles.muted}>Your face and body size stay exactly as they are.</Text>
       <Link href="/try-on" style={styles.button}>Start a try-on</Link>
       <Link href="/wardrobe" style={styles.link}>My wardrobe</Link>
+      <Link href="/photos" style={styles.link}>My photos</Link>
       <Link href="/looks" style={styles.link}>Saved looks</Link>
       <Link href="/profile" style={styles.link}>My body profile</Link>
     </View>
