@@ -20,11 +20,17 @@ env:
 - inputText: ${JEANS_URL}
 - pressKey: Enter
 - takeScreenshot: app-android-outfit-inputs
+- scrollUntilVisible:
+    element: "(?i)try it on"
+    direction: DOWN
 - tapOn: "(?i)try it on"
 - tapOn:
     id: "consent-agree"
     optional: true
-- extendedWaitUntil:
-    visible: "Name this look"
-    timeout: 60000
+# The extra inputs push the result card below the fold (off-screen nodes are not in the Android
+# hierarchy), so scroll to it rather than asserting on-screen.
+- scrollUntilVisible:
+    element: "Name this look"
+    direction: DOWN
+    timeout: 90000
 - takeScreenshot: app-android-outfit-result
