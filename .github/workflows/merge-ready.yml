@@ -1,0 +1,60 @@
+name: Merge ready
+
+# Soft merge gate + opt-in auto-merge. The repo can't use branch protection (private, no GitHub Pro),
+# so the Merge button can't be blocked. Instead:
+# - `merge-ready` commit status on each PR: yellow while checks run, red naming what failed, green
+#   only when every other check passed (.github/scripts/merge-ready.sh).
+# - Auto-merge, opted in per PR by ticking "Merge automatically when all checks pass" in the PR
+#   description (or adding the `automerge` label). It merges once merge-ready is green and only
+#   into `main`, so a stacked PR never lands on a stale feature branch.
+# - When a PR merges, PRs stacked on its branch are retargeted to the branch it merged into.
+# Note: workflow_run triggers only use this file from the default branch (main).
+
+on:
+  workflow_run:
+    workflows: [CI, E2E]
+    types: [completed]
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, ready_for_review, closed]
+
+permissions:
+  contents: write        # merge
+  pull-requests: write   # merge, retarget
+  statuses: write        # the merge-ready status
+  checks: read
+  actions: read
+
+concurrency:
+  group: merge-ready-${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+
+jobs:
+  merge-ready:
+    if: github.event_name == 'workflow_run' || github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.repository.default_branch }}" }
+      - name: Refresh merge-ready and auto-merge if requested
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
+        run: .github/scripts/auto-merge.sh check "$SHA"
+
+  # When a PR merges, PRs stacked on its branch move to the branch it merged into (usually main),
+  # so they can auto-merge next and never land on the stale branch.
+  retarget-stack:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      MERGED_HEAD: ${{ github.event.pull_request.head.ref }}
+      MERGED_BASE: ${{ github.event.pull_request.base.ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.repository.default_branch }}" }
+      - run: .github/scripts/auto-merge.sh merged "$MERGED_HEAD" "$MERGED_BASE"
