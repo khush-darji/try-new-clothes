@@ -33,13 +33,17 @@ env:
   REPO: ${{ github.repository }}
 
 jobs:
-  merge-ready:
+  gate:   # posts the `merge-ready` commit status (a different name, so the two aren't confused)
     if: github.event_name == 'workflow_run' || github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # Run the scripts from main (not from the PR) so a PR can't change how it gets merged.
       - uses: actions/checkout@v4
         with: { ref: "${{ github.event.repository.default_branch }}" }
+      - name: Use this PR's scripts until they exist on main (first rollout only)
+        if: hashFiles('.github/scripts/auto-merge.sh') == ''
+        uses: actions/checkout@v4
       - name: Refresh merge-ready and auto-merge if requested
         env:
           SHA: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
