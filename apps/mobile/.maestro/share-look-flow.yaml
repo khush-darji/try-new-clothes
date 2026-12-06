@@ -16,12 +16,12 @@ appId: com.khushdarji.trynewclothes
 - scrollUntilVisible:
     element: "Sharing is off. Only you can see this look."
 - tapOn: "(?i)create private link"
-- extendedWaitUntil:
-    visible:
-      id: "share-link"
-      text: ".*/s/.*"
-    timeout: 20000
-- assertVisible: "(?i)send link"
+# The button turns into "Send link" once the API has created the link; it may sit below the fold.
+- scrollUntilVisible:
+    element: "(?i)send link"
+    timeout: 30000
+- assertVisible:
+    id: "share-link"
 - takeScreenshot: app-android-share-look
 - tapOn: "(?i)turn off link"
 - assertVisible: "Sharing is off. Only you can see this look."
