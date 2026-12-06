@@ -22,9 +22,11 @@ appId: com.khushdarji.trynewclothes
 - scrollUntilVisible:
     element: "(?i)re-render"
 - tapOn: "(?i)re-render"
-- extendedWaitUntil:
-    visible:
+# The page is scrolled down to the button; scroll back up until the new render is counted.
+- scrollUntilVisible:
+    element:
       id: "render-count"
       text: "2 renders"
+    direction: UP
     timeout: 60000
 - takeScreenshot: app-android-look-detail
