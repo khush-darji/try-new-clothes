@@ -15,8 +15,12 @@ appId: com.khushdarji.trynewclothes
 - extendedWaitUntil:
     visible: "Name this look"
     timeout: 60000
-# Navigate in-app (Back to home, then My wardrobe) rather than opening another link.
-- back
+# A cold-start deep link leaves try-on as the only screen, so Android "back" would exit the app.
+# Open the home route instead (keeps app data), then navigate in-app to My wardrobe.
+- openLink: "trynewclothes://"
+- extendedWaitUntil:
+    visible: "My wardrobe"
+    timeout: 30000
 - retry:
     maxRetries: 3
     commands:
