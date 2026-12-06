@@ -1,5 +1,5 @@
 # TNC-13: set the optional body profile on the phone and see it saved.
-appId: host.exp.exponent
+appId: com.khushdarji.trynewclothes
 name: Save my body profile
 ---
 - runFlow: subflows/open-app.yaml

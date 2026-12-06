@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the Maestro mobile e2e suite against Expo Go on an already-running Android emulator.
+# Run the Maestro mobile e2e suite against a debug build of the app on a running Android emulator.
 # Expects the API on :8000 (AUTH_MODE=dev) and the fixture shop on :8099 to be running on this host.
 # Screenshots + a screen recording land in $MEDIA_DIR (default e2e/media).
 #   Local: start emulator, `npm run db:up`, API, shop (see README), then `npm run e2e:mobile`.
@@ -13,18 +13,11 @@ adb wait-for-device
 # The app reaches Metro, the API and the shop on the host through adb reverse, so `localhost` works.
 for port in 8081 8000 8099; do adb reverse "tcp:$port" "tcp:$port"; done
 
-# Install Expo Go matching the app's Expo SDK (instead of `expo start --android`, which also opens
-# the app; a second open from Maestro then crashes Expo Go's runtime).
-if ! adb shell pm list packages | grep -q host.exp.exponent; then
-  sdk="$(node -p "require(require.resolve('expo/package.json',{paths:['$ROOT/apps/mobile']})).version.split('.')[0]").0.0"
-  apk_url="$(curl -fsSL https://api.expo.dev/v2/versions | node -e '
-    let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);const v=(j.data||j).sdkVersions[process.argv[1]];
-    process.stdout.write((v&&v.androidClientUrl)||"")})' "$sdk")"
-  [ -n "$apk_url" ] || { echo "No Expo Go build found for SDK $sdk"; exit 1; }
-  echo "Installing Expo Go for SDK $sdk"
-  curl -fsSL -o /tmp/expo-go.apk "$apk_url"
-  adb install -r /tmp/expo-go.apk >/dev/null
-fi
+# Install the debug build of our app (built by the workflow, or locally with:
+#   cd apps/mobile && npx expo prebuild --platform android && cd android && ./gradlew assembleDebug)
+APK="$ROOT/apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk"
+[ -f "$APK" ] || { echo "Missing $APK; build the Android app first"; exit 1; }
+adb install -r "$APK" >/dev/null
 
 echo "Starting Metro…"
 ( cd "$ROOT/apps/mobile" && CI=1 npx expo start --port 8081 > "$MEDIA_DIR/../metro.log" 2>&1 ) &
