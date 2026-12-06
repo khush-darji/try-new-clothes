@@ -3,6 +3,7 @@ flows:
   - "*.yaml"
 excludeTags:
   - subflow
+# flowsOrder uses file names, so flows must not set `name:` (Maestro would then expect the name).
 executionOrder:
   continueOnFailure: true
   flowsOrder:
