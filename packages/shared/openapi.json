@@ -844,6 +844,16 @@
           "garmentId": {
             "title": "Garmentid",
             "type": "string"
+          },
+          "mode": {
+            "default": "shop",
+            "enum": [
+              "shop",
+              "mixed",
+              "wardrobe"
+            ],
+            "title": "Mode",
+            "type": "string"
           }
         },
         "required": [
@@ -880,6 +890,17 @@
             },
             "title": "Links",
             "type": "array"
+          },
+          "ownedGarmentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownedgarmentid"
           },
           "reason": {
             "title": "Reason",
@@ -952,6 +973,17 @@
             "title": "Links",
             "type": "array"
           },
+          "ownedGarmentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownedgarmentid"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -990,7 +1022,8 @@
           "season",
           "colors",
           "links",
-          "referenceImageUrl"
+          "referenceImageUrl",
+          "ownedGarmentId"
         ],
         "title": "SuggestionItem",
         "type": "object"

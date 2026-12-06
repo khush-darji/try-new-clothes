@@ -90,6 +90,8 @@ class SuggestionItem(BaseModel):
     links: list[Link]
     # Hairstyle cards show a reference image (TNC-30).
     referenceImageUrl: str | None = None
+    # TNC-33: set when the piece is already in the user's wardrobe ("You own this").
+    ownedGarmentId: str | None = None
 
 
 class OutfitSuggestions(BaseModel):
@@ -97,8 +99,13 @@ class OutfitSuggestions(BaseModel):
     items: list[SuggestionItem]
 
 
+SuggestMode = Literal["shop", "mixed", "wardrobe"]
+
+
 class SuggestRequest(BaseModel):
     garmentId: str
+    # TNC-33: "shop" = new items only (default), "mixed" = wardrobe pieces first, "wardrobe" = only what I own.
+    mode: SuggestMode = "shop"
 
 
 class SuggestionTryOnRequest(BaseModel):

@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { ActivityIndicator, Button, Image, Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { canTrySuggestion, groupSuggestions } from "@tnc/shared";
-import type { Garment, OutfitSuggestions, SavedLook, SuggestionItem, TryOnResult } from "@tnc/shared";
+import type { Garment, OutfitSuggestions, SavedLook, SuggestionItem, SuggestMode, TryOnResult } from "@tnc/shared";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
 
@@ -21,6 +21,8 @@ function TryOn() {
   const [saved, setSaved] = useState<SavedLook | null>(null);
   const [askConsent, setAskConsent] = useState(false);
   const [suggestions, setSuggestions] = useState<OutfitSuggestions | null>(null);
+  // TNC-33: shop new items, wardrobe pieces first, or only what I own.
+  const [suggestMode, setSuggestMode] = useState<SuggestMode>("shop");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -32,6 +34,17 @@ function TryOn() {
   async function pickPhoto() {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.9 });
     if (!res.canceled && res.assets[0]) setPersonUri(res.assets[0].uri);
+  }
+
+  async function changeSuggestMode(mode: SuggestMode) {
+    if (!garments[0]) return;
+    setSuggestMode(mode);
+    setError(null);
+    try {
+      setSuggestions(await api.suggest(garments[0].id, mode));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
   }
 
   // TNC-31: render a suggested piece together with the pieces already on.
@@ -193,6 +206,27 @@ function TryOn() {
           Goes well with
         </Text>
       )}
+      {suggestions && (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {(
+            [
+              ["shop", "Shop new items"],
+              ["mixed", "Wardrobe first"],
+              ["wardrobe", "Only my wardrobe"],
+            ] as const
+          ).map(([mode, label]) => (
+            <Button
+              key={mode}
+              title={suggestMode === mode ? `✓ ${label}` : label}
+              onPress={() => changeSuggestMode(mode)}
+              testID={`suggest-mode-${mode}`}
+            />
+          ))}
+        </View>
+      )}
+      {suggestions && suggestMode === "wardrobe" && suggestions.items.every((i) => !i.ownedGarmentId) && (
+        <Text style={styles.muted}>Nothing in your wardrobe matches this piece yet. Add more clothes or switch to “Shop new items”.</Text>
+      )}
       {suggestions &&
         groupSuggestions(suggestions.items).map((section) => (
           <View key={section.id} style={{ gap: 8 }}>
@@ -204,6 +238,7 @@ function TryOn() {
                 {item.referenceImageUrl ? (
                   <Image source={{ uri: item.referenceImageUrl }} style={styles.refImage} accessibilityLabel={`${item.title} reference`} />
                 ) : null}
+                {item.ownedGarmentId ? <Text style={[styles.cardTitle, { color: "#2f6b3a" }]}>You own this</Text> : null}
                 <Text style={styles.muted}>{item.kind} · {item.season}</Text>
                 <Text style={styles.cardTitle}>{item.title}</Text>
                 {item.colors.length > 0 && <Text style={styles.muted}>Colours: {item.colors.join(", ")}</Text>}

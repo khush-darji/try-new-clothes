@@ -6,13 +6,15 @@ from urllib.parse import quote_plus
 import anthropic
 
 from app.config import Settings
-from app.models import Garment, Link, OutfitSuggestions, SuggestionItem
+from app.models import Garment, Link, OutfitSuggestions, SuggestionItem, SuggestMode
 
 SYSTEM = """You are a personal stylist. Given one garment, suggest pieces that pair well with it.
 Cover: bottoms or tops (whichever complements the garment), one summer and one winter layering option,
 shoes, two accessories, and one hairstyle. Keep colours coordinated and explain each choice in one sentence.
 For each item give a short, specific shop search phrase in `search` (empty for hairstyles).
-Never comment on the wearer's body size or suggest changing it."""
+Never comment on the wearer's body size or suggest changing it.
+When a wardrobe list is given, prefer pieces the user already owns: for a suggestion that matches an owned piece,
+set `ownedGarmentId` to its id (otherwise an empty string)."""
 
 # JSON schema for output_config.format (structured outputs).
 SCHEMA = {
@@ -32,8 +34,9 @@ SCHEMA = {
                     "season": {"type": "string", "enum": ["summer", "winter", "spring", "autumn", "all"]},
                     "colors": {"type": "array", "items": {"type": "string"}},
                     "search": {"type": "string"},
+                    "ownedGarmentId": {"type": "string"},
                 },
-                "required": ["kind", "title", "reason", "season", "colors", "search"],
+                "required": ["kind", "title", "reason", "season", "colors", "search", "ownedGarmentId"],
                 "additionalProperties": False,
             },
         }
@@ -111,10 +114,57 @@ def _mock(garment: Garment) -> OutfitSuggestions:
     return OutfitSuggestions(anchorGarmentId=garment.id, items=items)
 
 
-async def suggest(garment: Garment, settings: Settings) -> OutfitSuggestions:
-    if not settings.anthropic_api_key:
-        return _mock(garment)
+_OWNABLE = ("top", "bottom", "outerwear", "shoes")
 
+
+def _owned_item(item: SuggestionItem, g: Garment) -> SuggestionItem:
+    """The suggestion rewritten as a piece the user already owns (no shop links)."""
+    title = g.title or f"Your {g.category}"
+    return item.model_copy(update={
+        "title": title, "reason": f"You own this. {item.reason}", "colors": g.colors or item.colors,
+        "links": [], "referenceImageUrl": g.imageUrl, "ownedGarmentId": g.id,
+    })
+
+
+def _fits_season(item: SuggestionItem, g: Garment) -> bool:
+    return "all" in (item.season, g.season) or item.season == g.season
+
+
+def apply_wardrobe(items: list[SuggestionItem], wardrobe: list[Garment], mode: SuggestMode) -> list[SuggestionItem]:
+    """Swap suggestions for owned pieces of the same kind (each piece once), then filter by mode.
+
+    "wardrobe" keeps only owned pieces and hairstyles (nothing to buy); "mixed" keeps the rest as shop ideas.
+    """
+    if mode == "shop":
+        return items
+    taken = {i.ownedGarmentId for i in items if i.ownedGarmentId}
+    pool = [g for g in wardrobe if g.category in _OWNABLE and g.id not in taken]
+    out: list[SuggestionItem] = []
+    for it in items:
+        if it.ownedGarmentId is None and it.kind in _OWNABLE:
+            match = next((g for g in pool if g.category == it.kind and _fits_season(it, g)), None)
+            if match is not None:
+                pool.remove(match)
+                it = _owned_item(it, match)
+        out.append(it)
+    if mode == "wardrobe":
+        out = [i for i in out if i.ownedGarmentId or i.kind == "hairstyle"]
+    return out
+
+
+async def suggest(
+    garment: Garment, settings: Settings, wardrobe: list[Garment] | None = None, mode: SuggestMode = "shop"
+) -> OutfitSuggestions:
+    others = [g for g in (wardrobe or []) if g.id != garment.id] if mode != "shop" else []
+    if not settings.anthropic_api_key:
+        base = _mock(garment)
+        return base.model_copy(update={"items": apply_wardrobe(base.items, others, mode)})
+
+    owned_text = ""
+    if others:
+        lines = "; ".join(f"{g.id}: {g.title or g.category} ({g.category}, {g.season}, {'/'.join(g.colors) or 'no colour'})" for g in others)
+        owned_text = f" Wardrobe: {lines}."
+    owned = {g.id: g for g in others}
     client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
     response = await client.beta.messages.create(
         model=settings.stylist_model,
@@ -128,22 +178,27 @@ async def suggest(garment: Garment, settings: Settings) -> OutfitSuggestions:
                 "role": "user",
                 "content": [
                     {"type": "image", "source": {"type": "url", "url": garment.imageUrl}},
-                    {"type": "text", "text": f"Garment: {garment.title or 'see image'} (category: {garment.category})."},
+                    {"type": "text", "text": f"Garment: {garment.title or 'see image'} (category: {garment.category}).{owned_text}"},
                 ],
             }
         ],
     )
     if response.stop_reason == "refusal":
-        return _mock(garment)
+        base = _mock(garment)
+        return base.model_copy(update={"items": apply_wardrobe(base.items, others, mode)})
 
     text = next(b.text for b in response.content if b.type == "text")
     raw = json.loads(text)["items"]
     items = [
         SuggestionItem(
-            **{k: v for k, v in it.items() if k != "search"},
+            **{k: v for k, v in it.items() if k not in ("search", "ownedGarmentId")},
             links=_hair_links(it["title"]) if it["kind"] == "hairstyle" else _shop_links(it["search"]),
             referenceImageUrl=_hair_reference(it["title"]) if it["kind"] == "hairstyle" else None,
         )
         for it in raw
     ]
-    return OutfitSuggestions(anchorGarmentId=garment.id, items=items)
+    for i, it in enumerate(raw):  # trust only ids from the wardrobe we sent
+        g = owned.get(it.get("ownedGarmentId", ""))
+        if g is not None and items[i].kind in _OWNABLE and g.category == items[i].kind:
+            items[i] = _owned_item(items[i], g)
+    return OutfitSuggestions(anchorGarmentId=garment.id, items=apply_wardrobe(items, others, mode))

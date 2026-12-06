@@ -1,0 +1,46 @@
+# TNC-33: suggestions can be limited to what I already own, or switched back to shop ideas.
+appId: com.khushdarji.trynewclothes
+env:
+  PRODUCT_URL: "http://localhost:8099/white-tee.html"
+---
+- runFlow: subflows/open-app.yaml
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "Start a try-on"
+      - assertVisible: "(?i)pick my photo"
+- tapOn:
+    id: "product-link"
+- inputText: ${PRODUCT_URL}
+- pressKey: Enter
+- tapOn: "(?i)try it on"
+- tapOn:
+    id: "consent-agree"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "try-again"
+    timeout: 60000
+# Default is shop ideas: the accessory suggestion is there.
+- scrollUntilVisible:
+    element: "Leather belt"
+    direction: DOWN
+# Only my wardrobe: nothing to buy, so the accessory is gone.
+- scrollUntilVisible:
+    element:
+      id: "suggest-mode-wardrobe"
+    direction: UP
+- tapOn:
+    id: "suggest-mode-wardrobe"
+- extendedWaitUntil:
+    notVisible: "Leather belt"
+    timeout: 20000
+- takeScreenshot: app-android-suggestions-only-wardrobe
+# Back to shop ideas: the accessory returns.
+- tapOn:
+    id: "suggest-mode-shop"
+- scrollUntilVisible:
+    element: "Leather belt"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: app-android-suggestions-shop

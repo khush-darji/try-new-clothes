@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { canTrySuggestion, groupSuggestions } from "@tnc/shared";
-import type { Garment, OutfitSuggestions, Pose, SavedLook, SuggestionItem, TryOnResult } from "@tnc/shared";
+import type { Garment, OutfitSuggestions, Pose, SavedLook, SuggestionItem, SuggestMode, TryOnResult } from "@tnc/shared";
 import { PhotoConsent } from "@/components/PhotoConsent";
 import { useApi } from "@/lib/api";
 
@@ -19,6 +19,8 @@ export default function TryOnPage() {
   const [saved, setSaved] = useState<SavedLook | null>(null);
   const [askConsent, setAskConsent] = useState(false);
   const [suggestions, setSuggestions] = useState<OutfitSuggestions | null>(null);
+  // TNC-33: shop new items, wardrobe pieces first, or only what I own.
+  const [suggestMode, setSuggestMode] = useState<SuggestMode>("shop");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,6 +52,17 @@ export default function TryOnPage() {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function changeSuggestMode(mode: SuggestMode) {
+    if (!garments[0]) return;
+    setSuggestMode(mode);
+    setError(null);
+    try {
+      setSuggestions(await api.suggest(garments[0].id, mode));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     }
   }
 
@@ -209,6 +222,29 @@ export default function TryOnPage() {
       {suggestions && (
         <section id="matching-pieces" className="card" style={{ gridColumn: "1 / -1" }}>
           <h2 style={{ marginTop: 0 }}>Goes well with</h2>
+          <div role="group" aria-label="Suggestion source" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {(
+              [
+                ["shop", "Shop new items"],
+                ["mixed", "Wardrobe first"],
+                ["wardrobe", "Only my wardrobe"],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                className="btn"
+                aria-pressed={suggestMode === mode}
+                style={{ fontWeight: suggestMode === mode ? 700 : 400 }}
+                onClick={() => changeSuggestMode(mode)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {suggestMode === "wardrobe" && suggestions.items.every((i) => !i.ownedGarmentId) && (
+            <p className="muted">Nothing in your wardrobe matches this piece yet. Add more clothes or switch to “Shop new items”.</p>
+          )}
           {groupSuggestions(suggestions.items).map((section) => (
             <div key={section.id} data-testid={`suggestions-${section.id}`} style={{ marginTop: 16 }}>
               <h3 style={{ marginBottom: 8 }}>{section.title}</h3>
@@ -219,7 +255,8 @@ export default function TryOnPage() {
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={item.referenceImageUrl} alt={`${item.title} reference`} style={{ width: "100%", borderRadius: 8 }} />
                     )}
-                    <small className="muted">{item.kind} · {item.season}</small>
+                    {item.ownedGarmentId && <strong data-testid="owned-badge">You own this</strong>}
+                    <small className="muted" style={{ display: "block" }}>{item.kind} · {item.season}</small>
                     <h4 style={{ margin: "6px 0" }}>{item.title}</h4>
                     {item.colors.length > 0 && <small className="muted">Colours: {item.colors.join(", ")}</small>}
                     <p className="muted">{item.reason}</p>
