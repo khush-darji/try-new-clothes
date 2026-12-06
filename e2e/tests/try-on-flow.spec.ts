@@ -63,3 +63,28 @@ test("try on a three-piece outfit and save it as one look", async ({ page }, tes
   await expect(page.getByText(/3 items/).first()).toBeVisible();
   await shot(page, testInfo, "outfit-saved");
 });
+
+// TNC-23: result screen actions: retry, jump to matches, before/after compare.
+test("result screen: try again, see matching pieces, before/after slider", async ({ page }, testInfo) => {
+  await page.goto("/try-on");
+  await page.getByLabel("Product link").fill(PRODUCT_URL);
+  await page.getByLabel("Your photo (optional, for before/after)").setInputFiles({
+    name: "me.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await page.getByRole("button", { name: "Try it on" }).click();
+  await expect(page.getByRole("img", { name: "You wearing the selected garment" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Before" })).toBeVisible();
+  await page.getByLabel("Before / after").fill("20");
+  await shot(page, testInfo, "result-before-after");
+
+  await page.getByRole("link", { name: "See matching pieces" }).click();
+  await expect(page.getByRole("heading", { name: "Goes well with" })).toBeInViewport();
+
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("img", { name: "You wearing the selected garment" })).toBeVisible();
+});

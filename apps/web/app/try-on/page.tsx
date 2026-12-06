@@ -20,6 +20,9 @@ export default function TryOnPage() {
   const [suggestions, setSuggestions] = useState<OutfitSuggestions | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // TNC-23: the "before" photo is previewed locally only (never uploaded) to compare with the render.
+  const [beforeUrl, setBeforeUrl] = useState<string | null>(null);
+  const [split, setSplit] = useState(50);
 
   async function run() {
     if (!(await api.me()).photoConsentAt) {
@@ -100,6 +103,19 @@ export default function TryOnPage() {
           </button>
         )}
         <p className="muted" style={{ fontSize: 13 }}>Up to 3 pieces, one per layer (bottom, top, outerwear).</p>
+        <label htmlFor="before-photo">Your photo (optional, for before/after)</label>
+        <input
+          id="before-photo"
+          type="file"
+          accept="image/*"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            setBeforeUrl((old) => {
+              if (old) URL.revokeObjectURL(old);
+              return f ? URL.createObjectURL(f) : null;
+            });
+          }}
+        />
         <label htmlFor="pose">Pose</label>
         <select id="pose" value={pose} onChange={(e) => setPose(e.target.value as Pose)}>
           <option value="original">Keep my pose</option>
@@ -112,14 +128,43 @@ export default function TryOnPage() {
         <button className="btn" onClick={run} disabled={busy || !productUrl}>
           {busy ? "Working…" : "Try it on"}
         </button>
+        {busy && <p role="status" className="muted">Rendering your try-on…</p>}
         {error && <p style={{ color: "var(--accent)" }}>{error}</p>}
       </section>
 
       <section className="card">
         <h2 style={{ marginTop: 0 }}>Result</h2>
         {result ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={result.imageUrl} alt="You wearing the selected garment" style={{ width: "100%", borderRadius: 8 }} />
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={result.imageUrl} alt="You wearing the selected garment" style={{ width: "100%", borderRadius: 8 }} />
+            {beforeUrl && (
+              <div style={{ marginTop: 8 }}>
+                <div style={{ position: "relative" }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={result.imageUrl} alt="After" style={{ width: "100%", borderRadius: 8, display: "block" }} />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={beforeUrl}
+                    alt="Before"
+                    style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", borderRadius: 8, clipPath: `inset(0 ${100 - split}% 0 0)` }}
+                  />
+                </div>
+                <label htmlFor="compare">Before / after</label>
+                <input id="compare" type="range" min={0} max={100} value={split} onChange={(e) => setSplit(Number(e.target.value))} />
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+              <button className="btn" onClick={run} disabled={busy}>
+                Try again
+              </button>
+              {suggestions && (
+                <a className="btn" href="#matching-pieces">
+                  See matching pieces
+                </a>
+              )}
+            </div>
+          </>
         ) : (
           <p className="muted">Your try-on will appear here.</p>
         )}
@@ -140,7 +185,7 @@ export default function TryOnPage() {
       </section>
 
       {suggestions && (
-        <section className="card" style={{ gridColumn: "1 / -1" }}>
+        <section id="matching-pieces" className="card" style={{ gridColumn: "1 / -1" }}>
           <h2 style={{ marginTop: 0 }}>Goes well with</h2>
           <div className="grid">
             {suggestions.items.map((item) => (
