@@ -1,0 +1,32 @@
+import { PRODUCT_URL } from "./env";
+import { expect, shot, test } from "./media";
+
+/** TNC-18: garments are auto-classified, listed in My wardrobe with filters, and can be corrected. */
+test("a new garment is classified, filterable and correctable", async ({ page }, testInfo) => {
+  // Add the fixture tee (title "Classic White Tee", white tee on a beige backdrop).
+  await page.goto("/try-on");
+  await page.getByLabel("Product link").fill(PRODUCT_URL);
+  await page.getByRole("button", { name: "Try it on" }).click();
+  await expect(page.getByRole("img", { name: "You wearing the selected garment" })).toBeVisible();
+
+  await page.getByRole("link", { name: "My wardrobe" }).click();
+  await expect(page.getByRole("heading", { name: "My wardrobe" })).toBeVisible();
+  const card = page.getByRole("article", { name: "Classic White Tee" }).first(); // newest first
+  await expect(card.getByText("top · all seasons")).toBeVisible();
+  await expect(card.locator(".chip", { hasText: /^white$/ })).toBeVisible(); // colour from the image
+  await shot(page, testInfo, "wardrobe");
+
+  // Filters: it's a top, so the shoes filter hides it.
+  await page.getByLabel("Category").first().selectOption("shoes");
+  await expect(page.getByRole("article", { name: "Classic White Tee" })).toHaveCount(0);
+  await page.getByLabel("Category").first().selectOption("");
+
+  // Correct the detection: outerwear, winter.
+  await card.getByRole("button", { name: "Correct details" }).click();
+  await card.getByLabel("Category").selectOption("outerwear");
+  await card.getByLabel("Season").selectOption("winter");
+  await card.getByRole("button", { name: "Save" }).click();
+  await page.locator("#f-category").selectOption("outerwear");
+  await page.locator("#f-season").selectOption("winter");
+  await expect(page.getByRole("article", { name: "Classic White Tee" }).first().getByText("outerwear · winter")).toBeVisible();
+});

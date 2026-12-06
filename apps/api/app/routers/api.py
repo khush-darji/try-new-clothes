@@ -1,6 +1,7 @@
 import uuid
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import repositories as repo
@@ -12,6 +13,7 @@ from app.models import (
     BodyProfileIn,
     Garment,
     GarmentSource,
+    GarmentUpdate,
     Me,
     OutfitSuggestions,
     SavedLook,
@@ -63,6 +65,33 @@ async def create_garment(
     except ingest.IngestError as e:  # user-facing message, e.g. "upload a photo instead"
         raise HTTPException(422, str(e)) from e
     return repo.garment_out(await repo.add_garment(session, user_id, garment))
+
+
+@router.get("/garments", response_model=list[Garment])
+async def list_garments(
+    category: Literal["top", "bottom", "dress", "outerwear", "shoes", "accessory"] | None = None,
+    season: Literal["summer", "winter", "all"] | None = None,
+    color: str | None = Query(default=None, max_length=30),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> list[Garment]:
+    """My wardrobe, newest first. `season=summer` also includes all-season garments."""
+    rows = await repo.list_garments(session, user_id, category=category, season=season, color=color)
+    return [repo.garment_out(r) for r in rows]
+
+
+@router.patch("/garments/{garment_id}", response_model=Garment)
+async def update_garment(
+    garment_id: str,
+    body: GarmentUpdate,
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> Garment:
+    """Correct detected category, season, colours or title."""
+    try:
+        return repo.garment_out(await repo.update_garment(session, user_id, garment_id, body))
+    except repo.NotFoundError as e:
+        raise HTTPException(404, "Unknown garment id") from e
 
 
 @router.post("/try-on", response_model=TryOnResult)

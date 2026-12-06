@@ -9,4 +9,5 @@ executionOrder:
   flowsOrder:
     - try-on-flow
     - profile-flow
-    - shared-link-flow   # deep-link flow last
+    - wardrobe-flow
+    - shared-link-flow

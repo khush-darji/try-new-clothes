@@ -16,10 +16,13 @@ export const GarmentCategory = z.enum([
 ]);
 
 export const Season = z.enum(["summer", "winter", "spring", "autumn", "all"]);
+/** Seasons a garment is detected/corrected into (TNC-18). */
+export const GarmentSeason = z.enum(["summer", "winter", "all"]);
 
 export const Garment = z.object({
   id: z.string(),
   category: GarmentCategory,
+  season: GarmentSeason,
   title: z.string().nullable(),
   imageUrl: z.string().url(),
   productUrl: z.string().url().nullable(),
@@ -119,6 +122,14 @@ export const SavedLookInput = SavedLook.omit({ id: true, createdAt: true }).exte
   export: LookExport.partial({ glbUrl: true, usdzUrl: true }).nullable().optional(),
 });
 
+/** Body for PATCH /garments/{id}: correct detected values; only provided fields change. */
+export const GarmentUpdate = z.object({
+  title: z.string().min(1).max(200).nullable().optional(),
+  category: GarmentCategory.nullable().optional(),
+  season: GarmentSeason.nullable().optional(),
+  colors: z.array(z.string()).max(3).nullable().optional(),
+});
+
 /** Body for POST /suggestions. */
 export const SuggestRequest = z.object({ garmentId: z.string() });
 
@@ -133,6 +144,8 @@ export type GarmentSource = z.infer<typeof GarmentSource>;
 export type GarmentCategory = z.infer<typeof GarmentCategory>;
 export type Season = z.infer<typeof Season>;
 export type Garment = z.infer<typeof Garment>;
+export type GarmentSeason = z.infer<typeof GarmentSeason>;
+export type GarmentUpdate = z.infer<typeof GarmentUpdate>;
 export type BodyProfile = z.infer<typeof BodyProfile>;
 export type BodyProfileInput = z.infer<typeof BodyProfileInput>;
 export type Pose = z.infer<typeof Pose>;

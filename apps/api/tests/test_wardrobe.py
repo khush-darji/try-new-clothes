@@ -1,0 +1,104 @@
+"""TNC-18: category/season/colour detection and the wardrobe API."""
+
+import io
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from app.services import classify, ingest
+
+
+def png(fg: tuple[int, int, int], bg: tuple[int, int, int] = (239, 233, 225), stripe: tuple[int, int, int] | None = None) -> bytes:
+    """A garment-like image: a centred block of `fg` on a `bg` background, optional stripe."""
+    img = Image.new("RGB", (120, 120), bg)
+    for x in range(30, 90):
+        for y in range(20, 110):
+            img.putpixel((x, y), stripe if stripe and 55 <= y < 75 else fg)
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("title", "category", "season"),
+    [
+        ("Classic White Tee", "top", "all"),
+        ("Linen Short-Sleeve Shirt", "top", "summer"),
+        ("Slim Fit Jeans", "bottom", "all"),
+        ("Denim Shorts", "bottom", "summer"),
+        ("Wool Blend Overcoat", "outerwear", "winter"),
+        ("Shirt Dress in Poplin", "dress", "all"),
+        ("Chunky Leather Boots", "shoes", "winter"),
+        ("Canvas Sneakers", "shoes", "all"),
+        ("Leather Belt", "accessory", "all"),
+        ("Cable Knit Sweater", "top", "winter"),
+        ("Mystery item", None, "all"),
+    ],
+)
+def test_category_and_season_from_title(title: str, category: str | None, season: str) -> None:
+    assert classify.detect_category(title) == category
+    assert classify.detect_season(title, category) == season
+
+
+def test_dominant_colours_ignore_the_background() -> None:
+    assert classify.detect_colors(png((25, 35, 80))) == ["navy"]
+    two = classify.detect_colors(png((245, 245, 245), stripe=(200, 30, 40)))
+    assert two == ["white", "red"]
+
+
+def test_unreadable_image_gives_no_colours() -> None:
+    assert classify.detect_colors(b"not an image") == []
+
+
+def test_colours_from_title_fallback() -> None:
+    assert classify.colors_from_title("Light Blue Oxford Shirt") == ["light blue"]
+    assert classify.colors_from_title("Black and white striped tee") == ["black", "white"]
+
+
+# ---------- API ----------
+
+def add(client: TestClient, monkeypatch: pytest.MonkeyPatch, title: str, image: bytes | None = None) -> dict:
+    """Create a garment through the API; the title is applied like a parsed product page would."""
+    original = ingest._from_source
+
+    async def from_source(source, settings):  # type: ignore[no-untyped-def]
+        g = await original(source, settings)
+        return g.model_copy(update={"title": title})
+
+    async def fetch_image(*_a, **_k):  # type: ignore[no-untyped-def]
+        return image
+
+    monkeypatch.setattr(ingest, "_from_source", from_source)
+    monkeypatch.setattr(ingest, "fetch_image", fetch_image)
+    r = client.post("/garments", json={"kind": "upload", "imageUrl": "https://example.com/x.png"})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_new_garment_is_classified(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    g = add(client, monkeypatch, "Wool Blend Overcoat", png((25, 35, 80)))
+    assert (g["category"], g["season"], g["colors"]) == ("outerwear", "winter", ["navy"])
+
+
+def test_wardrobe_lists_and_filters(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    tee = add(client, monkeypatch, "Classic White Tee", png((245, 245, 245)))
+    coat = add(client, monkeypatch, "Wool Blend Overcoat", png((25, 35, 80)))
+    shorts = add(client, monkeypatch, "Denim Shorts", png((40, 90, 200)))
+
+    ids = lambda r: [g["id"] for g in r.json()]
+    assert ids(client.get("/garments")) == [shorts["id"], coat["id"], tee["id"]]  # newest first
+    assert ids(client.get("/garments?category=outerwear")) == [coat["id"]]
+    assert set(ids(client.get("/garments?season=summer"))) == {shorts["id"], tee["id"]}  # + all-season
+    assert ids(client.get("/garments?color=navy")) == [coat["id"]]
+    assert client.get("/garments?category=hats").status_code == 422
+
+
+def test_user_can_correct_detection(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    g = add(client, monkeypatch, "Classic White Tee", png((245, 245, 245)))
+    r = client.patch(f"/garments/{g['id']}", json={"category": "outerwear", "season": "winter", "colors": ["Beige", " "]})
+    assert r.status_code == 200, r.text
+    assert (r.json()["category"], r.json()["season"], r.json()["colors"]) == ("outerwear", "winter", ["beige"])
+    assert client.get("/garments?category=outerwear").json()[0]["id"] == g["id"]
+    assert client.patch(f"/garments/{g['id']}", json={"season": "monsoon"}).status_code == 422
+    assert client.patch("/garments/00000000-0000-4000-8000-00000000dead", json={"season": "all"}).status_code == 404

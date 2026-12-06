@@ -95,3 +95,11 @@ def test_body_profile_is_private_to_each_user(clerk_client: TestClient) -> None:
     assert clerk_client.get("/me/body-profile", headers=b).json()["heightCm"] is None
     assert clerk_client.get("/me/body-profile", headers=a).json()["heightCm"] == 180
     assert clerk_client.get("/me/body-profile").status_code == 401
+
+
+def test_wardrobe_is_private_to_each_user(clerk_client: TestClient) -> None:
+    a, b = bearer(token("user_a")), bearer(token("user_b"))
+    gid = clerk_client.post("/garments", json={"kind": "upload", "imageUrl": "https://x.test/a.jpg"}, headers=a).json()["id"]
+    assert [g["id"] for g in clerk_client.get("/garments", headers=a).json()] == [gid]
+    assert clerk_client.get("/garments", headers=b).json() == []
+    assert clerk_client.patch(f"/garments/{gid}", json={"season": "winter"}, headers=b).status_code == 404

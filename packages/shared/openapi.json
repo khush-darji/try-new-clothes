@@ -233,6 +233,16 @@
             ],
             "title": "Producturl"
           },
+          "season": {
+            "default": "all",
+            "enum": [
+              "summer",
+              "winter",
+              "all"
+            ],
+            "title": "Season",
+            "type": "string"
+          },
           "title": {
             "anyOf": [
               {
@@ -248,6 +258,7 @@
         "required": [
           "id",
           "category",
+          "season",
           "title",
           "imageUrl",
           "productUrl",
@@ -300,6 +311,76 @@
           "imageUrl"
         ],
         "title": "GarmentSourceUpload",
+        "type": "object"
+      },
+      "GarmentUpdate": {
+        "description": "User corrections to detected values (TNC-18). Only provided fields change.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "top",
+                  "bottom",
+                  "dress",
+                  "outerwear",
+                  "shoes",
+                  "accessory"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "colors": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 3,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colors"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "enum": [
+                  "summer",
+                  "winter",
+                  "all"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "GarmentUpdate",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -839,6 +920,101 @@
   "openapi": "3.1.0",
   "paths": {
     "/garments": {
+      "get": {
+        "description": "My wardrobe, newest first. `season=summer` also includes all-season garments.",
+        "operationId": "list_garments_garments_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "top",
+                    "bottom",
+                    "dress",
+                    "outerwear",
+                    "shoes",
+                    "accessory"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "season",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "summer",
+                    "winter",
+                    "all"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Season"
+            }
+          },
+          {
+            "in": "query",
+            "name": "color",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 30,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Color"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Garment"
+                  },
+                  "title": "Response List Garments Garments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Garments"
+      },
       "post": {
         "operationId": "create_garment_garments_post",
         "requestBody": {
@@ -882,6 +1058,56 @@
           }
         },
         "summary": "Create Garment"
+      }
+    },
+    "/garments/{garment_id}": {
+      "patch": {
+        "description": "Correct detected category, season, colours or title.",
+        "operationId": "update_garment_garments__garment_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "garment_id",
+            "required": true,
+            "schema": {
+              "title": "Garment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GarmentUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Garment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Garment"
       }
     },
     "/health": {

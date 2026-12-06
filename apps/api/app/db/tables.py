@@ -24,6 +24,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 GARMENT_CATEGORIES = ("top", "bottom", "dress", "outerwear", "shoes", "accessory")
+SEASONS = ("summer", "winter", "all")
 POSES = ("original", "standing-front", "standing-3q", "walking", "sitting", "custom")
 EXPORT_STATUSES = ("pending", "ready", "failed")
 
@@ -109,6 +110,7 @@ class Garment(Base):
     __tablename__ = "garments"
     __table_args__ = (
         CheckConstraint(_in("category", GARMENT_CATEGORIES), name="category_valid"),
+        CheckConstraint(_in("season", SEASONS), name="season_valid"),
         CheckConstraint("price_amount IS NULL OR price_amount >= 0", name="price_non_negative"),
         CheckConstraint(
             "(price_amount IS NULL) = (price_currency IS NULL)", name="price_amount_and_currency_together"
@@ -126,6 +128,7 @@ class Garment(Base):
     price_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     price_currency: Mapped[str | None] = mapped_column(String(3))
     colors: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default=text("'{}'"))
+    season: Mapped[str] = mapped_column(Text, nullable=False, server_default="all")
     created_at: Mapped[datetime] = _created()
 
 
