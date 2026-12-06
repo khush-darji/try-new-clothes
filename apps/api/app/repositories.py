@@ -1,5 +1,6 @@
 """Data access for the API. Every query is scoped to the acting user."""
 
+import secrets
 import uuid
 from decimal import Decimal
 
@@ -149,6 +150,42 @@ async def get_look(session: AsyncSession, user_id: uuid.UUID, look_id: str) -> t
     if look is None:
         raise NotFoundError("Unknown look id")
     return look
+
+
+def share_out(look: t.SavedLook) -> models.ShareState:
+    tok = look.share_token
+    return models.ShareState(enabled=bool(tok), token=tok, path=f"/s/{tok}" if tok else None)
+
+
+async def set_share(session: AsyncSession, user_id: uuid.UUID, look_id: str, enabled: bool) -> t.SavedLook:
+    """Create (keeping an existing) or revoke the public link. A revoked token never works again."""
+    look = await get_look(session, user_id, look_id)
+    if enabled and not look.share_token:
+        look.share_token = secrets.token_urlsafe(24)
+    elif not enabled:
+        look.share_token = None
+    await session.commit()
+    return look
+
+
+async def get_shared_look(session: AsyncSession, token: str) -> models.SharedLook:
+    look = await session.scalar(select(t.SavedLook).where(t.SavedLook.share_token == token))
+    if look is None or not token:
+        raise NotFoundError("This link is not available")
+    renders = _renders(look)
+    return models.SharedLook(
+        name=look.name,
+        occasion=look.occasion,  # type: ignore[arg-type]
+        season=_look_season(look),  # type: ignore[arg-type]
+        imageUrl=renders[0].image_url if renders else None,
+        items=[
+            models.SharedItem(
+                title=g.garment.title, category=g.garment.category, brand=g.garment.brand,  # type: ignore[arg-type]
+                price=garment_out(g.garment).price, productUrl=g.garment.product_url,
+            )
+            for g in look.garments
+        ],
+    )
 
 
 def look_detail_out(look: t.SavedLook) -> models.LookDetail:

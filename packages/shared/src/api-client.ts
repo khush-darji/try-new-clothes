@@ -14,6 +14,8 @@ import type {
   OutfitSuggestions,
   SavedLook,
   SavedLookInput,
+  SharedLook,
+  ShareState,
   SuggestionTryOnRequest,
   SuggestionTryOnResult,
   SuggestMode,
@@ -103,6 +105,11 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     deleteLook: (id: string) => call<void>(`/looks/${encodeURIComponent(id)}`, { method: "DELETE" }),
     rerenderLook: (id: string, pose: Pose) =>
       call<LookDetail>(`/looks/${encodeURIComponent(id)}/render`, { method: "POST", body: JSON.stringify({ pose }) }),
+    /** TNC-36: private link. Off by default; revoke any time. */
+    getShare: (id: string) => call<ShareState>(`/looks/${encodeURIComponent(id)}/share`),
+    enableShare: (id: string) => call<ShareState>(`/looks/${encodeURIComponent(id)}/share`, { method: "POST" }),
+    revokeShare: (id: string) => call<ShareState>(`/looks/${encodeURIComponent(id)}/share`, { method: "DELETE" }),
+    getSharedLook: (token: string) => call<SharedLook>(`/shared/${encodeURIComponent(token)}`),
     saveLook: (look: SavedLookInput) =>
       call<SavedLook>("/looks", { method: "POST", body: JSON.stringify(look) }),
   };

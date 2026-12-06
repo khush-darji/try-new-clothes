@@ -1,7 +1,7 @@
-import type { LookDetail, Pose } from "@tnc/shared";
+import type { LookDetail, Pose, ShareState } from "@tnc/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Button, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Button, Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
 
@@ -12,6 +12,9 @@ const POSES: Array<[Pose, string]> = [
   ["sitting", "sitting"],
 ];
 
+// Public web origin used to build the private link (TNC-36).
+const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? "http://localhost:3000";
+
 function Look() {
   const api = useApi();
   const router = useRouter();
@@ -21,6 +24,7 @@ function Look() {
   const [pose, setPose] = useState<Pose>("walking");
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [share, setShare] = useState<ShareState | null>(null);
 
   const show = (d: LookDetail) => {
     setDetail(d);
@@ -28,7 +32,21 @@ function Look() {
   };
   useEffect(() => {
     api.getLook(id).then(show).catch((e: unknown) => setStatus(String(e)));
+    api.getShare(id).then(setShare).catch(() => undefined);
   }, [api, id]);
+
+  const shareUrl = share?.path ? `${WEB_URL}${share.path}` : null;
+  async function toggleShare(on: boolean) {
+    setBusy(true);
+    try {
+      setShare(on ? await api.enableShare(id) : await api.revokeShare(id));
+      setStatus(on ? "Link created" : "Link turned off");
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function act(fn: () => Promise<LookDetail>, done: string) {
     setBusy(true);
@@ -96,6 +114,21 @@ function Look() {
         ))}
       </View>
       <Button title="Re-render" disabled={busy} onPress={() => act(() => api.rerenderLook(id, pose), "New render added")} />
+
+      <Text style={styles.section}>Share</Text>
+      {!share?.enabled ? (
+        <>
+          <Text style={styles.muted}>Sharing is off. Only you can see this look.</Text>
+          <Button title="Create private link" disabled={busy} onPress={() => toggleShare(true)} />
+        </>
+      ) : (
+        <>
+          <Text style={styles.muted}>Anyone with this link sees the render and item links, nothing else.</Text>
+          <Text selectable testID="share-link">{shareUrl}</Text>
+          <Button title="Send link" onPress={() => Share.share({ message: shareUrl ?? "", url: shareUrl ?? undefined })} />
+          <Button title="Turn off link" color="#6d675f" disabled={busy} onPress={() => toggleShare(false)} />
+        </>
+      )}
 
       <View style={{ marginTop: 16 }}>
         <Button title="Delete look" color="#9b1c1c" onPress={confirmDelete} />
