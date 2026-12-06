@@ -1,21 +1,24 @@
 name: E2E
 
-# Playwright end-to-end tests against the full stack (Postgres + API + web).
-# - `e2e`: dev-auth suite on every PR and push to main. Fails the PR on any broken flow.
-# - `e2e-auth`: real Clerk sign-in suite; runs once the Clerk secrets are configured.
-# - `e2e-mobile`: Maestro flows against a debug build of the Android app, with screenshots + screen recording.
-# On PRs both jobs publish their screenshots/video to the PR (sticky comment) and to the Jira
-# ticket named in the PR title or branch.
+# End-to-end tests against the full stack (Postgres + API + web / Android app). Jobs run in parallel:
+# - `e2e`:          Playwright, dev-auth suite. Fails the PR on any broken flow.
+# - `e2e-auth`:     Playwright, real Clerk sign-in; runs once the Clerk secrets are configured.
+# - `android-apk`:  debug APK of the app, cached on its native inputs (JS-only changes skip the build:
+#                   a debug build loads its JS from Metro at test time).
+# - `e2e-mobile`:   one job per Maestro flow, in parallel, each on its own Android emulator. It
+#                   doesn't wait for `android-apk`: it boots the emulator first, then takes the APK.
+# - `publish`:      once everything has run, posts all screenshots/videos to the PR (sticky comment)
+#                   and to the Jira ticket named in the PR title or branch.
 
 on:
-  pull_request:
-    branches: [main]
+  pull_request:   # every PR, including stacked PRs that target another feature branch
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main]
+    branches: [main]   # also warms the caches every PR can restore from
 
 permissions:
   contents: write        # publish media to the pr-media branch
+  actions: read          # phone jobs fetch this run's android-apk artifact
   pull-requests: write   # sticky PR comment
 
 concurrency:
@@ -33,8 +36,6 @@ env:
   HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
   REPO: ${{ github.repository }}
   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-  # Publish media only for PRs from this repository (forks get a read-only token).
-  PUBLISH: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
 
 jobs:
   e2e:
@@ -53,6 +54,7 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://tnc:tnc@localhost:5432/tnc
       TRYON_PROVIDER: mock
       AUTH_MODE: dev
+      INGEST_ALLOW_PRIVATE_HOSTS: "true"   # e2e only: the fixture shop runs on localhost
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -60,12 +62,25 @@ jobs:
       - name: Install API and migrate
         working-directory: apps/api
         run: pip install -e . && alembic upgrade head
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
+      - uses: ./.github/actions/node-deps
+      - name: Restore Next.js build cache
+        uses: actions/cache@v4
+        with:
+          path: apps/web/.next/cache
+          key: next-${{ hashFiles('package-lock.json') }}-${{ hashFiles('apps/web/**/*.ts', 'apps/web/**/*.tsx', 'packages/shared/src/**') }}
+          restore-keys: next-${{ hashFiles('package-lock.json') }}-
       - run: npm run build -w @tnc/web
-      - run: npx playwright install --with-deps chromium
+      - name: Restore Playwright browsers
+        id: pw
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Playwright Chromium
         working-directory: e2e
+        run: |
+          if [ "${{ steps.pw.outputs.cache-hit }}" = true ]; then npx playwright install-deps chromium
+          else npx playwright install --with-deps chromium; fi
       - name: Run e2e (dev auth)
         run: npm run e2e
         env: { CI: "1" }
@@ -74,22 +89,15 @@ jobs:
         with:
           name: e2e-${{ github.run_id }}
           path: |
-            e2e/media
             e2e/report
             e2e/test-results
           retention-days: 30
-      - name: Publish media to the PR
-        id: publish
-        if: env.PUBLISH == 'true'
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: .github/scripts/publish-media.sh e2e/media
-      - name: Attach media to Jira
-        if: env.PUBLISH == 'true'
-        env: { DEST: "${{ steps.publish.outputs.dest }}" }
-        run: .github/scripts/jira-attach-media.sh e2e/media "E2E"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: media-web, path: e2e/media, retention-days: 7, if-no-files-found: ignore }
 
   e2e-auth:
-    needs: e2e   # runs after, so its media publish re-renders the complete PR comment
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -103,6 +111,7 @@ jobs:
     env:
       DATABASE_URL: postgresql+asyncpg://tnc:tnc@localhost:5432/tnc
       TRYON_PROVIDER: mock
+      INGEST_ALLOW_PRIVATE_HOSTS: "true"
       E2E_AUTH: clerk
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
@@ -128,11 +137,8 @@ jobs:
         if: steps.enabled.outputs.run == 'true'
         working-directory: apps/api
         run: pip install -e . && alembic upgrade head
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/node-deps
         if: steps.enabled.outputs.run == 'true'
-        with: { node-version: 22, cache: npm }
-      - if: steps.enabled.outputs.run == 'true'
-        run: npm ci
       - name: Build web with Clerk
         if: steps.enabled.outputs.run == 'true'
         run: npm run build -w @tnc/web
@@ -148,25 +154,101 @@ jobs:
         with:
           name: e2e-auth-${{ github.run_id }}
           path: |
-            e2e/media
             e2e/report
             e2e/test-results
           retention-days: 30
-      - name: Publish media to the PR
-        id: publish
-        if: steps.enabled.outputs.run == 'true' && env.PUBLISH == 'true'
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: .github/scripts/publish-media.sh e2e/media
-      - name: Attach media to Jira
-        if: steps.enabled.outputs.run == 'true' && env.PUBLISH == 'true'
-        env: { DEST: "${{ steps.publish.outputs.dest }}" }
-        run: .github/scripts/jira-attach-media.sh e2e/media "E2E sign-in"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.enabled.outputs.run == 'true'
+        with: { name: media-auth, path: e2e/media, retention-days: 7, if-no-files-found: ignore }
 
-  e2e-mobile:
-    needs: [e2e, e2e-auth]   # sequential media publishing keeps the PR comment complete
-    if: always() && needs.e2e.result == 'success'
+  # Debug APK of the real app. It only changes when native inputs change (dependencies, app.json),
+  # so it is cached on those; JS changes reuse the cached APK because Metro serves the JS at test time.
+  android-apk:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore APK cache
+        id: apk
+        uses: actions/cache/restore@v4
+        with:
+          path: apk/app-debug.apk
+          key: apk-debug-x86_64-${{ hashFiles('package-lock.json', 'apps/mobile/app.json', 'apps/mobile/package.json') }}
+      - name: Free disk space
+        if: steps.apk.outputs.cache-hit != 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/share/swift \
+            /opt/hostedtoolcache/CodeQL "$AGENT_TOOLSDIRECTORY/CodeQL" || true
+          df -h / | tail -1
+      - uses: ./.github/actions/node-deps
+        if: steps.apk.outputs.cache-hit != 'true'
+      - uses: actions/setup-java@v4
+        if: steps.apk.outputs.cache-hit != 'true'
+        with: { distribution: temurin, java-version: "17" }
+      - name: Restore Gradle cache
+        id: gradle-cache
+        if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'apps/mobile/app.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+      - name: Build the Android app (debug APK, x86_64 only)
+        # Test our real app, not Expo Go: Expo Go stops delivering taps after the first flow.
+        if: steps.apk.outputs.cache-hit != 'true'
+        working-directory: apps/mobile
+        env: { CI: "1", EXPO_NO_TELEMETRY: "1" }
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android && ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon --quiet
+          mkdir -p ../../../apk && cp app/build/outputs/apk/debug/app-debug.apk ../../../apk/
+          ls -la ../../../apk
+      - name: Save Gradle cache
+        if: steps.apk.outputs.cache-hit != 'true' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'apps/mobile/app.json') }}
+      - name: Save APK cache
+        if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: apk/app-debug.apk
+          key: apk-debug-x86_64-${{ hashFiles('package-lock.json', 'apps/mobile/app.json', 'apps/mobile/package.json') }}
+      - uses: actions/upload-artifact@v4
+        with: { name: android-apk, path: apk/app-debug.apk, retention-days: 1 }
+
+  # One shard per flow in apps/mobile/.maestro/config.yaml (flowsOrder), up to 8.
+  mobile-plan:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: |
+          matrix="$(.github/scripts/mobile-shards.sh 8)"
+          echo "$matrix"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  # One job per Maestro flow, all in parallel. Each boots its own emulator straight away and only
+  # then picks up the APK (from cache, or from this run's android-apk job), so the APK build and
+  # the emulator boot overlap instead of running one after the other.
+  e2e-mobile:
+    needs: mobile-plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.mobile-plan.outputs.matrix) }}
+    name: e2e-mobile (${{ matrix.flows }})
     services:
       db:
         image: postgres:17-alpine
@@ -179,142 +261,121 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://tnc:tnc@localhost:5432/tnc
       TRYON_PROVIDER: mock
       AUTH_MODE: dev
+      INGEST_ALLOW_PRIVATE_HOSTS: "true"   # e2e only: the fixture shop runs on localhost
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
-      - name: Free disk space (before any build)
-        # The Android build plus the emulator's ~7.4 GB userdata partition don't fit in the runner's
-        # default free space. Remove toolchains we never use. Keep the Android SDK and NDK: the build needs them.
+      - name: Free disk space in the background
+        # The emulator's userdata partition needs several GB; deleting unused toolchains takes over
+        # a minute, so it runs in the background and is only waited for if space is actually short.
         run: |
-          df -h / | tail -1
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /usr/share/swift \
-            /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/az /usr/local/julia* \
-            /usr/lib/google-cloud-sdk /opt/hostedtoolcache/CodeQL "$AGENT_TOOLSDIRECTORY/CodeQL" || true
-          docker image prune -af >/dev/null 2>&1 || true
-          df -h / | tail -1
+          nohup sudo sh -c 'rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost \
+            /usr/share/swift /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/az \
+            /usr/lib/google-cloud-sdk /opt/hostedtoolcache/CodeQL; touch /tmp/cleanup.done' \
+            > /tmp/cleanup.log 2>&1 &
+      - name: Restore APK cache (if the native app hasn't changed)
+        uses: actions/cache/restore@v4
+        with:
+          path: apk/app-debug.apk
+          key: apk-debug-x86_64-${{ hashFiles('package-lock.json', 'apps/mobile/app.json', 'apps/mobile/package.json') }}
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip, cache-dependency-path: apps/api/pyproject.toml }
       - name: Install API and migrate
         working-directory: apps/api
         run: pip install -e . && alembic upgrade head
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "17" }
-      # Caches are restored and saved explicitly, so a failing test run still keeps them for the next run.
-      - name: Restore Gradle cache
-        id: gradle-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'apps/mobile/app.json') }}
-          restore-keys: gradle-${{ runner.os }}-
-      - name: Build the Android app (debug APK, x86_64 only)
-        # Test our real app, not Expo Go: Expo Go stops delivering taps after the first flow.
-        working-directory: apps/mobile
-        env: { CI: "1", EXPO_NO_TELEMETRY: "1" }
-        run: |
-          npx expo prebuild --platform android --no-install
-          cd android && ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon --quiet
-          ls -la app/build/outputs/apk/debug/
-      - name: Save Gradle cache
-        if: steps.gradle-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'apps/mobile/app.json') }}
-      - name: Remove Android build intermediates (keep the APK)
-        run: |
-          rm -rf apps/mobile/android/app/build/intermediates apps/mobile/android/app/build/tmp \
-            apps/mobile/android/build apps/mobile/android/.gradle
-          find node_modules apps/mobile/node_modules -type d -path '*/android/build' -prune -exec rm -rf {} + 2>/dev/null || true
-          df -h / | tail -1
+      - uses: ./.github/actions/node-deps
       - name: Install Maestro
         run: |
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-      - name: Start API and fixture shop
+      - name: Start API, fixture shop and Metro (and warm the JS bundle)
         run: |
+          mkdir -p e2e/media
           (cd apps/api && nohup uvicorn app.main:app --host 0.0.0.0 --port 8000 > ../../api.log 2>&1 &)
           nohup python3 -m http.server 8099 --directory e2e/fixtures/shop > shop.log 2>&1 &
+          (cd apps/mobile && CI=1 EXPO_NO_TELEMETRY=1 nohup npx expo start --port 8081 > ../../e2e/metro.log 2>&1 &)
+          for _ in $(seq 1 60); do curl -fs http://localhost:8081/status | grep -q running && break; sleep 2; done
           for _ in $(seq 1 30); do curl -fs http://localhost:8000/health && break; sleep 1; done
+          # Bundle once now, while the emulator boots, so the app's first launch doesn't wait ~75 s.
+          nohup curl -s -o /dev/null "http://localhost:8081/.expo/.virtual-metro-entry.bundle?platform=android&dev=true&lazy=true&minify=false&app=com.khushdarji.trynewclothes&modulesOnly=false&runModule=true" > /dev/null 2>&1 &
       - name: Enable KVM (hardware-accelerated emulator)
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Make sure there is room for the emulator
+        run: |
+          free_gb() { df --output=avail -BG / | tail -1 | tr -dc '0-9'; }
+          for _ in $(seq 1 90); do [ "$(free_gb)" -ge 10 ] || [ -f /tmp/cleanup.done ] && break; sleep 2; done
+          df -h / | tail -1
       # Android 12 Google APIs image (screen capture works; the stripped "ATD" test image returned
-      # black screenshots). The booted emulator is snapshotted and cached between runs.
-      - name: Restore Android emulator cache (AVD + boot snapshot)
+      # black screenshots). Only the system image is cached: a saved boot snapshot can't be loaded on
+      # a different runner, so every job cold-boots (~50 s) anyway.
+      - name: Restore Android system image
+        id: sysimg
         uses: actions/cache/restore@v4
-        id: avd-cache
         with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api31-google_apis-x86_64-pixel_6-2g-3c-v6
-      - name: Create emulator and boot snapshot (cache miss only)
-        if: steps.avd-cache.outputs.cache-hit != 'true'
+          path: /usr/local/lib/android/sdk/system-images/android-31/google_apis/x86_64
+          key: sysimg-android-31-google_apis-x86_64-v1
+      - name: Run Maestro flows (${{ matrix.flows }})
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          FLOWS: ${{ matrix.flows }}
+          SHARD: ${{ matrix.shard }}
         with:
           api-level: 31
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          force-avd-creation: false
+          force-avd-creation: true
           disk-size: 2048M
           cores: 3          # 2 cores made Android's System UI stop responding under load
           ram-size: 3072M
-          emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: false
-          script: echo "Emulator snapshot created for caching."
-      - name: Save Android emulator cache
-        if: steps.avd-cache.outputs.cache-hit != 'true'
+          emulator-boot-timeout: 600
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: .github/scripts/fetch-apk.sh && .github/scripts/run-mobile-e2e.sh
+      - name: Save Android system image
+        if: always() && steps.sysimg.outputs.cache-hit != 'true' && matrix.shard == 1
         uses: actions/cache/save@v4
         with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api31-google_apis-x86_64-pixel_6-2g-3c-v6
-      - name: Run Maestro flows on an Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 31
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          force-avd-creation: false
-          disk-size: 2048M
-          cores: 3
-          ram-size: 3072M
-          emulator-boot-timeout: 900
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
-          script: .github/scripts/run-mobile-e2e.sh
+          path: /usr/local/lib/android/sdk/system-images/android-31/google_apis/x86_64
+          key: sysimg-android-31-google_apis-x86_64-v1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-mobile-${{ github.run_id }}
+          name: e2e-mobile-${{ matrix.shard }}-${{ github.run_id }}
           path: |
-            e2e/media
             e2e/maestro
-            e2e/maestro-report.xml
+            e2e/maestro-report-*.xml
             e2e/metro.log
             api.log
           retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "media-mobile-${{ matrix.shard }}", path: e2e/media, retention-days: 7, if-no-files-found: ignore }
+
+  # Posts every job's screenshots and videos once, so the sticky PR comment and Jira are complete.
+  publish:
+    needs: [e2e, e2e-auth, e2e-mobile, android-apk]
+    if: >-
+      always() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "media-*", path: e2e/media, merge-multiple: true }
       - name: Publish media to the PR
         id: publish
-        if: always() && env.PUBLISH == 'true'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          ls e2e/media/*.png e2e/media/*.mp4 >/dev/null 2>&1 || { echo "no mobile media"; exit 0; }
+          ls e2e/media/* >/dev/null 2>&1 || { echo "no media"; exit 0; }
           .github/scripts/publish-media.sh e2e/media
       - name: Attach media to Jira
-        if: env.PUBLISH == 'true'
         env: { DEST: "${{ steps.publish.outputs.dest }}" }
-        run: .github/scripts/jira-attach-media.sh e2e/media "Mobile E2E"
+        run: |
+          ls e2e/media/* >/dev/null 2>&1 || exit 0
+          .github/scripts/jira-attach-media.sh e2e/media "E2E (web + Android)"
