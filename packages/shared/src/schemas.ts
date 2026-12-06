@@ -88,8 +88,10 @@ export const SuggestionItem = z.object({
   reason: z.string(),
   season: Season,
   colors: z.array(z.string()),
-  /** Shopping links (search or product). Empty for hairstyles. */
+  /** Shopping links (search or product); hairstyles link to reference photos. */
   links: z.array(z.object({ label: z.string(), url: z.string().url() })),
+  /** Reference image for hairstyle cards (TNC-30). */
+  referenceImageUrl: z.string().nullable().default(null),
 });
 
 export const OutfitSuggestions = z.object({

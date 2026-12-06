@@ -38,6 +38,20 @@ env:
     element: "Straight-leg dark denim"
     direction: DOWN
 - takeScreenshot: app-android-try-on-result
+# TNC-30: grouped sections, down to the hairstyle card.
+- scrollUntilVisible:
+    element: "Summer layers"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Winter layers"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Hairstyle"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Textured crop"
+    direction: DOWN
+- takeScreenshot: app-android-suggestion-sections
 
 - scrollUntilVisible:
     element: "(?i)save look"

@@ -40,6 +40,16 @@ def test_try_on_and_suggest_with_mock_providers(client: TestClient) -> None:
     assert {"bottom", "shoes", "hairstyle"} <= kinds
 
 
+def test_suggestions_cover_every_section_with_hairstyle_reference(client: TestClient) -> None:
+    """TNC-30: summer/winter pieces, accessories, and a hairstyle with a reference image."""
+    items = client.post("/suggestions", json={"garmentId": _garment(client)}).json()["items"]
+    assert {i["season"] for i in items if i["kind"] in ("top", "outerwear")} == {"summer", "winter"}
+    assert any(i["kind"] == "accessory" for i in items)
+    hair = next(i for i in items if i["kind"] == "hairstyle")
+    assert hair["referenceImageUrl"].startswith("data:image/svg+xml")
+    assert hair["links"] and all(i["referenceImageUrl"] is None for i in items if i["kind"] != "hairstyle")
+
+
 def test_try_on_unknown_garment_is_404(client: TestClient) -> None:
     r = client.post("/try-on", json={"personPhotoId": "p1", "garmentIds": ["00000000-0000-4000-8000-00000000dead"]})
     assert r.status_code == 404
