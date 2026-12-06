@@ -5,6 +5,7 @@
 # Rules:
 #   - pending: the CI or E2E workflow hasn't run for this commit yet, or any check is queued/running
 #   - failure: any check (or other commit status) failed, was cancelled or timed out
+#   - pending: checks passed but the PR is stacked on another branch (its parent must merge first)
 #   - success: everything else
 set -euo pipefail
 sha="$1"; ctx="merge-ready"
@@ -34,6 +35,16 @@ elif [ -n "$running" ] || [ ${#missing[@]} -gt 0 ]; then
   state=pending
   waiting="$( { echo "$running"; printf '%s\n' "${missing[@]:-}"; } | sed '/^$/d' | sort -u | paste -sd, - | sed 's/,/, /g')"
   desc="Wait: still running ($waiting)"
+fi
+# A stacked PR (base isn't main) must wait for the PR below it: merging it now would land it on a
+# feature branch that's already merged or about to be, not on main.
+if [ "$state" = success ]; then
+  for base in $(gh api "repos/$REPO/commits/$sha/pulls" --jq '.[] | select(.state == "open") | .base.ref' | sort -u); do
+    [ "$base" = main ] && continue
+    parent=$(gh pr list --repo "$REPO" --head "$base" --state open --json number --jq '.[0].number // empty')
+    state=pending
+    desc="Checks passed. Stacked on ${base}: merge ${parent:+#$parent }first; this then moves to main"
+  done
 fi
 desc="${desc:0:139}"   # GitHub limits the description to 140 characters
 
