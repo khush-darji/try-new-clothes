@@ -45,7 +45,7 @@ export default function TryOnPage() {
       setGarments(ingested);
       setLookName(garment.title ? `Look with ${garment.title}` : "My new look");
       // TODO(TNC): replace with the signed-in user's selected photo.
-      const tryOn = await api.tryOn({ personPhotoId: "demo-person", garmentIds: ingested.map((g) => g.id), pose, makeup: "none" });
+      const tryOn = await api.tryOn({ personPhotoId: "default", garmentIds: ingested.map((g) => g.id), pose, makeup: "none" });
       setResult(tryOn);
       setSuggestions(await api.suggest(garment.id));
     } catch (e) {

@@ -20,6 +20,7 @@ from app.models import (
     LookUpdate,
     Me,
     OutfitSuggestions,
+    PersonPhoto,
     RenderRequest,
     SavedLook,
     SavedLookIn,
@@ -33,7 +34,7 @@ from app.models import (
     UploadResult,
 )
 from app.services import ingest, stylist, tryon
-from app.services.uploads import MAX_UPLOAD_BYTES, UploadError, validate_image
+from app.services.uploads import MAX_UPLOAD_BYTES, PERSON_MIN_SIDE, UploadError, validate_image
 
 router = APIRouter()
 
@@ -136,6 +137,76 @@ def _upload_url(settings: Settings, upload_id: str) -> str:
     return f"{settings.public_api_url.rstrip('/')}/uploads/{upload_id}"
 
 
+@router.get("/photos", response_model=list[PersonPhoto])
+async def list_photos(
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> list[PersonPhoto]:
+    rows = await repo.list_person_photos(session, user_id)
+    return [repo.person_photo_out(r, _photo_url(settings, str(r.id))) for r in rows]
+
+
+@router.post("/photos", response_model=PersonPhoto, status_code=201)
+async def upload_photo(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> PersonPhoto:
+    """Upload a photo of yourself as the raw body (jpeg/png/webp, up to 8 MB). The first one becomes the default."""
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "That photo is too large (max 8 MB).")
+    body = await request.body()
+    try:
+        content_type = validate_image(body, request.headers.get("content-type", ""), PERSON_MIN_SIDE)
+    except UploadError as e:
+        raise HTTPException(e.status, str(e)) from e
+    row = await repo.add_person_photo(session, user_id, content_type, body)
+    return repo.person_photo_out(row, _photo_url(settings, str(row.id)))
+
+
+@router.post("/photos/{photo_id}/default", response_model=PersonPhoto)
+async def make_default_photo(
+    photo_id: str,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> PersonPhoto:
+    try:
+        row = await repo.set_default_person_photo(session, user_id, photo_id)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, "Unknown photo") from e
+    return repo.person_photo_out(row, _photo_url(settings, str(row.id)))
+
+
+@router.delete("/photos/{photo_id}", status_code=204)
+async def delete_photo(
+    photo_id: str,
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> Response:
+    try:
+        await repo.delete_person_photo(session, user_id, photo_id)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, "Unknown photo") from e
+    return Response(status_code=204)
+
+
+@router.get("/photos/{photo_id}/image", include_in_schema=False)
+async def get_photo_image(photo_id: str, session: AsyncSession = Depends(get_session)) -> Response:
+    try:
+        row = await repo.get_person_photo_by_link(session, photo_id)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, "Unknown photo") from e
+    return Response(row.data, media_type=row.content_type, headers={"Cache-Control": "private, max-age=3600"})
+
+
+def _photo_url(settings: Settings, photo_id: str) -> str:
+    return f"{settings.public_api_url.rstrip('/')}/photos/{photo_id}/image"
+
+
 @router.post("/garments", response_model=Garment)
 async def create_garment(
     source: GarmentSource,
@@ -194,6 +265,15 @@ async def try_on(
     return repo.try_on_out(await _perform_try_on(session, user_id, settings, req))
 
 
+async def _person_url(session: AsyncSession, user_id: uuid.UUID, settings: Settings, photo_id: str) -> str | None:
+    """The user's chosen photo, else their default one, else None (a garment photo stands in until they add one)."""
+    try:
+        row = await repo.get_person_photo(session, user_id, photo_id)
+    except repo.NotFoundError:
+        row = await repo.default_person_photo(session, user_id)
+    return _photo_url(settings, str(row.id)) if row else None
+
+
 async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: Settings, req: TryOnRequest):  # type: ignore[no-untyped-def]
     """Shared by POST /try-on and look re-renders: consent, provider render, identity check, persist."""
     try:
@@ -208,8 +288,7 @@ async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: S
         raise HTTPException(422, str(e)) from e
     req = req.model_copy(update={"garmentIds": [str(r.id) for r in rows]})
     garments = [repo.garment_out(r) for r in rows]
-    # TODO(TNC-12): resolve personPhotoId from the user's photo library.
-    person_url = garments[0].imageUrl
+    person_url = await _person_url(session, user_id, settings, req.personPhotoId) or garments[0].imageUrl
     image_url = await tryon.get_provider(settings).render(person_url, garments, req)
     score = await tryon.identity_score(person_url, image_url)
     if score < settings.identity_threshold:
@@ -269,7 +348,7 @@ async def try_suggestion(
             raise HTTPException(404, "Unknown garment id") from e
         if owned.category != category:
             raise HTTPException(422, "Suggestion does not match the owned garment.")
-        treq = TryOnRequest(personPhotoId="demo-person", garmentIds=[*req.garmentIds, str(owned.id)], pose=req.pose)
+        treq = TryOnRequest(personPhotoId="default", garmentIds=[*req.garmentIds, str(owned.id)], pose=req.pose)
         result = await _perform_try_on(session, user_id, settings, treq)
         return SuggestionTryOnResult(garment=repo.garment_out(owned), result=repo.try_on_out(result))
     link = req.suggestion.links[0].url if req.suggestion.links else None
@@ -282,7 +361,7 @@ async def try_suggestion(
         colors=req.suggestion.colors,
     )
     row = await repo.add_garment(session, user_id, piece)
-    treq = TryOnRequest(personPhotoId="demo-person", garmentIds=[*req.garmentIds, str(row.id)], pose=req.pose)
+    treq = TryOnRequest(personPhotoId="default", garmentIds=[*req.garmentIds, str(row.id)], pose=req.pose)
     result = await _perform_try_on(session, user_id, settings, treq)
     return SuggestionTryOnResult(garment=repo.garment_out(row), result=repo.try_on_out(result))
 
@@ -346,7 +425,7 @@ async def rerender_look(
     except repo.NotFoundError as e:
         raise HTTPException(404, str(e)) from e
     garment_ids = [str(g.garment_id) for g in look.garments]
-    req = TryOnRequest(personPhotoId="demo-person", garmentIds=garment_ids, pose=body.pose)
+    req = TryOnRequest(personPhotoId="default", garmentIds=garment_ids, pose=body.pose)
     render = await _perform_try_on(session, user_id, settings, req)
     return repo.look_detail_out(await repo.attach_render(session, look, render))
 

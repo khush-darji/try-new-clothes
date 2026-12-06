@@ -13,6 +13,7 @@ function AppStack() {
         <Stack.Screen name="try-on" options={{ title: "Try on" }} />
         <Stack.Screen name="looks" options={{ title: "Saved looks" }} />
         <Stack.Screen name="look/[id]" options={{ title: "Look" }} />
+        <Stack.Screen name="photos" options={{ title: "My photos" }} />
         <Stack.Screen name="wardrobe" options={{ title: "My wardrobe" }} />
         <Stack.Screen name="profile" options={{ title: "My body profile" }} />
         <Stack.Screen name="sign-in" options={{ title: "Sign in" }} />

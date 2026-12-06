@@ -1,0 +1,20 @@
+# TNC-12: My photos offers camera and gallery to add a photo of yourself.
+# (The system photo picker can't be driven reliably on CI emulators; upload, default and delete are
+# covered by the API pytest and the web Playwright spec.)
+appId: com.khushdarji.trynewclothes
+---
+- runFlow: subflows/open-app.yaml
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "My photos"
+      - assertVisible: "For the best result"
+- extendedWaitUntil:
+    visible: "For the best result"
+    timeout: 60000
+- assertVisible:
+    id: "add-photo-camera"
+- assertVisible:
+    id: "add-photo-gallery"
+- assertVisible: "Choose from gallery"
+- takeScreenshot: app-android-photos

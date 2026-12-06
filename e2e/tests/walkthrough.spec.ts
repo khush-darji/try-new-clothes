@@ -53,6 +53,13 @@ test("walkthrough", { tag: "@video" }, async ({ page }, testInfo) => {
   await shot(page, testInfo, "wardrobe-upload");
   await pause();
 
+  // My photos (TNC-12): add a photo of myself; the first becomes the default for try-on.
+  await page.getByRole("link", { name: "My photos" }).click();
+  await page.getByLabel("Add a photo of me").setInputFiles(path.join(__dirname, "../fixtures/me.png"));
+  await expect(page.getByRole("article", { name: "Default photo" })).toHaveCount(1);
+  await shot(page, testInfo, "my-photos");
+  await pause();
+
   // Body profile (TNC-13): optional measurements that keep the user's size locked.
   await page.getByRole("link", { name: "My profile" }).click();
   await page.getByLabel(/Height \(cm\)/).fill("");

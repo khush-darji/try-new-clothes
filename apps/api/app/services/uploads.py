@@ -7,6 +7,7 @@ from PIL import Image, UnidentifiedImageError
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 MIN_SIDE = 64
 MAX_PIXELS = 40_000_000
+PERSON_MIN_SIDE = 256  # photos of yourself need enough detail for try-on
 _FORMATS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 
 
@@ -16,7 +17,7 @@ class UploadError(Exception):
         self.status = status
 
 
-def validate_image(data: bytes, declared_type: str) -> str:
+def validate_image(data: bytes, declared_type: str, min_side: int = MIN_SIDE) -> str:
     """Return the real content type; trust the bytes, not the header."""
     if not data:
         raise UploadError("Choose a photo to upload.")
@@ -31,8 +32,8 @@ def validate_image(data: bytes, declared_type: str) -> str:
                 raise UploadError("Upload a JPEG, PNG or WebP photo.", 415)
             if w * h > MAX_PIXELS:
                 raise UploadError("That photo has too many pixels (max 40 megapixels).", 413)
-            if min(w, h) < MIN_SIDE:
-                raise UploadError(f"That photo is too small (at least {MIN_SIDE}px on each side).")
+            if min(w, h) < min_side:
+                raise UploadError(f"That photo is too small (at least {min_side}px on each side).")
             img.verify()
     except (UnidentifiedImageError, OSError, SyntaxError) as e:
         raise UploadError("That file isn't a readable photo.") from e

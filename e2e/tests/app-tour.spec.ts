@@ -26,7 +26,7 @@ test("saved looks are loaded from Postgres", async ({ page, request }, testInfo)
   expect(g.ok()).toBeTruthy();
   const garment = await g.json();
   const t = await request.post(`${API_URL}/try-on`, {
-    data: { personPhotoId: "demo-person", garmentIds: [garment.id], pose: "original" },
+    data: { personPhotoId: "default", garmentIds: [garment.id], pose: "original" },
   });
   expect(t.ok()).toBeTruthy();
   const look = await request.post(`${API_URL}/looks`, {
