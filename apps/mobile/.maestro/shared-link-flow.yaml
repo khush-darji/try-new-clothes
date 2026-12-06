@@ -1,17 +1,11 @@
 # TNC-16: a product link handed to the app via deep link (e.g. from a share action) is pre-filled.
-appId: host.exp.exponent
+appId: com.khushdarji.trynewclothes
 env:
   PRODUCT_URL: "http://localhost:8099/white-tee.html"
 ---
-# Cold-start the app straight into the deep link (a second link into a running Expo Go breaks its JS
-# runtime). In Expo Go deep links are exp://<host>/--/<path>; a standalone build uses trynewclothes://try-on?url=…
-# Wipe Expo Go's saved state: a re-opened Expo Go restores the previous flow's session, in which
-# taps are ignored. Every flow therefore starts like a first launch (the case that always passes).
-- clearState: host.exp.exponent
-- openLink: "exp://127.0.0.1:8081/--/try-on?url=http%3A%2F%2Flocalhost%3A8099%2Fwhite-tee.html"
-- tapOn:
-    text: "Continue"
-    optional: true
+# Cold-start the app straight into the deep link (as a share action or browser link would).
+- clearState
+- openLink: "trynewclothes://try-on?url=http%3A%2F%2Flocalhost%3A8099%2Fwhite-tee.html"
 - extendedWaitUntil:
     visible: "(?i)try it on"
     timeout: 240000

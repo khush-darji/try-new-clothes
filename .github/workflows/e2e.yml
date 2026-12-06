@@ -3,7 +3,7 @@ name: E2E
 # Playwright end-to-end tests against the full stack (Postgres + API + web).
 # - `e2e`: dev-auth suite on every PR and push to main. Fails the PR on any broken flow.
 # - `e2e-auth`: real Clerk sign-in suite; runs once the Clerk secrets are configured.
-# - `e2e-mobile`: Maestro flows on an Android emulator (Expo Go), with screenshots + screen recording.
+# - `e2e-mobile`: Maestro flows against a debug build of the Android app, with screenshots + screen recording.
 # On PRs both jobs publish their screenshots/video to the PR (sticky comment) and to the Jira
 # ticket named in the PR title or branch.
 
@@ -193,6 +193,22 @@ jobs:
       - run: npm ci
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'apps/mobile/app.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+      - name: Build the Android app (debug APK, x86_64 only)
+        # Test our real app, not Expo Go: Expo Go stopped delivering taps after the first flow.
+        working-directory: apps/mobile
+        env: { CI: "1", EXPO_NO_TELEMETRY: "1" }
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android && ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon --quiet
+          ls -la app/build/outputs/apk/debug/
       - name: Install Maestro
         run: |
           curl -fsSL "https://get.maestro.mobile.dev" | bash
@@ -205,7 +221,7 @@ jobs:
       - name: Free disk space for the emulator
         # Runners ship with ~6 GB free; the emulator's userdata partition alone needs more.
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android/sdk/ndk \
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost \
             /opt/hostedtoolcache/CodeQL "$AGENT_TOOLSDIRECTORY/CodeQL" || true
           df -h / | tail -1
       - name: Enable KVM (hardware-accelerated emulator)

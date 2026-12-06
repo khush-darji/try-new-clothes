@@ -1,5 +1,5 @@
 # Core journey on the phone: product link -> try on -> suggestions -> save look -> saved looks.
-appId: host.exp.exponent
+appId: com.khushdarji.trynewclothes
 env:
   PRODUCT_URL: "http://localhost:8099/white-tee.html"
 ---
