@@ -12,6 +12,9 @@ env:
     commands:
       - tapOn: "Start a try-on"
       - assertVisible: "(?i)pick my photo"   # Button titles may be uppercased on Android
+# TNC-27: the pose picker defaults to "Keep my pose" and states that body size never changes.
+- assertVisible: "Keep my pose"
+- assertVisible: "(?i).*body size and shape always stay.*"
 - tapOn:
     id: "product-link"
 - inputText: ${PRODUCT_URL}

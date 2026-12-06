@@ -3,7 +3,8 @@ import { useRef, useState } from "react";
 import { ActivityIndicator, Button, Image, Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { canTrySuggestion, groupSuggestions } from "@tnc/shared";
-import type { Garment, OutfitSuggestions, SavedLook, SuggestionItem, SuggestMode, TryOnResult } from "@tnc/shared";
+import type { Garment, Pose, OutfitSuggestions, SavedLook, SuggestionItem, SuggestMode, TryOnResult } from "@tnc/shared";
+import { PosePicker } from "@/components/PosePicker";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
 
@@ -16,6 +17,7 @@ function TryOn() {
   // TNC-22: up to 2 extra pieces; the API layers them bottom -> top -> outerwear.
   const [extraUrls, setExtraUrls] = useState<string[]>([]);
   const [garments, setGarments] = useState<Garment[]>([]);
+  const [pose, setPose] = useState<Pose>("original");
   const [result, setResult] = useState<TryOnResult | null>(null);
   const [lookName, setLookName] = useState("");
   const [saved, setSaved] = useState<SavedLook | null>(null);
@@ -53,7 +55,7 @@ function TryOn() {
     setError(null);
     setSaved(null);
     try {
-      const res = await api.trySuggestion({ garmentIds: garments.map((g) => g.id), suggestion: item, pose: "original" });
+      const res = await api.trySuggestion({ garmentIds: garments.map((g) => g.id), suggestion: item, pose });
       setGarments([...garments, res.garment]);
       setResult(res.result);
       setNotice(`Added “${res.garment.title ?? item.title}” to your outfit (${garments.length + 1} pieces).`);
@@ -82,7 +84,7 @@ function TryOn() {
       const garment = ingested[0]!;
       setGarments(ingested);
       setLookName(garment.title ? `Look with ${garment.title}` : "My new look");
-      setResult(await api.tryOn({ personPhotoId: "default", garmentIds: ingested.map((g) => g.id), pose: "original", makeup: "none" }));
+      setResult(await api.tryOn({ personPhotoId: "default", garmentIds: ingested.map((g) => g.id), pose, makeup: "none" }));
       setSuggestions(await api.suggest(garment.id));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -131,6 +133,7 @@ function TryOn() {
         keyboardType="url"
         testID="product-link"
       />
+      <PosePicker value={pose} onChange={setPose} />
       {extraUrls.map((u, i) => (
         <View key={i} style={{ gap: 6 }}>
           <TextInput
