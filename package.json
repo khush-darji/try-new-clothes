@@ -75,6 +75,7 @@
     },
     "rimraf": {
       "glob": "^7.2.3"
-    }
+    },
+    "decode-uri-component": "^0.5.1"
   }
 }
