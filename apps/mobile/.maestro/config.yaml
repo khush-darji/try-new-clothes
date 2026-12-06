@@ -3,10 +3,9 @@ flows:
   - "*.yaml"
 excludeTags:
   - subflow
-# Fixed order; deep-link flows last (each cold-starts Expo Go with its own link).
 executionOrder:
   continueOnFailure: true
   flowsOrder:
     - try-on-flow
     - profile-flow
-    - shared-link-flow
+    - shared-link-flow   # deep-link flow last
