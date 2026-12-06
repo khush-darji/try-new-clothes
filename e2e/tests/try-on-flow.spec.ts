@@ -95,3 +95,39 @@ test("result screen: try again, see matching pieces, before/after slider", async
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("img", { name: "You wearing the selected garment" })).toBeVisible();
 });
+
+// TNC-31: one tap on a suggestion renders it together with the current outfit.
+test("try a suggested piece with my outfit", async ({ page }, testInfo) => {
+  await page.goto("/try-on");
+  await page.getByLabel("Product link").fill(PRODUCT_URL);
+  await page.getByRole("button", { name: "Try it on" }).click();
+  await expect(page.getByRole("img", { name: "You wearing the selected garment" })).toBeVisible();
+
+  // Clothes and shoes get the button; accessories and hairstyles do not (yet).
+  await expect(page.getByTestId("suggestions-accessories").getByRole("button", { name: /^Try .* with my outfit$/ })).toHaveCount(0);
+  await expect(page.getByTestId("suggestions-hairstyle").getByRole("button", { name: /^Try .* with my outfit$/ })).toHaveCount(0);
+  await expect(page.getByTestId("suggestions-shoes").getByRole("button", { name: /^Try .* with my outfit$/ })).toHaveCount(1);
+
+  // The anchor is a top, so the suggested bottom joins it.
+  await page.getByRole("button", { name: "Try Straight-leg dark denim with my outfit" }).click();
+  await expect(page.getByRole("status").first()).toContainText("Added “Straight-leg dark denim” to your outfit (2 pieces)");
+  await shot(page, testInfo, "try-suggestion-added");
+
+  // Shoes work too; saving then keeps all three pieces in one look.
+  await page.getByRole("button", { name: "Try White leather sneakers with my outfit" }).click();
+  await expect(page.getByRole("status").first()).toContainText("(3 pieces)");
+  await expect(page.getByRole("button", { name: /^Try .* with my outfit$/ }).first()).toBeDisabled(); // max 3 pieces
+  await page.getByRole("button", { name: "Save look" }).click();
+  await page.getByRole("link", { name: "View saved looks" }).click();
+  await expect(page.getByText(/3 items/).first()).toBeVisible();
+});
+
+test("a suggestion for a layer that is already taken shows a helpful error", async ({ page }) => {
+  await page.goto("/try-on");
+  await page.getByLabel("Product link").fill(PRODUCT_URL);
+  await page.getByRole("button", { name: "Try it on" }).click();
+  await expect(page.getByRole("img", { name: "You wearing the selected garment" })).toBeVisible();
+  // The anchor is already a top, and the summer suggestion is another top.
+  await page.getByRole("button", { name: "Try Linen short-sleeve shirt with my outfit" }).click();
+  await expect(page.getByText(/at most one garment per layer/i)).toBeVisible();
+});

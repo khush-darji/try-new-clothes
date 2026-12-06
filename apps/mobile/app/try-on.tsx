@@ -2,8 +2,8 @@ import { Link, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import { ActivityIndicator, Button, Image, Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { groupSuggestions } from "@tnc/shared";
-import type { Garment, OutfitSuggestions, SavedLook, TryOnResult } from "@tnc/shared";
+import { canTrySuggestion, groupSuggestions } from "@tnc/shared";
+import type { Garment, OutfitSuggestions, SavedLook, SuggestionItem, TryOnResult } from "@tnc/shared";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
 
@@ -23,6 +23,7 @@ function TryOn() {
   const [suggestions, setSuggestions] = useState<OutfitSuggestions | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   // TNC-23: retry, jump to suggestions, and compare with the (local-only) photo.
   const scrollRef = useRef<ScrollView>(null);
   const [suggestionsY, setSuggestionsY] = useState(0);
@@ -33,6 +34,24 @@ function TryOn() {
     if (!res.canceled && res.assets[0]) setPersonUri(res.assets[0].uri);
   }
 
+  // TNC-31: render a suggested piece together with the pieces already on.
+  async function trySuggestion(item: SuggestionItem) {
+    setBusy(true);
+    setError(null);
+    setSaved(null);
+    try {
+      const res = await api.trySuggestion({ garmentIds: garments.map((g) => g.id), suggestion: item, pose: "original" });
+      setGarments([...garments, res.garment]);
+      setResult(res.result);
+      setNotice(`Added “${res.garment.title ?? item.title}” to your outfit (${garments.length + 1} pieces).`);
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function run() {
     if (!(await api.me()).photoConsentAt) {
       setAskConsent(true); // TNC-14: explain photo processing before the first try-on
@@ -40,6 +59,7 @@ function TryOn() {
     }
     setBusy(true);
     setError(null);
+    setNotice(null);
     setSaved(null);
     try {
       // TODO(TNC-12): upload personUri to /photos and use the returned id.
@@ -135,6 +155,7 @@ function TryOn() {
           accessibilityLabel={showBefore && personUri ? "Your original photo" : "You wearing the selected garment"}
         />
       )}
+      {notice && <Text accessibilityRole="text" testID="outfit-notice">{notice}</Text>}
       {result && personUri && (
         <Button title={showBefore ? "Show after" : "Show before"} onPress={() => setShowBefore(!showBefore)} testID="toggle-before" />
       )}
@@ -192,6 +213,14 @@ function TryOn() {
                     {l.label}
                   </Text>
                 ))}
+                {canTrySuggestion(item) && (
+                  <Button
+                    title="Try this with my outfit"
+                    onPress={() => trySuggestion(item)}
+                    disabled={busy || !result || garments.length >= 3}
+                    testID={`try-suggestion-${item.kind}`}
+                  />
+                )}
               </View>
             ))}
           </View>

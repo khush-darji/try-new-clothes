@@ -995,6 +995,58 @@
         "title": "SuggestionItem",
         "type": "object"
       },
+      "SuggestionTryOnRequest": {
+        "description": "TNC-31: render a suggested piece together with the pieces already being tried on.",
+        "properties": {
+          "garmentIds": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Garmentids",
+            "type": "array"
+          },
+          "pose": {
+            "default": "original",
+            "enum": [
+              "original",
+              "standing-front",
+              "standing-3q",
+              "walking",
+              "sitting",
+              "custom"
+            ],
+            "title": "Pose",
+            "type": "string"
+          },
+          "suggestion": {
+            "$ref": "#/components/schemas/SuggestionItem-Input"
+          }
+        },
+        "required": [
+          "garmentIds",
+          "suggestion"
+        ],
+        "title": "SuggestionTryOnRequest",
+        "type": "object"
+      },
+      "SuggestionTryOnResult": {
+        "properties": {
+          "garment": {
+            "$ref": "#/components/schemas/Garment"
+          },
+          "result": {
+            "$ref": "#/components/schemas/TryOnResult"
+          }
+        },
+        "required": [
+          "garment",
+          "result"
+        ],
+        "title": "SuggestionTryOnResult",
+        "type": "object"
+      },
       "TryOnRequest-Input": {
         "properties": {
           "garmentIds": {
@@ -1818,6 +1870,45 @@
           }
         },
         "summary": "Suggestions"
+      }
+    },
+    "/suggestions/try-on": {
+      "post": {
+        "description": "One tap: turn a suggestion into a garment and render it together with the current outfit.",
+        "operationId": "try_suggestion_suggestions_try_on_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestionTryOnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionTryOnResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Try Suggestion"
       }
     },
     "/try-on": {

@@ -31,3 +31,8 @@ export function groupSuggestions(items: SuggestionItem[]): { id: SuggestionSecti
     items: items.filter((i) => suggestionSection(i) === id),
   })).filter((s) => s.items.length > 0);
 }
+
+/** TNC-31: clothes and shoes can be tried on from a suggestion; accessories and hairstyles can't yet. */
+export function canTrySuggestion(item: SuggestionItem): boolean {
+  return item.kind === "top" || item.kind === "bottom" || item.kind === "outerwear" || item.kind === "shoes";
+}

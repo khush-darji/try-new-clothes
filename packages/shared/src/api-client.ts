@@ -14,6 +14,8 @@ import type {
   OutfitSuggestions,
   SavedLook,
   SavedLookInput,
+  SuggestionTryOnRequest,
+  SuggestionTryOnResult,
   TryOnRequest,
   TryOnResult,
 } from "./schemas";
@@ -87,6 +89,9 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     tryOn: (req: TryOnRequest) => call<TryOnResult>("/try-on", { method: "POST", body: JSON.stringify(req) }),
     suggest: (garmentId: string) =>
       call<OutfitSuggestions>("/suggestions", { method: "POST", body: JSON.stringify({ garmentId }) }),
+    /** TNC-31: render a suggested piece together with the current outfit (max 2 existing pieces). */
+    trySuggestion: (req: SuggestionTryOnRequest) =>
+      call<SuggestionTryOnResult>("/suggestions/try-on", { method: "POST", body: JSON.stringify(req) }),
     listLooks: (filters: { season?: GarmentSeason; occasion?: Occasion } = {}) => {
       const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as Array<[string, string]>);
       return call<SavedLook[]>(`/looks${q.size ? `?${q}` : ""}`);

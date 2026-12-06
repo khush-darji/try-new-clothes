@@ -53,9 +53,22 @@ env:
     direction: DOWN
 - takeScreenshot: app-android-suggestion-sections
 
+# TNC-31: try a suggested bottom together with the tee.
+- scrollUntilVisible:
+    element: "Matching pieces"
+    direction: UP
+- tapOn:
+    id: "try-suggestion-bottom"
+- extendedWaitUntil:
+    visible:
+      id: "outfit-notice"
+    timeout: 60000
+- assertVisible: "Added “Straight-leg dark denim” to your outfit (2 pieces)."
+- takeScreenshot: app-android-try-suggestion
+
 - scrollUntilVisible:
     element: "(?i)save look"
-    direction: UP
+    direction: DOWN
 - tapOn: "(?i)save look"
 - extendedWaitUntil:
     visible: "Saved “Look with Classic White Tee”"
