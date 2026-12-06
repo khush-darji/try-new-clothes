@@ -100,3 +100,7 @@ Real sign-in e2e locally (needs Clerk dev keys in your shell; the web build must
 npm run build -w @tnc/web
 E2E_AUTH=clerk CLERK_ISSUER=https://<your-app>.clerk.accounts.dev npm run e2e
 ```
+
+## Copyright
+
+Copyright (c) 2026 Khush Darji. All rights reserved. This code is publicly visible but **not open source**: no permission is granted to copy, modify, distribute or use it. See [LICENSE](LICENSE).
