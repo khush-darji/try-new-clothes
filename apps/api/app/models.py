@@ -88,6 +88,8 @@ class SuggestionItem(BaseModel):
     season: Season
     colors: list[str]
     links: list[Link]
+    # Hairstyle cards show a reference image (TNC-30).
+    referenceImageUrl: str | None = None
 
 
 class OutfitSuggestions(BaseModel):

@@ -1,7 +1,8 @@
 import { Link, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
-import { ActivityIndicator, Button, Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Button, Image, Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { groupSuggestions } from "@tnc/shared";
 import type { Garment, OutfitSuggestions, SavedLook, TryOnResult } from "@tnc/shared";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
@@ -171,13 +172,30 @@ function TryOn() {
           Goes well with
         </Text>
       )}
-      {suggestions?.items.map((item) => (
-        <View key={item.kind + item.title} style={styles.card}>
-          <Text style={styles.muted}>{item.kind} · {item.season}</Text>
-          <Text style={styles.cardTitle}>{item.title}</Text>
-          <Text style={styles.muted}>{item.reason}</Text>
-        </View>
-      ))}
+      {suggestions &&
+        groupSuggestions(suggestions.items).map((section) => (
+          <View key={section.id} style={{ gap: 8 }}>
+            <Text style={styles.subheading} testID={`suggestions-${section.id}`}>
+              {section.title}
+            </Text>
+            {section.items.map((item) => (
+              <View key={item.kind + item.title} style={styles.card}>
+                {item.referenceImageUrl ? (
+                  <Image source={{ uri: item.referenceImageUrl }} style={styles.refImage} accessibilityLabel={`${item.title} reference`} />
+                ) : null}
+                <Text style={styles.muted}>{item.kind} · {item.season}</Text>
+                <Text style={styles.cardTitle}>{item.title}</Text>
+                {item.colors.length > 0 && <Text style={styles.muted}>Colours: {item.colors.join(", ")}</Text>}
+                <Text style={styles.muted}>{item.reason}</Text>
+                {item.links.map((l) => (
+                  <Text key={l.url} style={styles.link} onPress={() => Linking.openURL(l.url)}>
+                    {l.label}
+                  </Text>
+                ))}
+              </View>
+            ))}
+          </View>
+        ))}
     </ScrollView>
   );
 }
@@ -190,6 +208,8 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderColor: "#e7e2da", borderRadius: 10, padding: 12, gap: 4 },
   cardTitle: { fontWeight: "600", fontSize: 16 },
   muted: { color: "#6d675f" },
+  subheading: { fontSize: 16, fontWeight: "700", marginTop: 8 },
+  refImage: { width: "100%", aspectRatio: 1, borderRadius: 8 },
   heading: { fontSize: 18, fontWeight: "700", marginTop: 8 },
   link: { color: "#b4532a", fontWeight: "600", paddingVertical: 8 },
 });

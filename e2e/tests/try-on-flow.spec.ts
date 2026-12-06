@@ -23,6 +23,13 @@ test("add garment from a link, try on, get suggestions, save the look", async ({
   const cards = page.locator("section", { has: page.getByRole("heading", { name: "Goes well with" }) }).locator(".card");
   await expect(cards).not.toHaveCount(0);
   await expect(page.getByRole("link", { name: "Search Google Shopping" }).first()).toBeVisible();
+  // TNC-30: suggestions are grouped into sections; hairstyle cards show a reference image.
+  for (const id of ["matching", "summer", "winter", "shoes", "accessories", "hairstyle"]) {
+    await expect(page.getByTestId(`suggestions-${id}`)).toBeVisible();
+  }
+  await expect(page.getByTestId("suggestions-hairstyle").getByRole("img", { name: /reference/ })).toBeVisible();
+  await expect(page.getByTestId("suggestions-summer").getByText(/Colours:/)).toBeVisible();
+  await shot(page, testInfo, "try-on-suggestions-sections");
   await shot(page, testInfo, "try-on-result");
 
   // Save the look and find it in Saved looks.
