@@ -1,14 +1,14 @@
-# Opens the app in Expo Go (served by Metro on the host, reachable via `adb reverse tcp:8081`).
-appId: host.exp.exponent
+# Launches the app with cleared data (a fresh install state). The debug build loads its JS from Metro
+# on the host (adb reverse tcp:8081), so the first launch can take a while on a CI emulator.
+appId: com.khushdarji.trynewclothes
 tags:
   - subflow
 ---
-# Start from a single, fresh Expo Go instance so the app is opened exactly once per flow.
-- stopApp: host.exp.exponent
-- openLink: "exp://127.0.0.1:8081"
-# First launch of Expo Go shows a developer-menu introduction.
+- launchApp:
+    clearState: true
+# A slow emulator can show "isn't responding"; keep waiting.
 - tapOn:
-    text: "Continue"
+    text: "Wait"
     optional: true
 - extendedWaitUntil:
     visible: "See it on you before you buy it."
