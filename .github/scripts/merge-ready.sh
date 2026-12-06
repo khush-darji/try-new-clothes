@@ -39,7 +39,8 @@ fi
 # A stacked PR (base isn't main) must wait for the PR below it: merging it now would land it on a
 # feature branch that's already merged or about to be, not on main.
 if [ "$state" = success ]; then
-  for base in $(gh api "repos/$REPO/commits/$sha/pulls" --jq '.[] | select(.state == "open") | .base.ref' | sort -u); do
+  # Only PRs whose head IS this commit; commits/<sha>/pulls also lists every PR stacked above it.
+  for base in $(gh api "repos/$REPO/commits/$sha/pulls" --jq ".[] | select(.state == \"open\" and .head.sha == \"$sha\") | .base.ref" | sort -u); do
     [ "$base" = main ] && continue
     parent=$(gh pr list --repo "$REPO" --head "$base" --state open --json number --jq '.[0].number // empty')
     state=pending
