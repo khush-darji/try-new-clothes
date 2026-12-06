@@ -19,6 +19,8 @@ appId: com.khushdarji.trynewclothes
 - assertVisible: "(?i).*body size and shape always stay.*"
 - tapOn:
     id: "pose-walking"
+- scrollUntilVisible:
+    element: "(?i)re-render"
 - tapOn: "(?i)re-render"
 - extendedWaitUntil:
     visible:
