@@ -1,3 +1,7 @@
+## Merge
+- [ ] Merge automatically when all checks pass
+<!-- Tick to auto-merge into main once the `merge-ready` check is green (stacked PRs wait until they target main). -->
+
 ## Summary
 <!-- What changed and why -->
 
