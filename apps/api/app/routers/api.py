@@ -22,6 +22,8 @@ from app.models import (
     RenderRequest,
     SavedLook,
     SavedLookIn,
+    SuggestionTryOnRequest,
+    SuggestionTryOnResult,
     SuggestRequest,
     TryOnRequest,
     TryOnResult,
@@ -176,6 +178,46 @@ async def suggestions(
     except repo.NotFoundError as e:
         raise HTTPException(404, "Unknown garment id") from e
     return await stylist.suggest(repo.garment_out(row), settings)
+
+
+# Suggestion kinds that can be rendered by the try-on provider (accessories follow later).
+_TRYABLE_KINDS: dict[str, str] = {"top": "top", "bottom": "bottom", "outerwear": "outerwear", "shoes": "shoes"}
+
+
+@router.post("/suggestions/try-on", response_model=SuggestionTryOnResult)
+async def try_suggestion(
+    req: SuggestionTryOnRequest,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> SuggestionTryOnResult:
+    """One tap: turn a suggestion into a garment and render it together with the current outfit."""
+    category = _TRYABLE_KINDS.get(req.suggestion.kind)
+    if category is None:
+        raise HTTPException(422, "Only clothes and shoes can be tried on from a suggestion for now.")
+    try:
+        base = await repo.get_garments(session, user_id, req.garmentIds)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, "Unknown garment id") from e
+    if (await get_user(session, user_id)).photo_consent_at is None:
+        raise HTTPException(403, "Please review and accept how your photos are processed before trying on.")
+    try:  # fail before storing anything when the new piece competes for a layer
+        tryon.layer_order([*base, type("Piece", (), {"category": category})()])
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    link = req.suggestion.links[0].url if req.suggestion.links else None
+    piece = Garment(
+        category=category,  # type: ignore[arg-type]
+        season=req.suggestion.season if req.suggestion.season in ("summer", "winter") else "all",
+        title=req.suggestion.title,
+        imageUrl=stylist.suggestion_swatch(req.suggestion.title, req.suggestion.colors),
+        productUrl=link,
+        colors=req.suggestion.colors,
+    )
+    row = await repo.add_garment(session, user_id, piece)
+    treq = TryOnRequest(personPhotoId="demo-person", garmentIds=[*req.garmentIds, str(row.id)], pose=req.pose)
+    result = await _perform_try_on(session, user_id, settings, treq)
+    return SuggestionTryOnResult(garment=repo.garment_out(row), result=repo.try_on_out(result))
 
 
 @router.get("/looks", response_model=list[SavedLook])

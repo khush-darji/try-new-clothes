@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { groupSuggestions } from "@tnc/shared";
-import type { Garment, OutfitSuggestions, Pose, SavedLook, TryOnResult } from "@tnc/shared";
+import { canTrySuggestion, groupSuggestions } from "@tnc/shared";
+import type { Garment, OutfitSuggestions, Pose, SavedLook, SuggestionItem, TryOnResult } from "@tnc/shared";
 import { PhotoConsent } from "@/components/PhotoConsent";
 import { useApi } from "@/lib/api";
 
@@ -20,6 +20,7 @@ export default function TryOnPage() {
   const [askConsent, setAskConsent] = useState(false);
   const [suggestions, setSuggestions] = useState<OutfitSuggestions | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // TNC-23: the "before" photo is previewed locally only (never uploaded) to compare with the render.
   const [beforeUrl, setBeforeUrl] = useState<string | null>(null);
@@ -32,6 +33,7 @@ export default function TryOnPage() {
     }
     setBusy(true);
     setError(null);
+    setNotice(null);
     setSaved(null);
     try {
       const urls = [productUrl, ...extraUrls].map((u) => u.trim()).filter(Boolean);
@@ -44,6 +46,24 @@ export default function TryOnPage() {
       const tryOn = await api.tryOn({ personPhotoId: "demo-person", garmentIds: ingested.map((g) => g.id), pose, makeup: "none" });
       setResult(tryOn);
       setSuggestions(await api.suggest(garment.id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // TNC-31: render a suggested piece together with the pieces already on.
+  async function trySuggestion(item: SuggestionItem) {
+    setBusy(true);
+    setError(null);
+    setSaved(null);
+    try {
+      const res = await api.trySuggestion({ garmentIds: garments.map((g) => g.id), suggestion: item, pose });
+      setGarments([...garments, res.garment]);
+      setResult(res.result);
+      setNotice(`Added “${res.garment.title ?? item.title}” to your outfit (${garments.length + 1} pieces).`);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -155,6 +175,7 @@ export default function TryOnPage() {
                 <input id="compare" type="range" min={0} max={100} value={split} onChange={(e) => setSplit(Number(e.target.value))} />
               </div>
             )}
+            {notice && <p role="status">{notice}</p>}
             <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
               <button className="btn" onClick={run} disabled={busy}>
                 Try again
@@ -207,6 +228,18 @@ export default function TryOnPage() {
                         {l.label}
                       </a>
                     ))}
+                    {canTrySuggestion(item) && (
+                      <button
+                        type="button"
+                        className="btn"
+                        style={{ marginTop: 8 }}
+                        disabled={busy || !result || garments.length >= 3}
+                        onClick={() => trySuggestion(item)}
+                        aria-label={`Try ${item.title} with my outfit`}
+                      >
+                        Try this with my outfit
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>

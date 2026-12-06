@@ -64,6 +64,30 @@ def _hair_reference(title: str) -> str:
     return "data:image/svg+xml;utf8," + quote_plus(svg).replace("+", "%20")
 
 
+_SWATCH = {
+    "white": "#f5f3ee", "black": "#2b2b2b", "grey": "#9a9a9a", "gray": "#9a9a9a", "charcoal": "#4a4a4f",
+    "navy": "#1f2d4d", "indigo": "#2f3e6b", "blue": "#3f6fb5", "red": "#b3382c", "green": "#4c7a4a",
+    "olive": "#6b6b3a", "brown": "#7a5236", "tan": "#c9a678", "beige": "#d8c7a8", "sand": "#d9c49a",
+    "cream": "#f1e8d2", "pink": "#e3a3b4", "yellow": "#e2c24a", "orange": "#d9833a", "purple": "#6f4a8e",
+}
+
+
+def suggestion_swatch(title: str, colors: list[str]) -> str:
+    """Placeholder garment image for a suggestion (inline SVG, no external request).
+
+    Suggestions carry no product photo yet (real product data: TNC-29), so this stands in until then.
+    """
+    fill = next((_SWATCH[c.lower()] for c in colors if c.lower() in _SWATCH), "#cfc8bc")
+    label = "".join(ch for ch in title if ch not in "&<>'\"")[:40]
+    svg = (
+        "<svg xmlns='http://www.w3.org/2000/svg' width='240' height='320' viewBox='0 0 240 320'>"
+        f"<rect width='240' height='320' fill='#efe9df'/><rect x='50' y='50' width='140' height='190' rx='16' fill='{fill}'/>"
+        f"<text x='120' y='286' font-size='14' text-anchor='middle' fill='#4a4540' font-family='sans-serif'>{label}</text>"
+        "</svg>"
+    )
+    return "data:image/svg+xml;utf8," + quote_plus(svg).replace("+", "%20")
+
+
 def _hair_links(title: str) -> list[Link]:
     return [Link(label="See reference photos", url=f"https://www.google.com/search?tbm=isch&q={quote_plus(title + ' hairstyle')}")]
 

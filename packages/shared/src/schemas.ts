@@ -158,6 +158,19 @@ export const LookDetail = z.object({
 /** Body for POST /suggestions. */
 export const SuggestRequest = z.object({ garmentId: z.string() });
 
+/** Body for POST /suggestions/try-on (TNC-31): the current outfit plus one suggested piece. */
+export const SuggestionTryOnRequest = z.object({
+  garmentIds: z.array(z.string()).min(1).max(2),
+  suggestion: SuggestionItem,
+  pose: Pose.default("original"),
+});
+
+/** Response of POST /suggestions/try-on: the new wardrobe garment and the combined render. */
+export const SuggestionTryOnResult = z.object({
+  garment: Garment,
+  result: TryOnResult,
+});
+
 /** GET /me: the acting user. */
 export const Me = z.object({
   id: z.string(),
@@ -187,4 +200,6 @@ export type LookUpdate = z.infer<typeof LookUpdate>;
 export type LookDetail = z.infer<typeof LookDetail>;
 export type SavedLookInput = z.input<typeof SavedLookInput>;
 export type SuggestRequest = z.infer<typeof SuggestRequest>;
+export type SuggestionTryOnRequest = z.input<typeof SuggestionTryOnRequest>;
+export type SuggestionTryOnResult = z.infer<typeof SuggestionTryOnResult>;
 export type Me = z.infer<typeof Me>;

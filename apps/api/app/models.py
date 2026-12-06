@@ -101,6 +101,19 @@ class SuggestRequest(BaseModel):
     garmentId: str
 
 
+class SuggestionTryOnRequest(BaseModel):
+    """TNC-31: render a suggested piece together with the pieces already being tried on."""
+
+    garmentIds: list[str] = Field(min_length=1, max_length=2)
+    suggestion: SuggestionItem
+    pose: Pose = "original"
+
+
+class SuggestionTryOnResult(BaseModel):
+    garment: Garment
+    result: TryOnResult
+
+
 class LookExport(BaseModel):
     glbUrl: str | None = None
     usdzUrl: str | None = None

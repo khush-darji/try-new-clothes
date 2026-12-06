@@ -22,9 +22,14 @@ test("walkthrough", { tag: "@video" }, async ({ page }, testInfo) => {
   await page.getByRole("heading", { name: "Goes well with" }).scrollIntoViewIfNeeded();
   await pause();
 
+  // One tap on a suggestion adds it to the outfit (TNC-31).
+  await page.getByRole("button", { name: "Try Straight-leg dark denim with my outfit" }).click();
+  await expect(page.getByRole("status").first()).toContainText("(2 pieces)");
+  await pause();
+
   await page.getByLabel("Look name").fill(name);
   await page.getByRole("button", { name: "Save look" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved");
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   await pause();
 
   await page.getByRole("link", { name: "View saved looks" }).click();
