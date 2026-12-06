@@ -2,6 +2,7 @@
   "name": "@tnc/e2e",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "scripts": {
     "test": "playwright test",
     "typecheck": "tsc --noEmit",
