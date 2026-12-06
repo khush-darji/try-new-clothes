@@ -46,9 +46,13 @@ class Price(BaseModel):
     currency: str
 
 
+GarmentSeason = Literal["summer", "winter", "all"]
+
+
 class Garment(BaseModel):
     id: str = Field(default_factory=_id)
     category: GarmentCategory = "top"
+    season: GarmentSeason = "all"
     title: str | None = None
     imageUrl: str
     productUrl: str | None = None
@@ -143,3 +147,12 @@ class BodyProfile(BodyProfileIn):
     # Set by the system from the user's photos (SMPL-X fit, TNC-24); never editable by the user.
     shapeModelUrl: str | None = None
     updatedAt: str | None = None
+
+
+class GarmentUpdate(BaseModel):
+    """User corrections to detected values (TNC-18). Only provided fields change."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    category: GarmentCategory | None = None
+    season: GarmentSeason | None = None
+    colors: list[str] | None = Field(default=None, max_length=3)

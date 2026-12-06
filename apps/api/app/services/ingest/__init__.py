@@ -6,18 +6,39 @@ the shop, falling back to the generic Open Graph / JSON-LD parser for everything
 
 from app.config import Settings, get_settings
 from app.models import Garment, GarmentSource, GarmentSourceLink
+from app.services import classify
 from app.services.ingest.errors import IngestError
-from app.services.ingest.fetch import fetch_html
+from app.services.ingest.fetch import fetch_html, fetch_image
 from app.services.ingest.parsers import parse_product
 
 __all__ = ["IngestError", "ingest", "parse_product"]
 
 
 async def ingest(source: GarmentSource, settings: Settings | None = None) -> Garment:
+    settings = settings or get_settings()
+    garment = await _from_source(source, settings)
+    return await enrich(garment, settings)
+
+
+async def enrich(garment: Garment, settings: Settings) -> Garment:
+    """Detect category, season and colours (TNC-18). Users can correct them afterwards."""
+    category = classify.detect_category(garment.title) or garment.category
+    image = await fetch_image(garment.imageUrl, settings)
+    colors = (classify.detect_colors(image) if image else []) or classify.colors_from_title(garment.title)
+    return garment.model_copy(
+        update={
+            "category": category,
+            "season": classify.detect_season(garment.title, category),
+            "colors": colors,
+        }
+    )
+
+
+async def _from_source(source: GarmentSource, settings: Settings) -> Garment:
     if not isinstance(source, GarmentSourceLink):
         return Garment(imageUrl=str(source.imageUrl))
     url = str(source.productUrl)
-    html, final_url = await fetch_html(url, settings or get_settings())
+    html, final_url = await fetch_html(url, settings)
     product = parse_product(html, final_url)
     if not product.image:
         raise IngestError("We couldn't find a product photo on that page. Upload a photo of it instead.")

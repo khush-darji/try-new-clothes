@@ -47,6 +47,17 @@ def _truncate() -> None:
 
 
 @pytest.fixture(autouse=True)
+def no_image_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Garment enrichment downloads images for colour detection; never hit the network in tests."""
+    from app.services import ingest
+
+    async def none(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(ingest, "fetch_image", none)
+
+
+@pytest.fixture(autouse=True)
 def clean_db() -> Iterator[None]:
     _truncate()
     yield

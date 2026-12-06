@@ -17,6 +17,7 @@ dependencies = [
   "asyncpg>=0.30",
   "alembic>=1.14",
   "pyjwt[crypto]>=2.10",
+  "pillow>=11.0",
 ]
 
 [project.optional-dependencies]
@@ -33,6 +34,7 @@ target-version = "py311"
 testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends"]

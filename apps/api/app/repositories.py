@@ -3,7 +3,7 @@
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import any_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
@@ -30,7 +30,7 @@ def garment_out(g: t.Garment) -> models.Garment:
         else None
     )
     return models.Garment(
-        id=str(g.id), category=g.category, title=g.title, imageUrl=g.image_url, productUrl=g.product_url,
+        id=str(g.id), category=g.category, season=g.season, title=g.title, imageUrl=g.image_url, productUrl=g.product_url,
         brand=g.brand, price=price, colors=list(g.colors),
     )
 
@@ -61,7 +61,7 @@ def look_out(look: t.SavedLook) -> models.SavedLook:
 
 async def add_garment(session: AsyncSession, user_id: uuid.UUID, g: models.Garment) -> t.Garment:
     row = t.Garment(
-        user_id=user_id, category=g.category, title=g.title, image_url=g.imageUrl, product_url=g.productUrl,
+        user_id=user_id, category=g.category, season=g.season, title=g.title, image_url=g.imageUrl, product_url=g.productUrl,
         brand=g.brand, colors=g.colors,
         price_amount=Decimal(str(g.price.amount)) if g.price else None,
         price_currency=g.price.currency.upper()[:3] if g.price else None,
@@ -185,6 +185,37 @@ async def save_body_profile(
     row.waist_cm = dec(body.measurements.waistCm)
     row.hip_cm = dec(body.measurements.hipCm)
     session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    return row
+
+
+# ---------- wardrobe (TNC-18) ----------
+
+async def list_garments(
+    session: AsyncSession, user_id: uuid.UUID, *, category: str | None, season: str | None, color: str | None
+) -> list[t.Garment]:
+    stmt = select(t.Garment).where(t.Garment.user_id == user_id)
+    if category:
+        stmt = stmt.where(t.Garment.category == category)
+    if season:
+        # "all"-season garments suit every season.
+        stmt = stmt.where(t.Garment.season.in_([season, "all"]) if season != "all" else t.Garment.season == "all")
+    if color:
+        stmt = stmt.where(color == any_(t.Garment.colors))
+    return list((await session.scalars(stmt.order_by(t.Garment.created_at.desc()))).all())
+
+
+async def update_garment(
+    session: AsyncSession, user_id: uuid.UUID, garment_id: str, body: models.GarmentUpdate
+) -> t.Garment:
+    (row,) = await get_garments(session, user_id, [garment_id])
+    changes = body.model_dump(exclude_unset=True)
+    for field, column in (("title", "title"), ("category", "category"), ("season", "season")):
+        if changes.get(field) is not None:
+            setattr(row, column, changes[field])
+    if "colors" in changes and changes["colors"] is not None:
+        row.colors = [c.strip().lower() for c in changes["colors"] if c.strip()][:3]
     await session.commit()
     await session.refresh(row)
     return row
