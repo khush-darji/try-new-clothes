@@ -1,0 +1,3 @@
+# Fixture shop: everything is crawlable except /private/ (used to test that ingestion respects robots.txt).
+User-agent: *
+Disallow: /private/

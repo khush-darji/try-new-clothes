@@ -1,0 +1,19 @@
+# TNC-16: a product link handed to the app via deep link (e.g. from a share action) is pre-filled.
+appId: com.khushdarji.trynewclothes
+env:
+  PRODUCT_URL: "http://localhost:8099/white-tee.html"
+---
+# Cold-start the app straight into the deep link (as a share action or browser link would).
+- clearState
+- openLink: "trynewclothes://try-on?url=http%3A%2F%2Flocalhost%3A8099%2Fwhite-tee.html"
+- extendedWaitUntil:
+    visible: "(?i)try it on"
+    timeout: 240000
+- assertVisible:
+    id: "product-link"
+    text: "http://localhost:8099/white-tee.html"
+- tapOn: "(?i)try it on"
+- extendedWaitUntil:
+    visible: "Name this look"
+    timeout: 60000
+- takeScreenshot: app-android-shared-link
