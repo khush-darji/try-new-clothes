@@ -18,7 +18,9 @@
       ],
       "expo-secure-store",
       "expo-web-browser",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-asset",
+      "expo-font"
     ],
     "ios": {
       "bundleIdentifier": "com.khushdarji.trynewclothes",
