@@ -6,7 +6,11 @@ import type {
   GarmentSeason,
   GarmentSource,
   GarmentUpdate,
+  LookDetail,
+  LookUpdate,
   Me,
+  Occasion,
+  Pose,
   OutfitSuggestions,
   SavedLook,
   SavedLookInput,
@@ -83,7 +87,16 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     tryOn: (req: TryOnRequest) => call<TryOnResult>("/try-on", { method: "POST", body: JSON.stringify(req) }),
     suggest: (garmentId: string) =>
       call<OutfitSuggestions>("/suggestions", { method: "POST", body: JSON.stringify({ garmentId }) }),
-    listLooks: () => call<SavedLook[]>("/looks"),
+    listLooks: (filters: { season?: GarmentSeason; occasion?: Occasion } = {}) => {
+      const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as Array<[string, string]>);
+      return call<SavedLook[]>(`/looks${q.size ? `?${q}` : ""}`);
+    },
+    getLook: (id: string) => call<LookDetail>(`/looks/${encodeURIComponent(id)}`),
+    updateLook: (id: string, update: LookUpdate) =>
+      call<LookDetail>(`/looks/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(update) }),
+    deleteLook: (id: string) => call<void>(`/looks/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    rerenderLook: (id: string, pose: Pose) =>
+      call<LookDetail>(`/looks/${encodeURIComponent(id)}/render`, { method: "POST", body: JSON.stringify({ pose }) }),
     saveLook: (look: SavedLookInput) =>
       call<SavedLook>("/looks", { method: "POST", body: JSON.stringify(look) }),
   };

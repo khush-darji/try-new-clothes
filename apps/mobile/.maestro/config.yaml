@@ -10,4 +10,5 @@ executionOrder:
     - try-on-flow
     - profile-flow
     - wardrobe-flow
+    - look-detail-flow
     - shared-link-flow
