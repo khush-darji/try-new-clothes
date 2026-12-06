@@ -169,12 +169,19 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Cache keys
+        # Computed once, up front: `expo prebuild` rewrites app.json and package.json, so hashing them
+        # again at save time would give a key the next run never asks for.
+        id: keys
+        run: |
+          echo "apk=apk-debug-x86_64-${{ hashFiles('package-lock.json', 'apps/mobile/app.json', 'apps/mobile/package.json') }}" >> "$GITHUB_OUTPUT"
+          echo "gradle=gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'apps/mobile/app.json') }}" >> "$GITHUB_OUTPUT"
       - name: Restore APK cache
         id: apk
         uses: actions/cache/restore@v4
         with:
           path: apk/app-debug.apk
-          key: apk-debug-x86_64-${{ hashFiles('package-lock.json', 'apps/mobile/app.json', 'apps/mobile/package.json') }}
+          key: ${{ steps.keys.outputs.apk }}
       - name: Free disk space
         if: steps.apk.outputs.cache-hit != 'true'
         run: |
@@ -194,7 +201,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'apps/mobile/app.json') }}
+          key: ${{ steps.keys.outputs.gradle }}
           restore-keys: gradle-${{ runner.os }}-
       - name: Build the Android app (debug APK, x86_64 only)
         # Test our real app, not Expo Go: Expo Go stops delivering taps after the first flow.
@@ -213,13 +220,13 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'apps/mobile/app.json') }}
+          key: ${{ steps.keys.outputs.gradle }}
       - name: Save APK cache
         if: steps.apk.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: apk/app-debug.apk
-          key: apk-debug-x86_64-${{ hashFiles('package-lock.json', 'apps/mobile/app.json', 'apps/mobile/package.json') }}
+          key: ${{ steps.keys.outputs.apk }}
       - uses: actions/upload-artifact@v4
         with: { name: android-apk, path: apk/app-debug.apk, retention-days: 1 }
 
