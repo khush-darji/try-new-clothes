@@ -1,13 +1,9 @@
 # TNC-18: an added garment shows up in My wardrobe, classified, and its category can be corrected.
-appId: host.exp.exponent
+appId: com.khushdarji.trynewclothes
 ---
-# Add the fixture tee via a cold-start deep link (keeps this flow independent of the others; a second
-# link into a running Expo Go breaks its JS runtime).
-- clearState: host.exp.exponent   # first-launch state (see subflows/open-app.yaml)
-- openLink: "exp://127.0.0.1:8081/--/try-on?url=http%3A%2F%2Flocalhost%3A8099%2Fwhite-tee.html"
-- tapOn:
-    text: "Continue"
-    optional: true
+# Add the fixture tee via a cold-start deep link (keeps this flow independent of the others).
+- clearState
+- openLink: "trynewclothes://try-on?url=http%3A%2F%2Flocalhost%3A8099%2Fwhite-tee.html"
 - extendedWaitUntil:
     visible: "(?i)try it on"
     timeout: 240000
