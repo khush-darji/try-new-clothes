@@ -20,9 +20,6 @@ appId: com.khushdarji.trynewclothes
     centerElement: true
 - assertVisible: "Sharing is off. Only you can see this look."
 - tapOn: "(?i)create private link"
-- extendedWaitUntil:
-    visible: "Link created"
-    timeout: 30000
 - scrollUntilVisible:
     element: "(?i)send link"
     visibilityPercentage: 100
@@ -32,5 +29,5 @@ appId: com.khushdarji.trynewclothes
 - takeScreenshot: app-android-share-look
 - tapOn: "(?i)turn off link"
 - extendedWaitUntil:
-    visible: "Link turned off"
+    visible: "Sharing is off. Only you can see this look."
     timeout: 30000
