@@ -14,6 +14,20 @@ import httpx
 from app.config import Settings
 from app.models import Garment, TryOnRequest
 
+# Layers are applied innermost first: bottom -> top -> outerwear (shoes/accessories last).
+_LAYER_RANK = {"bottom": 0, "dress": 0, "top": 1, "outerwear": 2, "shoes": 3, "accessory": 4}
+
+
+def layer_order(rows: list) -> list:  # type: ignore[type-arg]
+    """Sort garment rows into rendering order; reject two pieces competing for the same layer."""
+    seen: set[int] = set()
+    for r in rows:
+        rank = _LAYER_RANK[r.category]
+        if rank in seen:
+            raise ValueError("Pick at most one garment per layer (bottom or dress, top, outerwear).")
+        seen.add(rank)
+    return sorted(rows, key=lambda r: _LAYER_RANK[r.category])
+
 
 class TryOnProvider(Protocol):
     async def render(self, person_image_url: str, garments: list[Garment], req: TryOnRequest) -> str:

@@ -1,0 +1,30 @@
+# TNC-22: a two-piece outfit (tee + jeans) is tried on at once.
+appId: com.khushdarji.trynewclothes
+env:
+  PRODUCT_URL: "http://localhost:8099/white-tee.html"
+  JEANS_URL: "http://localhost:8099/blue-jeans.html"
+---
+- runFlow: subflows/open-app.yaml
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "Start a try-on"
+      - assertVisible: "(?i)pick my photo"
+- tapOn:
+    id: "product-link"
+- inputText: ${PRODUCT_URL}
+- pressKey: Enter
+- tapOn: "(?i)add another piece"
+- tapOn:
+    id: "extra-link-0"
+- inputText: ${JEANS_URL}
+- pressKey: Enter
+- takeScreenshot: app-android-outfit-inputs
+- tapOn: "(?i)try it on"
+- tapOn:
+    id: "consent-agree"
+    optional: true
+- extendedWaitUntil:
+    visible: "Name this look"
+    timeout: 60000
+- takeScreenshot: app-android-outfit-result

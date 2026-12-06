@@ -63,7 +63,7 @@ class Garment(BaseModel):
 
 class TryOnRequest(BaseModel):
     personPhotoId: str
-    garmentIds: list[str] = Field(min_length=1)
+    garmentIds: list[str] = Field(min_length=1, max_length=3)
     pose: Pose = "original"
     makeup: Literal["none", "light"] = "none"
 
