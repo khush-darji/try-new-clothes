@@ -13,7 +13,7 @@ test("try-on page shows the form and invariants", async ({ page }, testInfo) => 
   await expect(page.getByLabel("Product link")).toBeVisible();
   await expect(page.getByText("Your face and body size are always kept as they are.")).toBeVisible();
   await page.getByLabel("Product link").fill("https://shop.example.com/white-tee");
-  await page.getByLabel("Pose").selectOption("walking");
+  await page.getByRole("radio", { name: "Walking" }).check({ force: true });
   await shot(page, testInfo, "try-on-form");
 });
 

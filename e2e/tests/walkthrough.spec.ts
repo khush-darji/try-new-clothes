@@ -16,7 +16,7 @@ test("walkthrough", { tag: "@video" }, async ({ page }, testInfo) => {
 
   await page.getByRole("link", { name: "Try on", exact: true }).click();
   await page.getByLabel("Product link").pressSequentially(PRODUCT_URL, { delay: 30 });
-  await page.getByLabel("Pose").selectOption("standing-3q");
+  await page.getByRole("radio", { name: "Standing, three-quarter" }).check({ force: true });
   await page.getByRole("button", { name: "Try it on" }).click();
   await expect(page.getByRole("img", { name: "You wearing the selected garment" })).toBeVisible();
   await pause();
