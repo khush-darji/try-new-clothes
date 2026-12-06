@@ -23,9 +23,11 @@ jobs:
       - name: Contract check (zod schemas vs API OpenAPI snapshot)
         run: npm run contract
       - run: npm run build -w @tnc/web
-      - name: Bundle the mobile app (catches Metro/Babel resolution errors typecheck misses)
+      - name: Bundle the mobile app with Hermes (catches Metro/Babel resolution errors and JS syntax Hermes can't run)
+        # Compile to Hermes bytecode like the real app: a regex flag Hermes doesn't support (query-string 10's
+        # `v` flag) only fails here, not in a plain JS bundle, and otherwise crashes the app at launch.
         working-directory: apps/mobile
-        run: npx expo export --platform android --output-dir .export-check --no-bytecode
+        run: npx expo export --platform android --output-dir .export-check
         env:
           CI: "1"
           EXPO_NO_TELEMETRY: "1"
