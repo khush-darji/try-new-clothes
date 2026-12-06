@@ -1,5 +1,5 @@
 import { Link, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ActivityIndicator, Button, Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import type { Garment, OutfitSuggestions, SavedLook, TryOnResult } from "@tnc/shared";
@@ -22,6 +22,10 @@ function TryOn() {
   const [suggestions, setSuggestions] = useState<OutfitSuggestions | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // TNC-23: retry, jump to suggestions, and compare with the (local-only) photo.
+  const scrollRef = useRef<ScrollView>(null);
+  const [suggestionsY, setSuggestionsY] = useState(0);
+  const [showBefore, setShowBefore] = useState(false);
 
   async function pickPhoto() {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.9 });
@@ -80,7 +84,7 @@ function TryOn() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView ref={scrollRef} contentContainerStyle={styles.container}>
       <Button title={personUri ? "Change my photo" : "Pick my photo"} onPress={pickPhoto} />
       {personUri && <Image source={{ uri: personUri }} style={styles.preview} />}
       <TextInput
@@ -125,10 +129,21 @@ function TryOn() {
       {error && <Text style={styles.error}>{error}</Text>}
       {result && (
         <Image
-          source={{ uri: result.imageUrl }}
+          source={{ uri: showBefore && personUri ? personUri : result.imageUrl }}
           style={styles.preview}
-          accessibilityLabel="You wearing the selected garment"
+          accessibilityLabel={showBefore && personUri ? "Your original photo" : "You wearing the selected garment"}
         />
+      )}
+      {result && personUri && (
+        <Button title={showBefore ? "Show after" : "Show before"} onPress={() => setShowBefore(!showBefore)} testID="toggle-before" />
+      )}
+      {result && (
+        <View style={{ gap: 8 }}>
+          <Button title="Try again" onPress={run} disabled={busy} testID="try-again" />
+          {suggestions && (
+            <Button title="See matching pieces" onPress={() => scrollRef.current?.scrollTo({ y: suggestionsY, animated: true })} />
+          )}
+        </View>
       )}
       {result &&
         (saved ? (
@@ -151,7 +166,11 @@ function TryOn() {
             <Button title="Save look" onPress={saveLook} disabled={busy} />
           </View>
         ))}
-      {suggestions && <Text style={styles.heading}>Goes well with</Text>}
+      {suggestions && (
+        <Text style={styles.heading} onLayout={(e) => setSuggestionsY(e.nativeEvent.layout.y)}>
+          Goes well with
+        </Text>
+      )}
       {suggestions?.items.map((item) => (
         <View key={item.kind + item.title} style={styles.card}>
           <Text style={styles.muted}>{item.kind} · {item.season}</Text>

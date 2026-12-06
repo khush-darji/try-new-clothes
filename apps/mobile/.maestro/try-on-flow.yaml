@@ -25,6 +25,8 @@ env:
 - extendedWaitUntil:
     visible: "Name this look"
     timeout: 60000
+- assertVisible: "(?i)try again"
+- assertVisible: "(?i)see matching pieces"
 # Suggestions render below the result image; scroll to them rather than asserting on-screen.
 - scrollUntilVisible:
     element: "Goes well with"
