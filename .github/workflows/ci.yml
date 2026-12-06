@@ -4,6 +4,7 @@ on:
   pull_request:   # every PR, including stacked PRs that target another feature branch
   push:
     branches: [main]
+  workflow_dispatch:   # started by the Merge ready workflow after it updates a PR branch
 
 permissions:
   contents: read

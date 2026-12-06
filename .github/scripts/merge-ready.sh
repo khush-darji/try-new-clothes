@@ -12,7 +12,7 @@ sha="$1"; ctx="merge-ready"
 required_workflows=("CI" "E2E")
 
 runs="$(gh api "repos/$REPO/actions/runs?head_sha=$sha&per_page=100" \
-  --jq '.workflow_runs[] | select(.name != "Merge ready") | select(.event == "pull_request" or .event == "push") | "\(.name)\t\(.status)\t\(.conclusion)"')"
+  --jq '.workflow_runs[] | select(.name != "Merge ready") | select(.event == "pull_request" or .event == "push" or .event == "workflow_dispatch") | "\(.name)\t\(.status)\t\(.conclusion)"')"
 checks="$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" --paginate \
   --jq '.check_runs[] | select(.name != "gate" and .name != "retarget-stack" and .name != "merge-ready") | "\(.name)\t\(.status)\t\(.conclusion)"')"
 statuses="$(gh api "repos/$REPO/commits/$sha/status" \
