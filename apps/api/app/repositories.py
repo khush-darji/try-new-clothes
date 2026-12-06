@@ -77,6 +77,39 @@ def look_out(look: t.SavedLook) -> models.SavedLook:
     )
 
 
+# ---------- uploads (TNC-15) ----------
+
+async def add_upload(session: AsyncSession, user_id: uuid.UUID, content_type: str, data: bytes) -> t.Upload:
+    row = t.Upload(user_id=user_id, content_type=content_type, data=data)
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    return row
+
+
+async def get_upload(session: AsyncSession, user_id: uuid.UUID, upload_id: str) -> t.Upload:
+    try:
+        key = uuid.UUID(upload_id)
+    except ValueError as e:
+        raise NotFoundError from e
+    row = await session.scalar(select(t.Upload).where(t.Upload.id == key, t.Upload.user_id == user_id))
+    if row is None:
+        raise NotFoundError
+    return row
+
+
+async def get_upload_by_link(session: AsyncSession, upload_id: str) -> t.Upload:
+    """Serve an upload to whoever holds its unguessable link (like a shared look); <img> can't send tokens."""
+    try:
+        key = uuid.UUID(upload_id)
+    except ValueError as e:
+        raise NotFoundError from e
+    row = await session.get(t.Upload, key)
+    if row is None:
+        raise NotFoundError
+    return row
+
+
 # ---------- garments ----------
 
 async def add_garment(session: AsyncSession, user_id: uuid.UUID, g: models.Garment) -> t.Garment:

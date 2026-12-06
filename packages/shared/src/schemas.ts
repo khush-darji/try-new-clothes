@@ -2,9 +2,14 @@ import { z } from "zod";
 
 /** Where a garment came from: an uploaded photo or a product page link. */
 export const GarmentSource = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("upload"), imageUrl: z.string().url() }),
+  // Exactly one of imageUrl / uploadId (from POST /uploads); the API enforces it.
+  z.object({ kind: z.literal("upload"), imageUrl: z.string().url().nullable().optional(), uploadId: z.string().nullable().optional() }),
   z.object({ kind: z.literal("link"), productUrl: z.string().url() }),
 ]);
+
+/** A garment photo stored by POST /uploads. */
+export const UploadResult = z.object({ id: z.string(), imageUrl: z.string() });
+export type UploadResult = z.infer<typeof UploadResult>;
 
 export const GarmentCategory = z.enum([
   "top",

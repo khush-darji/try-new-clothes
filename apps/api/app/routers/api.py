@@ -1,7 +1,7 @@
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import account
@@ -14,6 +14,7 @@ from app.models import (
     BodyProfileIn,
     Garment,
     GarmentSource,
+    GarmentSourceUpload,
     GarmentUpdate,
     LookDetail,
     LookUpdate,
@@ -29,8 +30,10 @@ from app.models import (
     SuggestRequest,
     TryOnRequest,
     TryOnResult,
+    UploadResult,
 )
 from app.services import ingest, stylist, tryon
+from app.services.uploads import MAX_UPLOAD_BYTES, UploadError, validate_image
 
 router = APIRouter()
 
@@ -95,14 +98,60 @@ async def put_body_profile(
     return repo.body_profile_out(await repo.save_body_profile(session, user_id, body))
 
 
+@router.post("/uploads", response_model=UploadResult, status_code=201)
+async def upload_image(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> UploadResult:
+    """Upload a garment photo as the raw request body (Content-Type image/jpeg|png|webp, up to 8 MB).
+
+    Pass the returned `id` to `POST /garments {kind: "upload", uploadId}`.
+    """
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "That photo is too large (max 8 MB).")
+    body = await request.body()
+    try:
+        content_type = validate_image(body, request.headers.get("content-type", ""))
+    except UploadError as e:
+        raise HTTPException(e.status, str(e)) from e
+    row = await repo.add_upload(session, user_id, content_type, body)
+    return UploadResult(id=str(row.id), imageUrl=_upload_url(settings, str(row.id)))
+
+
+@router.get("/uploads/{upload_id}", include_in_schema=False)
+async def get_upload_image(upload_id: str, session: AsyncSession = Depends(get_session)) -> Response:
+    try:
+        row = await repo.get_upload_by_link(session, upload_id)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, "Unknown upload") from e
+    return Response(
+        row.data, media_type=row.content_type, headers={"Cache-Control": "private, max-age=3600"}
+    )
+
+
+def _upload_url(settings: Settings, upload_id: str) -> str:
+    return f"{settings.public_api_url.rstrip('/')}/uploads/{upload_id}"
+
+
 @router.post("/garments", response_model=Garment)
 async def create_garment(
     source: GarmentSource,
+    settings: Settings = Depends(get_settings),
     session: AsyncSession = Depends(get_session),
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> Garment:
+    uploaded: tuple[str, bytes] | None = None
+    if isinstance(source, GarmentSourceUpload) and source.uploadId is not None:
+        try:
+            row = await repo.get_upload(session, user_id, source.uploadId)
+        except repo.NotFoundError as e:
+            raise HTTPException(404, "Unknown upload id") from e
+        uploaded = (_upload_url(settings, str(row.id)), row.data)
     try:
-        garment = await ingest.ingest(source)
+        garment = await ingest.ingest(source, settings, upload=uploaded)
     except ingest.IngestError as e:  # user-facing message, e.g. "upload a photo instead"
         raise HTTPException(422, str(e)) from e
     return repo.garment_out(await repo.add_garment(session, user_id, garment))

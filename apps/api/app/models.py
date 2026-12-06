@@ -5,7 +5,7 @@ from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel as _PydanticBase
-from pydantic import ConfigDict, Field, HttpUrl
+from pydantic import ConfigDict, Field, HttpUrl, model_validator
 
 GarmentCategory = Literal["top", "bottom", "dress", "outerwear", "shoes", "accessory"]
 Season = Literal["summer", "winter", "spring", "autumn", "all"]
@@ -29,8 +29,22 @@ def _now() -> str:
 
 
 class GarmentSourceUpload(BaseModel):
+    """A garment photo: either one the user uploaded (`uploadId`, from POST /uploads) or a plain image URL."""
+
     kind: Literal["upload"]
-    imageUrl: HttpUrl
+    imageUrl: HttpUrl | None = None
+    uploadId: str | None = None
+
+    @model_validator(mode="after")
+    def _exactly_one_image(self) -> "GarmentSourceUpload":
+        if (self.imageUrl is None) == (self.uploadId is None):
+            raise ValueError("Send exactly one of imageUrl or uploadId")
+        return self
+
+
+class UploadResult(BaseModel):
+    id: str
+    imageUrl: str
 
 
 class GarmentSourceLink(BaseModel):
