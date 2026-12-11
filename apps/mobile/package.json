@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@clerk/expo": "3.7.8",
+    "@clerk/expo": "3.0.0",
     "@tnc/shared": "*",
     "expo": "~53.0.0",
     "expo-apple-authentication": "~7.2.4",
