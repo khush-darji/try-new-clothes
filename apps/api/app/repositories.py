@@ -412,7 +412,9 @@ async def save_body_profile(
 ) -> t.BodyProfile:
     """Replace the user's editable measurements. shape_model_url is system-owned and kept as is."""
     row = await session.get(t.BodyProfile, user_id) or t.BodyProfile(user_id=user_id)
-    dec = lambda v: Decimal(str(round(v, 1))) if v is not None else None
+    def dec(v: float | None) -> Decimal | None:
+        return Decimal(str(round(v, 1))) if v is not None else None
+
     row.height_cm = dec(body.heightCm)
     row.chest_cm = dec(body.measurements.chestCm)
     row.waist_cm = dec(body.measurements.waistCm)
