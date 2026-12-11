@@ -42,11 +42,11 @@ jobs:
     timeout-minutes: 5
     steps:
       # Run the scripts from main (not from the PR) so a PR can't change how it gets merged.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { ref: "${{ github.event.repository.default_branch }}" }
       - name: Use this PR's scripts until they exist on main (first rollout only)
         if: hashFiles('.github/scripts/auto-merge.sh') == ''
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Refresh merge-ready and auto-merge if requested
         env:
           SHA: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
@@ -62,6 +62,6 @@ jobs:
       MERGED_HEAD: ${{ github.event.pull_request.head.ref }}
       MERGED_BASE: ${{ github.event.pull_request.base.ref }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { ref: "${{ github.event.repository.default_branch }}" }
       - run: .github/scripts/auto-merge.sh merged "$MERGED_HEAD" "$MERGED_BASE"

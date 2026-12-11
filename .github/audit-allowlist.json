@@ -1,0 +1,121 @@
+{
+  "_comment": "Accepted advisories. Every entry needs an id (GHSA/CVE/PYSEC) and a reason. Remove an entry once the fix lands.",
+  "npm": [
+    {
+      "id": "GHSA-5p2g-fcmc-qvqq",
+      "package": "image-size",
+      "reason": "Build-time dependency of the React Native/Expo toolchain; blocked on the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-w3rx-r6r6-pgpr",
+      "package": "image-size",
+      "reason": "Build-time dependency of the React Native/Expo toolchain; blocked on the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-25mm-r35j-6hgm",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-mhqm-9wj8-w7r4",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-jmj2-9c5q-vw73",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-hqgx-p3r3-2cfg",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-gvrf-jx37-rjv5",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-6wwr-g865-f46r",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-4pf9-5fpx-xmr6",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-3wwj-8j6r-q339",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-98v3-7xjr-fg83",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-wpwg-r92p-fjjh",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-rgjp-p5j7-w36x",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-qv2w-fc3h-pm27",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-mpg7-vg3p-wc3m",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-ffhw-4r4q-5cwv",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-7c32-79xj-j3jp",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-72fp-85cc-g945",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-xm6h-2993-3ch9",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-9hmx-4f52-v64x",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-9239-v992-p74f",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-5qxq-cgm8-6j7r",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    },
+    {
+      "id": "GHSA-343g-5v7x-x325",
+      "package": "tar",
+      "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
+    }
+  ],
+  "pip": []
+}
