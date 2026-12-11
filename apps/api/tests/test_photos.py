@@ -81,6 +81,6 @@ def test_try_on_uses_the_default_photo(client: TestClient, monkeypatch) -> None:
     a = add(client).json()
     b = add(client, color=(7, 7, 7)).json()
     client.post("/try-on", json={"personPhotoId": "default", "garmentIds": [gid]})
-    assert seen[-1] == a["imageUrl"]  # default
+    assert seen[-1].split("?")[0] == a["imageUrl"].split("?")[0]  # default
     client.post("/try-on", json={"personPhotoId": b["id"], "garmentIds": [gid]})
-    assert seen[-1] == b["imageUrl"]  # explicit choice
+    assert seen[-1].split("?")[0] == b["imageUrl"].split("?")[0]  # explicit choice

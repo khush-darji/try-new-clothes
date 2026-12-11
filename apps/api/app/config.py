@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     identity_threshold: float = 0.85
     # Public base URL of this API; used to build links to uploaded garment photos (TNC-15).
     public_api_url: str = "http://localhost:8000"
+    # HMAC key for short-lived signed photo URLs (TNC-58). MUST be set to a long random value in production.
+    url_signing_secret: str = "dev-only-signing-secret-change-me"
     # Per-user rate limits per rolling hour and estimated cost per real provider call (TNC-42).
     try_on_per_hour: int = 30
     suggestions_per_hour: int = 60
