@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     suggestions_per_hour: int = 60
     tryon_cost_usd: float = 0.04
     stylist_cost_usd: float = 0.02
+    # Operators allowed to read the cross-user usage dashboard (comma-free JSON list of user ids) (TNC-42).
+    admin_user_ids: list[str] = []
+    # Error reporting; off when no DSN is set. Events are scrubbed of images, URLs and tokens first.
+    sentry_dsn: str | None = None
+    sentry_environment: str = "development"
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:8081"]
 
 

@@ -34,6 +34,7 @@ from app.models import (
     TryOnResult,
     UploadResult,
     Usage,
+    UsageReport,
 )
 from app.services import ingest, normalize, stylist, tryon
 from app.services.uploads import MAX_UPLOAD_BYTES, PERSON_MIN_SIDE, UploadError, validate_image
@@ -63,6 +64,19 @@ async def my_usage(
 ) -> Usage:
     data = await usage.summary(session, user_id, settings)
     return Usage(tryOn=data["try_on"], suggestions=data["suggestions"])
+
+
+@router.get("/admin/usage", response_model=UsageReport)
+async def admin_usage(
+    days: int = Query(14, ge=1, le=90),
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> UsageReport:
+    """Calls, failure rate, latency and cost per day across users. Only for ADMIN_USER_IDS."""
+    if str(user_id) not in settings.admin_user_ids:
+        raise HTTPException(403, "Not allowed")
+    return UsageReport(days=await usage.daily_report(session, days))
 
 
 @router.post("/me/photo-consent", response_model=Me)
