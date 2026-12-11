@@ -56,7 +56,7 @@ class VertexTryOnProvider:
         import google.auth.transport.requests
 
         creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
-        creds.refresh(google.auth.transport.requests.Request())
+        creds.refresh(google.auth.transport.requests.Request())  # type: ignore[no-untyped-call]  # google-auth ships no annotations for refresh
         s = self.settings
         endpoint = (
             f"https://{s.google_cloud_location}-aiplatform.googleapis.com/v1/projects/{s.google_cloud_project}"

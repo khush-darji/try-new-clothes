@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import account
 from app import repositories as repo
 from app.config import Settings, get_settings
+from app.db import tables as t
 from app.db.session import get_session
 from app.deps import current_user_id, get_user
 from app.models import (
@@ -267,6 +268,7 @@ async def try_on(
 
 async def _person_url(session: AsyncSession, user_id: uuid.UUID, settings: Settings, photo_id: str) -> str | None:
     """The user's chosen photo, else their default one, else None (a garment photo stands in until they add one)."""
+    row: t.PersonPhoto | None
     try:
         row = await repo.get_person_photo(session, user_id, photo_id)
     except repo.NotFoundError:
