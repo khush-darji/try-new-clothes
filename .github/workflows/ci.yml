@@ -86,5 +86,6 @@ jobs:
           # a fresh venv, so only apps/api's own dependency tree is audited (not the runner's preinstalled packages)
           python -m venv "$RUNNER_TEMP/audit-venv"
           . "$RUNNER_TEMP/audit-venv/bin/activate"
+          pip install --upgrade pip
           pip install -e apps/api pip-audit
           node .github/scripts/audit.mjs pip
