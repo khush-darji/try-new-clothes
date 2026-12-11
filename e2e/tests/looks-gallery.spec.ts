@@ -31,10 +31,14 @@ test("browse, open, rename, re-render and delete a look", async ({ page, request
   await expect(page.getByRole("heading", { name: renamed, level: 1 })).toBeVisible();
 
   // Re-render with a new pose.
-  await page.getByLabel("New pose").selectOption("walking");
+  await expect(page.getByRole("radio", { name: "Keep my pose" })).toBeChecked();
+  await expect(page.getByText(/body size and shape always stay/)).toBeVisible();
+  await page.getByRole("radio", { name: "Walking" }).check({ force: true });
   await page.getByRole("button", { name: "Re-render with this pose" }).click();
   await expect(page.getByRole("status")).toHaveText("New render added");
   await expect(page.getByRole("img", { name: "Render, pose walking" })).toBeVisible();
+  // The earlier render is kept for comparison.
+  await expect(page.getByRole("img", { name: "Render, pose original" })).toBeVisible();
   await shot(page, testInfo, "look-detail");
 
   // Delete.

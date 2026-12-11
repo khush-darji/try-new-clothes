@@ -10,7 +10,7 @@ test("add garment from a link, try on, get suggestions, save the look", async ({
 
   await page.goto("/try-on");
   await page.getByLabel("Product link").fill(PRODUCT_URL);
-  await page.getByLabel("Pose").selectOption("walking");
+  await page.getByRole("radio", { name: "Walking" }).check({ force: true });
   await page.getByRole("button", { name: "Try it on" }).click();
 
   // Try-on result (mock provider renders the garment image).
