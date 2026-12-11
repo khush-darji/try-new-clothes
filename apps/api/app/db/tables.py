@@ -147,6 +147,7 @@ class Garment(Base):
     category: Mapped[str] = mapped_column(Text, nullable=False, server_default="top")
     title: Mapped[str | None] = mapped_column(Text)
     image_url: Mapped[str] = mapped_column(Text, nullable=False)
+    original_image_url: Mapped[str | None] = mapped_column(Text)  # the photo as uploaded (TNC-17)
     product_url: Mapped[str | None] = mapped_column(Text)
     brand: Mapped[str | None] = mapped_column(Text)
     price_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))

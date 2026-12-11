@@ -78,6 +78,7 @@ class Garment(BaseModel):
     season: GarmentSeason = "all"
     title: str | None = None
     imageUrl: str
+    originalImageUrl: str | None = None  # set when imageUrl is a background-free cut-out (TNC-17)
     productUrl: str | None = None
     brand: str | None = None
     price: Price | None = None
