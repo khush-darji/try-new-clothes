@@ -33,7 +33,8 @@ def garment_out(g: t.Garment) -> models.Garment:
         else None
     )
     return models.Garment(
-        id=str(g.id), category=cast(models.GarmentCategory, g.category), season=cast(models.GarmentSeason, g.season), title=g.title, imageUrl=g.image_url, productUrl=g.product_url,
+        id=str(g.id), category=cast(models.GarmentCategory, g.category), season=cast(models.GarmentSeason, g.season),
+        title=g.title, imageUrl=g.image_url, originalImageUrl=g.original_image_url, productUrl=g.product_url,
         brand=g.brand, price=price, colors=list(g.colors),
     )
 
@@ -192,7 +193,8 @@ async def delete_person_photo(session: AsyncSession, user_id: uuid.UUID, photo_i
 
 async def add_garment(session: AsyncSession, user_id: uuid.UUID, g: models.Garment) -> t.Garment:
     row = t.Garment(
-        user_id=user_id, category=g.category, season=g.season, title=g.title, image_url=g.imageUrl, product_url=g.productUrl,
+        user_id=user_id, category=g.category, season=g.season, title=g.title, image_url=g.imageUrl,
+        original_image_url=g.originalImageUrl, product_url=g.productUrl,
         brand=g.brand, colors=g.colors,
         price_amount=Decimal(str(g.price.amount)) if g.price else None,
         price_currency=g.price.currency.upper()[:3] if g.price else None,

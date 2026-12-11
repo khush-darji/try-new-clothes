@@ -1,4 +1,5 @@
 import path from "node:path";
+import { API_URL } from "./env";
 import { expect, shot, test } from "./media";
 
 /** TNC-15: add a garment by uploading a photo from the wardrobe page. */
@@ -22,4 +23,24 @@ test("a file that isn't a photo is rejected with a clear message", async ({ page
     buffer: Buffer.from("not a photo"),
   });
   await expect(page.getByText("Upload a JPEG, PNG or WebP photo.")).toBeVisible();
+});
+
+/** TNC-17: the backdrop is removed and the cut-out is stored next to the original photo. */
+test("a garment photo on a plain backdrop becomes a transparent cut-out", async ({ page, request }, testInfo) => {
+  await page.goto("/wardrobe");
+  await page
+    .getByLabel("Garment photo", { exact: true })
+    .setInputFiles(path.join(__dirname, "../fixtures/blue-tee-on-white.png"));
+  await expect(page.getByText(/Added to your wardrobe as/)).toBeVisible();
+
+  const card = page.getByRole("article", { name: "Untitled garment" }).first();
+  const img = card.getByRole("img");
+  await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1024); // standard canvas
+
+  const [newest] = await (await request.get(`${API_URL}/garments`)).json();
+  expect(newest.originalImageUrl).toBeTruthy();
+  expect(newest.imageUrl).not.toBe(newest.originalImageUrl);
+  const cut = await request.get(newest.imageUrl);
+  expect(cut.headers()["content-type"]).toBe("image/png");
+  await shot(page, testInfo, "garment-cutout");
 });

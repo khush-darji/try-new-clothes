@@ -34,6 +34,8 @@ export const Garment = z.object({
   season: GarmentSeason,
   title: z.string().nullable(),
   imageUrl: z.string().url(),
+  /** TNC-17: the photo as uploaded, when imageUrl is a background-free cut-out. */
+  originalImageUrl: z.string().url().nullable().default(null),
   productUrl: z.string().url().nullable(),
   brand: z.string().nullable(),
   price: z.object({ amount: z.number(), currency: z.string() }).nullable(),
@@ -216,10 +218,23 @@ export const Me = z.object({
   photoConsentAt: z.string().nullable(),
 });
 
+/** GET /me/usage: my try-on and stylist calls, latency, estimated cost and hourly limits (TNC-42). */
+export const UsageKind = z.object({
+  usedLastHour: z.number().int(),
+  limitPerHour: z.number().int(),
+  callsToday: z.number().int(),
+  failuresToday: z.number().int(),
+  avgLatencyMs: z.number().int(),
+  costTodayUsd: z.number(),
+});
+export const Usage = z.object({ tryOn: UsageKind, suggestions: UsageKind });
+
 export type GarmentSource = z.infer<typeof GarmentSource>;
 export type GarmentCategory = z.infer<typeof GarmentCategory>;
 export type Season = z.infer<typeof Season>;
 export type Garment = z.infer<typeof Garment>;
+export type UsageKind = z.infer<typeof UsageKind>;
+export type Usage = z.infer<typeof Usage>;
 export type GarmentSeason = z.infer<typeof GarmentSeason>;
 export type GarmentUpdate = z.infer<typeof GarmentUpdate>;
 export type BodyProfile = z.infer<typeof BodyProfile>;

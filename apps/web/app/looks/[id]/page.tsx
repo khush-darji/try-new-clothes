@@ -4,16 +4,10 @@ import type { LookDetail, Occasion, Pose, ShareState } from "@tnc/shared";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { PosePicker } from "@/components/PosePicker";
 import { useApi } from "@/lib/api";
 
 const OCCASIONS: Occasion[] = ["casual", "work", "party", "sport", "formal", "travel"];
-const POSES: Array<[Pose, string]> = [
-  ["original", "Keep my pose"],
-  ["standing-front", "Standing, front"],
-  ["standing-3q", "Standing, three-quarter"],
-  ["walking", "Walking"],
-  ["sitting", "Sitting"],
-];
 
 export default function LookPage() {
   const api = useApi();
@@ -22,7 +16,7 @@ export default function LookPage() {
   const [detail, setDetail] = useState<LookDetail | null>(null);
   const [name, setName] = useState("");
   const [occasion, setOccasion] = useState<Occasion | "">("");
-  const [pose, setPose] = useState<Pose>("walking");
+  const [pose, setPose] = useState<Pose>("original");
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -81,6 +75,7 @@ export default function LookPage() {
           {look.occasion ? ` · ${look.occasion}` : ""} · AR/VR export: {look.export?.status ?? "not started"}
         </p>
         <h2>Renders</h2>
+        <p className="muted">Every render is kept, so you can compare poses side by side.</p>
         {tryOns.length === 0 && <p className="muted">No renders yet. Render one below.</p>}
         <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))" }}>
           {tryOns.map((r) => (
@@ -120,10 +115,7 @@ export default function LookPage() {
         </button>
 
         <h2>Re-render</h2>
-        <label htmlFor="look-pose">New pose</label>
-        <select id="look-pose" value={pose} onChange={(e) => setPose(e.target.value as Pose)}>
-          {POSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
+        <PosePicker name="look-pose" value={pose} onChange={setPose} />
         <button className="btn" style={{ marginTop: 12 }} disabled={busy}
           onClick={() => act(() => api.rerenderLook(id, pose), "New render added")}>
           {busy ? "Working…" : "Re-render with this pose"}

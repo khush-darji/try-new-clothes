@@ -11,6 +11,7 @@ import type {
   LookDetail,
   LookUpdate,
   Me,
+  Usage,
   Occasion,
   Pose,
   OutfitSuggestions,
@@ -76,6 +77,7 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
   return {
     health: () => call<{ status: string }>("/health"),
     me: () => call<Me>("/me"),
+    usage: () => call<Usage>("/me/usage"),
     givePhotoConsent: () => call<Me>("/me/photo-consent", { method: "POST" }),
     withdrawPhotoConsent: () => call<Me>("/me/photo-consent", { method: "DELETE" }),
     /** Permanently deletes the account and all data. */
