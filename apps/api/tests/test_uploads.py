@@ -80,3 +80,27 @@ def test_upload_is_deleted_with_the_account(client: TestClient) -> None:
     assert sql("SELECT count(*) FROM uploads") == [(1,)]
     assert client.delete("/me").status_code == 204
     assert sql("SELECT count(*) FROM uploads") == [(0,)]
+
+
+def _chunks(total: int, size: int = 1024 * 1024):  # type: ignore[no-untyped-def]
+    sent = 0
+    while sent < total:
+        n = min(size, total - sent)
+        sent += n
+        yield b"\0" * n
+
+
+def test_chunked_upload_over_limit_is_rejected_for_uploads_and_photos(client: TestClient) -> None:
+    from app.services.uploads import MAX_UPLOAD_BYTES
+
+    for path in ("/uploads", "/photos"):
+        # A generator body is sent with Transfer-Encoding: chunked and no Content-Length.
+        r = client.post(path, content=_chunks(MAX_UPLOAD_BYTES + 1024 * 1024), headers={"content-type": "image/png"})
+        assert r.status_code == 413, path
+
+
+def test_chunked_upload_within_limit_still_works(client: TestClient) -> None:
+    data = png((5, 6, 7), (300, 400))
+    for path in ("/uploads", "/photos"):
+        r = client.post(path, content=iter([data[:100], data[100:]]), headers={"content-type": "image/png"})
+        assert r.status_code == 201, path
