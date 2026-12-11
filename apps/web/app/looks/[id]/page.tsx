@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PosePicker } from "@/components/PosePicker";
-import { useApi } from "@/lib/api";
+import { safeImg, useApi } from "@/lib/api";
 
 const OCCASIONS: Occasion[] = ["casual", "work", "party", "sport", "formal", "travel"];
 
@@ -81,7 +81,7 @@ export default function LookPage() {
           {tryOns.map((r) => (
             <figure key={r.id} style={{ margin: 0 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={r.imageUrl} alt={`Render, pose ${r.request.pose}`} style={{ width: "100%", borderRadius: 8 }} />
+              <img src={safeImg(r.imageUrl)} alt={`Render, pose ${r.request.pose}`} style={{ width: "100%", borderRadius: 8 }} />
               <figcaption className="muted">{r.request.pose}</figcaption>
             </figure>
           ))}

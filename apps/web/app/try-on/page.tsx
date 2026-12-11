@@ -6,7 +6,7 @@ import { canTrySuggestion, groupSuggestions } from "@tnc/shared";
 import type { Garment, OutfitSuggestions, Pose, SavedLook, SuggestionItem, SuggestMode, TryOnResult } from "@tnc/shared";
 import { PhotoConsent } from "@/components/PhotoConsent";
 import { PosePicker } from "@/components/PosePicker";
-import { useApi } from "@/lib/api";
+import { safeImg, useApi } from "@/lib/api";
 
 export default function TryOnPage() {
   const api = useApi();
@@ -164,15 +164,15 @@ export default function TryOnPage() {
         {result ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={result.imageUrl} alt="You wearing the selected garment" style={{ width: "100%", borderRadius: 8 }} />
+            <img src={safeImg(result.imageUrl)} alt="You wearing the selected garment" style={{ width: "100%", borderRadius: 8 }} />
             {beforeUrl && (
               <div style={{ marginTop: 8 }}>
                 <div style={{ position: "relative" }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={result.imageUrl} alt="After" style={{ width: "100%", borderRadius: 8, display: "block" }} />
+                  <img src={safeImg(result.imageUrl)} alt="After" style={{ width: "100%", borderRadius: 8, display: "block" }} />
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={beforeUrl}
+                    src={safeImg(beforeUrl)}
                     alt="Before"
                     style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", borderRadius: 8, clipPath: `inset(0 ${100 - split}% 0 0)` }}
                   />

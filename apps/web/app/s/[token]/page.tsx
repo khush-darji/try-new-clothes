@@ -1,6 +1,7 @@
 import type { SharedLook } from "@tnc/shared";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { safeImageUrl } from "@/lib/safe-image-url";
 
 // TNC-36: public page behind a private link. Shows the render and item links only.
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -38,7 +39,7 @@ export default async function SharedLookPage({ params }: Props) {
       </p>
       {look.imageUrl && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={look.imageUrl} alt={`${look.name}, shared look`} style={{ width: "100%", borderRadius: 8 }} />
+        <img src={safeImageUrl(look.imageUrl, API_URL) ?? undefined} alt={`${look.name}, shared look`} style={{ width: "100%", borderRadius: 8 }} />
       )}
       <h2>Items</h2>
       <ul>
