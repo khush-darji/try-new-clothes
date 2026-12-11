@@ -60,10 +60,18 @@ jobs:
           cache-dependency-path: apps/api/pyproject.toml
       - run: pip install -e '.[dev]'
       - run: ruff check .
+      - run: mypy app
       - name: Migrations apply, roll back and match the models
         run: |
           alembic upgrade head
           alembic downgrade base
           alembic upgrade head
           alembic check
-      - run: pytest -q
+      - name: Tests with coverage floor
+        run: |
+          pytest -q --cov=app --cov-report=term --cov-report=xml
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET
+          rate = float(ET.parse("coverage.xml").getroot().get("line-rate")) * 100
+          print(f"### API test coverage: {rate:.1f}%")
+          PY

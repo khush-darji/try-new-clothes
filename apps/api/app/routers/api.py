@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import account, usage
 from app import repositories as repo
 from app.config import Settings, get_settings
+from app.db import tables as t
 from app.db.session import get_session
 from app.deps import current_user_id, get_user
 from app.models import (
@@ -63,7 +64,7 @@ async def my_usage(
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> Usage:
     data = await usage.summary(session, user_id, settings)
-    return Usage(tryOn=data["try_on"], suggestions=data["suggestions"])
+    return Usage.model_validate({"tryOn": data["try_on"], "suggestions": data["suggestions"]})
 
 
 @router.get("/admin/usage", response_model=UsageReport)
@@ -76,7 +77,7 @@ async def admin_usage(
     """Calls, failure rate, latency and cost per day across users. Only for ADMIN_USER_IDS."""
     if str(user_id) not in settings.admin_user_ids:
         raise HTTPException(403, "Not allowed")
-    return UsageReport(days=await usage.daily_report(session, days))
+    return UsageReport.model_validate({"days": await usage.daily_report(session, days)})
 
 
 @router.post("/me/photo-consent", response_model=Me)
@@ -312,6 +313,7 @@ async def try_on(
 
 async def _person_url(session: AsyncSession, user_id: uuid.UUID, settings: Settings, photo_id: str) -> str | None:
     """The user's chosen photo, else their default one, else None (a garment photo stands in until they add one)."""
+    row: t.PersonPhoto | None
     try:
         row = await repo.get_person_photo(session, user_id, photo_id)
     except repo.NotFoundError:

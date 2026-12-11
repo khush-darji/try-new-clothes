@@ -145,10 +145,13 @@ class SuggestionTryOnResult(BaseModel):
     result: TryOnResult
 
 
+LookExportStatus = Literal["pending", "ready", "failed"]
+
+
 class LookExport(BaseModel):
     glbUrl: str | None = None
     usdzUrl: str | None = None
-    status: Literal["pending", "ready", "failed"] = "pending"
+    status: LookExportStatus = "pending"
 
 
 Occasion = Literal["casual", "work", "party", "sport", "formal", "travel"]

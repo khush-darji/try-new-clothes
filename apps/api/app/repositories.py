@@ -3,8 +3,9 @@
 import secrets
 import uuid
 from decimal import Decimal
+from typing import cast
 
-from sqlalchemy import any_, select, update
+from sqlalchemy import any_, literal, select, update
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,8 +33,8 @@ def garment_out(g: t.Garment) -> models.Garment:
         else None
     )
     return models.Garment(
-        id=str(g.id), category=g.category, season=g.season, title=g.title, imageUrl=g.image_url,
-        originalImageUrl=g.original_image_url, productUrl=g.product_url,
+        id=str(g.id), category=cast(models.GarmentCategory, g.category), season=cast(models.GarmentSeason, g.season),
+        title=g.title, imageUrl=g.image_url, originalImageUrl=g.original_image_url, productUrl=g.product_url,
         brand=g.brand, price=price, colors=list(g.colors),
     )
 
@@ -45,7 +46,7 @@ def try_on_out(r: t.TryOnResult) -> models.TryOnResult:
     )
 
 
-def _look_season(look: t.SavedLook) -> str:
+def _look_season(look: t.SavedLook) -> models.GarmentSeason:
     """Winter if it has winter pieces and no summer ones, and vice versa; otherwise all-season."""
     seasons = {g.garment.season for g in look.garments}
     if "winter" in seasons and "summer" not in seasons:
@@ -63,7 +64,7 @@ def look_out(look: t.SavedLook) -> models.SavedLook:
     latest = look.exports[0] if look.exports else None
     renders = _renders(look)
     return models.SavedLook(
-        occasion=look.occasion,
+        occasion=cast(models.Occasion | None, look.occasion),
         season=_look_season(look),
         thumbnailUrl=renders[0].image_url if renders else None,
         id=str(look.id),
@@ -71,7 +72,7 @@ def look_out(look: t.SavedLook) -> models.SavedLook:
         garmentIds=[str(g.garment_id) for g in look.garments],
         tryOnResultIds=[str(r.try_on_result_id) for r in look.try_ons],
         suggestions=[models.SuggestionItem(**s) for s in look.suggestions],
-        export=models.LookExport(glbUrl=latest.glb_url, usdzUrl=latest.usdz_url, status=latest.status)
+        export=models.LookExport(glbUrl=latest.glb_url, usdzUrl=latest.usdz_url, status=cast(models.LookExportStatus, latest.status))
         if latest
         else None,
         createdAt=look.created_at.isoformat(),
@@ -287,8 +288,8 @@ async def get_shared_look(session: AsyncSession, token: str) -> models.SharedLoo
     renders = _renders(look)
     return models.SharedLook(
         name=look.name,
-        occasion=look.occasion,  # type: ignore[arg-type]
-        season=_look_season(look),  # type: ignore[arg-type]
+        occasion=cast(models.Occasion | None, look.occasion),
+        season=_look_season(look),
         imageUrl=renders[0].image_url if renders else None,
         items=[
             models.SharedItem(
@@ -412,7 +413,9 @@ async def save_body_profile(
 ) -> t.BodyProfile:
     """Replace the user's editable measurements. shape_model_url is system-owned and kept as is."""
     row = await session.get(t.BodyProfile, user_id) or t.BodyProfile(user_id=user_id)
-    dec = lambda v: Decimal(str(round(v, 1))) if v is not None else None
+    def dec(v: float | None) -> Decimal | None:
+        return Decimal(str(round(v, 1))) if v is not None else None
+
     row.height_cm = dec(body.heightCm)
     row.chest_cm = dec(body.measurements.chestCm)
     row.waist_cm = dec(body.measurements.waistCm)
@@ -435,7 +438,7 @@ async def list_garments(
         # "all"-season garments suit every season.
         stmt = stmt.where(t.Garment.season.in_([season, "all"]) if season != "all" else t.Garment.season == "all")
     if color:
-        stmt = stmt.where(color == any_(t.Garment.colors))
+        stmt = stmt.where(literal(color) == any_(t.Garment.colors))
     return list((await session.scalars(stmt.order_by(t.Garment.created_at.desc()))).all())
 
 

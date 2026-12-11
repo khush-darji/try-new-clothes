@@ -76,30 +76,32 @@ def _nearest(rgb: tuple[int, int, int]) -> str:
 def detect_colors(image_bytes: bytes, max_colors: int = 3, min_share: float = 0.08) -> list[str]:
     """1-3 dominant colour names of the garment, ignoring the background colour."""
     try:
-        img = Image.open(io.BytesIO(image_bytes))
-        img.draft("RGB", (160, 160))  # cheap downscale for JPEGs
-        img = img.convert("RGBA")
+        opened = Image.open(io.BytesIO(image_bytes))
+        opened.draft("RGB", (160, 160))  # cheap downscale for JPEGs
+        img = opened.convert("RGBA")
     except Exception:  # noqa: BLE001 - unreadable/unsupported image: no colours rather than an error
         return []
     img.thumbnail((96, 96))
     w, h = img.size
-    px = img.load()
-    pixels = [px[x, y] for x in range(w) for y in range(h) if px[x, y][3] > 128]  # skip transparent pixels
+    raw = img.tobytes()
+    rgba = [(raw[i], raw[i + 1], raw[i + 2], raw[i + 3]) for i in range(0, len(raw), 4)]  # row-major
+    pixels = [(r, g, b) for r, g, b, a in rgba if a > 128]  # skip transparent pixels
     if not pixels:
         return []
     # Background = average colour of the border; drop pixels close to it (product shots sit on a plain
     # backdrop). Comparing RGB distance, not colour names, keeps a white tee on an off-white backdrop.
-    border = [img.getpixel((x, y)) for x in range(w) for y in (0, h - 1)] + [
-        img.getpixel((x, y)) for y in range(h) for x in (0, w - 1)
-    ]
-    border = [p for p in border if p[3] > 128]
+    coords = [(x, y) for x in range(w) for y in (0, h - 1)] + [(x, y) for y in range(h) for x in (0, w - 1)]
+    border = [(r, g, b) for r, g, b, a in (rgba[y * w + x] for x, y in coords) if a > 128]
     garment = pixels
     if border:
-        bg = tuple(sum(p[i] for p in border) // len(border) for i in range(3))
-        near_bg = lambda p: sum((p[i] - bg[i]) ** 2 for i in range(3)) < 20**2
+        bg = [sum(p[i] for p in border) // len(border) for i in range(3)]
+
+        def near_bg(p: tuple[int, int, int]) -> bool:
+            return bool(sum((p[i] - bg[i]) ** 2 for i in range(3)) < 20**2)
+
         garment = [p for p in pixels if not near_bg(p)] or pixels
 
-    counts = Counter(_nearest(p[:3]) for p in garment)
+    counts = Counter(_nearest(p) for p in garment)
     total = sum(counts.values()) or 1
     return [name for name, n in counts.most_common(max_colors) if n / total >= min_share]
 
