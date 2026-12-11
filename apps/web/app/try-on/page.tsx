@@ -172,7 +172,7 @@ export default function TryOnPage() {
                   <img src={safeImg(result.imageUrl)} alt="After" style={{ width: "100%", borderRadius: 8, display: "block" }} />
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={safeImg(beforeUrl)}
+                    src={beforeUrl.startsWith("blob:") ? beforeUrl : undefined}
                     alt="Before"
                     style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", borderRadius: 8, clipPath: `inset(0 ${100 - split}% 0 0)` }}
                   />
