@@ -2,7 +2,8 @@
 
 Guards (a pasted URL is untrusted input fetched by our server):
 - http/https only, at most 5 redirects, 10 s timeout, 2 MB body cap, HTML only
-- SSRF: hostnames that resolve to private, loopback, link-local or reserved addresses are refused
+- SSRF: hostnames resolving to any non-global address (private, loopback, link-local, CGNAT, 0.0.0.0, mapped IPv6) are
+  refused, and the request connects to the IP that was checked (no second DNS lookup: DNS-rebinding safe)
   (opt in with INGEST_ALLOW_PRIVATE_HOSTS=true for local e2e fixtures only)
 - robots.txt is respected for our user agent
 """
@@ -35,27 +36,51 @@ def default_client() -> httpx.AsyncClient:
 client_factory: ClientFactory = default_client
 
 
-async def _check_host(url: str, settings: Settings) -> None:
+async def _resolve(host: str, port: int) -> list[str]:
+    infos = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    return [info[4][0] for info in infos]
+
+
+def _is_public(address: str) -> bool:
+    ip = ipaddress.ip_address(address.split("%")[0])
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped  # ::ffff:127.0.0.1 is loopback in disguise
+    return ip.is_global and not ip.is_multicast
+
+
+async def _pin(url: str, settings: Settings) -> tuple[str, dict[str, str], dict[str, str]]:
+    """Validate the URL and resolve its host ONCE; return (url to request, headers, extensions).
+
+    Connecting to the IP that was checked (not re-resolving the name) closes the DNS-rebinding window.
+    The original Host header and TLS SNI are preserved so virtual hosting and certificates still work.
+    """
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise IngestError("Please paste a full web link starting with http:// or https://.")
     if settings.ingest_allow_private_hosts:
-        return
+        return url, {}, {}
+    port = parts.port or (443 if parts.scheme == "https" else 80)
     try:
-        infos = await asyncio.get_running_loop().getaddrinfo(parts.hostname, parts.port or 443)
+        addresses = await _resolve(parts.hostname, port)
     except socket.gaierror as e:
         raise IngestError("We couldn't reach that shop. Check the link, or upload a photo instead.") from e
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
-            raise IngestError("That link points to a private address and can't be used.")
+    if not addresses or not all(_is_public(a) for a in addresses):
+        raise IngestError("That link points to a private address and can't be used.")
+    ip = addresses[0]
+    host_ip = f"[{ip}]" if ":" in ip else ip
+    netloc = f"{host_ip}:{parts.port}" if parts.port else host_ip
+    pinned = parts._replace(netloc=netloc).geturl()
+    return pinned, {"host": parts.netloc.rsplit("@", 1)[-1]}, {"sni_hostname": parts.hostname}
 
 
-async def _robots_allows(client: httpx.AsyncClient, url: str) -> bool:
-    parts = urlsplit(url)
-    robots_url = f"{parts.scheme}://{parts.netloc}/robots.txt"
+async def _robots_allows(
+    client: httpx.AsyncClient, url: str, pinned: str, headers: dict[str, str], ext: dict[str, str]
+) -> bool:
+    """robots.txt is fetched from the same pinned IP as the page (one DNS lookup per hop)."""
+    origin = urlsplit(pinned)
+    robots_url = f"{origin.scheme}://{origin.netloc}/robots.txt"
     try:
-        res = await client.get(robots_url)
+        res = await client.get(robots_url, headers=headers, extensions=ext)
     except httpx.HTTPError:
         return True  # unreachable robots.txt = no restrictions
     if res.status_code >= 400:
@@ -70,11 +95,11 @@ async def fetch_html(url: str, settings: Settings) -> tuple[str, str]:
     async with client_factory() as client:
         current = url
         for _ in range(MAX_REDIRECTS + 1):
-            await _check_host(current, settings)
-            if not await _robots_allows(client, current):
+            pinned, headers, ext = await _pin(current, settings)
+            if not await _robots_allows(client, current, pinned, headers, ext):
                 raise IngestError("This shop doesn't allow automated access. Upload a photo of the item instead.")
             try:
-                async with client.stream("GET", current) as res:
+                async with client.stream("GET", pinned, headers=headers, extensions=ext) as res:
                     if res.is_redirect and res.headers.get("location"):
                         current = urljoin(current, res.headers["location"])
                         continue
@@ -104,11 +129,11 @@ MAX_IMAGE_BYTES = 8 * 1024 * 1024
 async def fetch_image(url: str, settings: Settings) -> bytes | None:
     """Download a garment image with the same host/robots guards; None when it can't be used."""
     try:
-        await _check_host(url, settings)
+        pinned, headers, ext = await _pin(url, settings)
     except IngestError:
         return None
     try:
-        async with client_factory() as client, client.stream("GET", url) as res:
+        async with client_factory() as client, client.stream("GET", pinned, headers=headers, extensions=ext) as res:
             if res.status_code >= 400 or not res.headers.get("content-type", "").startswith("image/"):
                 return None
             body = bytearray()

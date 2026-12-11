@@ -114,3 +114,52 @@ async def test_private_addresses_are_refused(url: str) -> None:
 async def test_non_http_links_are_refused(url: str) -> None:
     with pytest.raises(IngestError, match="http"):
         await fetch.fetch_html(url, OPEN)
+
+
+# ---------- TNC-57: DNS rebinding + non-global ranges ----------
+
+@pytest.mark.parametrize(
+    "ip", ["100.64.0.1", "0.0.0.0", "::ffff:127.0.0.1", "169.254.169.254", "::1", "fd00::1", "224.0.0.1"]
+)
+async def test_non_global_addresses_are_refused(monkeypatch: pytest.MonkeyPatch, ip: str) -> None:
+    async def resolve(host: str, port: int) -> list[str]:
+        return [ip]
+
+    monkeypatch.setattr(fetch, "_resolve", resolve)
+    with pytest.raises(IngestError, match="private address"):
+        await fetch.fetch_html("https://evil.test/x", Settings(ingest_allow_private_hosts=False))
+
+
+async def test_mixed_public_and_loopback_answers_are_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def resolve(host: str, port: int) -> list[str]:
+        return ["93.184.216.34", "127.0.0.1"]
+
+    monkeypatch.setattr(fetch, "_resolve", resolve)
+    with pytest.raises(IngestError, match="private address"):
+        await fetch.fetch_html("https://evil.test/x", Settings(ingest_allow_private_hosts=False))
+
+
+async def test_request_connects_to_the_checked_ip_not_the_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    lookups: list[str] = []
+
+    async def resolve(host: str, port: int) -> list[str]:
+        lookups.append(host)
+        return ["93.184.216.34"] if len(lookups) % 2 else ["127.0.0.1"]  # a rebinding server alternates answers
+
+    seen: list[httpx.Request] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(200, text=PAGE, headers={"content-type": "text/html"})
+
+    monkeypatch.setattr(fetch, "_resolve", resolve)
+    use_transport(monkeypatch, handler)
+    await fetch.fetch_html("https://shop.test/item", Settings(ingest_allow_private_hosts=False))
+    assert len(lookups) == 1, "one DNS lookup per hop; the connection reuses the checked IP"
+    assert len(seen) == 2  # robots.txt + page
+    for req in seen:
+        assert req.url.host == "93.184.216.34"
+        assert req.headers["host"] == "shop.test"
+        assert req.extensions["sni_hostname"] == "shop.test"
