@@ -55,7 +55,7 @@ export default defineConfig({
           url: `${API_URL}/health`,
           reuseExistingServer: !process.env.CI,
           timeout: 60_000,
-          env: { AUTH_MODE: clerkMode ? "clerk" : "dev", INGEST_ALLOW_PRIVATE_HOSTS: "true" },
+          env: { AUTH_MODE: clerkMode ? "clerk" : "dev", INGEST_ALLOW_PRIVATE_HOSTS: "true", TRY_ON_PER_HOUR: "100000", SUGGESTIONS_PER_HOUR: "100000" },
         },
         {
           command: "python3 -m http.server 8099 --bind 127.0.0.1 --directory fixtures/shop",

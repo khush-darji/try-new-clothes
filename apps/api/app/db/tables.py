@@ -276,3 +276,22 @@ class LookExport(Base):
     glb_url: Mapped[str | None] = mapped_column(Text)
     usdz_url: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _created()
+
+
+class UsageEvent(Base):
+    """One try-on or stylist call: kind, outcome, latency and estimated cost. No images, URLs or prompts."""
+
+    __tablename__ = "usage_events"
+    __table_args__ = (
+        CheckConstraint("kind IN ('try_on', 'suggestions')", name="kind_valid"),
+        CheckConstraint("status IN ('ok', 'error')", name="status_valid"),
+        Index("usage_events_user_kind_created_idx", "user_id", "kind", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(10, 4), nullable=False, server_default="0")
+    created_at: Mapped[datetime] = _created()

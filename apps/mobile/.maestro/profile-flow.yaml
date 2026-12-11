@@ -22,4 +22,7 @@ appId: com.khushdarji.trynewclothes
 - extendedWaitUntil:
     visible: "Profile saved"
     timeout: 30000
+# TNC-42: my hourly try-on / suggestion limits are shown.
+- scrollUntilVisible:
+    element: ".*Try-ons this hour: [0-9]+ of [0-9]+.*"
 - takeScreenshot: app-android-profile

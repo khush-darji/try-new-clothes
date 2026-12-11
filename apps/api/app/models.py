@@ -223,6 +223,22 @@ class Me(BaseModel):
     photoConsentAt: str | None
 
 
+class UsageKind(BaseModel):
+    usedLastHour: int
+    limitPerHour: int
+    callsToday: int
+    failuresToday: int
+    avgLatencyMs: int
+    costTodayUsd: float
+
+
+class Usage(BaseModel):
+    """My try-on and stylist usage and rate limits (TNC-42)."""
+
+    tryOn: UsageKind
+    suggestions: UsageKind
+
+
 # ---------- body profile (TNC-13) ----------
 # Ranges are sanity limits for human measurements in centimetres.
 

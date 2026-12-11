@@ -1443,6 +1443,61 @@
         "title": "UploadResult",
         "type": "object"
       },
+      "Usage": {
+        "description": "My try-on and stylist usage and rate limits (TNC-42).",
+        "properties": {
+          "suggestions": {
+            "$ref": "#/components/schemas/UsageKind"
+          },
+          "tryOn": {
+            "$ref": "#/components/schemas/UsageKind"
+          }
+        },
+        "required": [
+          "tryOn",
+          "suggestions"
+        ],
+        "title": "Usage",
+        "type": "object"
+      },
+      "UsageKind": {
+        "properties": {
+          "avgLatencyMs": {
+            "title": "Avglatencyms",
+            "type": "integer"
+          },
+          "callsToday": {
+            "title": "Callstoday",
+            "type": "integer"
+          },
+          "costTodayUsd": {
+            "title": "Costtodayusd",
+            "type": "number"
+          },
+          "failuresToday": {
+            "title": "Failurestoday",
+            "type": "integer"
+          },
+          "limitPerHour": {
+            "title": "Limitperhour",
+            "type": "integer"
+          },
+          "usedLastHour": {
+            "title": "Usedlasthour",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "usedLastHour",
+          "limitPerHour",
+          "callsToday",
+          "failuresToday",
+          "avgLatencyMs",
+          "costTodayUsd"
+        ],
+        "title": "UsageKind",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -2217,6 +2272,24 @@
           }
         },
         "summary": "Give Photo Consent"
+      }
+    },
+    "/me/usage": {
+      "get": {
+        "operationId": "my_usage_me_usage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Usage"
       }
     },
     "/photos": {

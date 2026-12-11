@@ -66,5 +66,8 @@ test("walkthrough", { tag: "@video" }, async ({ page }, testInfo) => {
   await page.getByLabel(/Height \(cm\)/).pressSequentially("170", { delay: 60 });
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect(page.getByRole("status")).toHaveText("Profile saved");
+  // Usage and hourly limits (TNC-42).
+  await expect(page.getByRole("heading", { name: "My usage" })).toBeVisible();
+  await shot(page, testInfo, "my-usage-limits");
   await pause();
 });

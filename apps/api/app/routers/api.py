@@ -4,7 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import account
+from app import account, usage
 from app import repositories as repo
 from app.config import Settings, get_settings
 from app.db.session import get_session
@@ -32,6 +32,7 @@ from app.models import (
     TryOnRequest,
     TryOnResult,
     UploadResult,
+    Usage,
 )
 from app.services import ingest, stylist, tryon
 from app.services.uploads import MAX_UPLOAD_BYTES, PERSON_MIN_SIDE, UploadError, validate_image
@@ -51,6 +52,16 @@ async def me(
 def _me(user, settings: Settings) -> Me:  # type: ignore[no-untyped-def]
     consent = user.photo_consent_at.isoformat() if user.photo_consent_at else None
     return Me(id=str(user.id), email=user.email, authMode=settings.auth_mode, photoConsentAt=consent)
+
+
+@router.get("/me/usage", response_model=Usage)
+async def my_usage(
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> Usage:
+    data = await usage.summary(session, user_id, settings)
+    return Usage(tryOn=data["try_on"], suggestions=data["suggestions"])
 
 
 @router.post("/me/photo-consent", response_model=Me)
@@ -289,10 +300,12 @@ async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: S
     req = req.model_copy(update={"garmentIds": [str(r.id) for r in rows]})
     garments = [repo.garment_out(r) for r in rows]
     person_url = await _person_url(session, user_id, settings, req.personPhotoId) or garments[0].imageUrl
-    image_url = await tryon.get_provider(settings).render(person_url, garments, req)
-    score = await tryon.identity_score(person_url, image_url)
-    if score < settings.identity_threshold:
-        raise HTTPException(409, "Render changed the face too much; retrying with a stronger face lock is required")
+    await usage.check_limit(session, user_id, "try_on", settings)
+    async with usage.track(session, user_id, "try_on", settings):
+        image_url = await tryon.get_provider(settings).render(person_url, garments, req)
+        score = await tryon.identity_score(person_url, image_url)
+        if score < settings.identity_threshold:
+            raise HTTPException(409, "Render changed the face too much; retrying with a stronger face lock is required")
     return await repo.add_try_on(session, user_id, req, rows, image_url, score)
 
 
@@ -311,7 +324,9 @@ async def suggestions(
     if req.mode != "shop":
         rows = await repo.list_garments(session, user_id, category=None, season=None, color=None)
         wardrobe = [repo.garment_out(r) for r in rows]
-    return await stylist.suggest(repo.garment_out(row), settings, wardrobe, req.mode)
+    await usage.check_limit(session, user_id, "suggestions", settings)
+    async with usage.track(session, user_id, "suggestions", settings):
+        return await stylist.suggest(repo.garment_out(row), settings, wardrobe, req.mode)
 
 
 # Suggestion kinds that can be rendered by the try-on provider (accessories follow later).
@@ -326,6 +341,7 @@ async def try_suggestion(
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> SuggestionTryOnResult:
     """One tap: turn a suggestion into a garment and render it together with the current outfit."""
+    await usage.check_limit(session, user_id, "try_on", settings)  # before a swatch garment is stored
     category = _TRYABLE_KINDS.get(req.suggestion.kind)
     if category is None:
         raise HTTPException(422, "Only clothes and shoes can be tried on from a suggestion for now.")
