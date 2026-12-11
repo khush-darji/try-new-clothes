@@ -12,6 +12,9 @@ env:
     commands:
       - tapOn: "Start a try-on"
       - assertVisible: "(?i)pick my photo"   # Button titles may be uppercased on Android
+# TNC-27: the pose picker defaults to "Keep my pose" and states that body size never changes.
+- assertVisible: "Keep my pose"
+- assertVisible: "(?i).*body size and shape always stay.*"
 - tapOn:
     id: "product-link"
 - inputText: ${PRODUCT_URL}
@@ -24,9 +27,11 @@ env:
     optional: true
 # Wait for the result card. "Try again" sits right under the image; since TNC-22/23 added more
 # controls, "Name this look" is below the fold and Maestro only sees on-screen elements.
-- extendedWaitUntil:
-    visible:
+# The pose picker (TNC-27) pushes the result below the fold: scroll down to it while it renders.
+- scrollUntilVisible:
+    element:
       id: "try-again"
+    direction: DOWN
     timeout: 60000
 - assertVisible: "(?i)try again"
 - assertVisible: "(?i)see matching pieces"
@@ -59,9 +64,11 @@ env:
     direction: UP
 - tapOn:
     id: "try-suggestion-bottom"
-- extendedWaitUntil:
-    visible:
+# The app scrolls to the top after adding a piece; the pose picker (TNC-27) now pushes the notice below the fold.
+- scrollUntilVisible:
+    element:
       id: "outfit-notice"
+    direction: DOWN
     timeout: 60000
 - assertVisible: "Added “Straight-leg dark denim” to your outfit (2 pieces)."
 - takeScreenshot: app-android-try-suggestion
@@ -74,5 +81,8 @@ env:
     visible: "Saved “Look with Classic White Tee”"
     timeout: 30000
 - tapOn: "View saved looks"
-- assertVisible: "Look with Classic White Tee"
+# The saved-looks list loads from the API; assertVisible only waits a few seconds, which flaked on CI.
+- extendedWaitUntil:
+    visible: "Look with Classic White Tee"
+    timeout: 30000
 - takeScreenshot: app-android-saved-looks

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { canTrySuggestion, groupSuggestions } from "@tnc/shared";
 import type { Garment, OutfitSuggestions, Pose, SavedLook, SuggestionItem, SuggestMode, TryOnResult } from "@tnc/shared";
 import { PhotoConsent } from "@/components/PhotoConsent";
+import { PosePicker } from "@/components/PosePicker";
 import { useApi } from "@/lib/api";
 
 export default function TryOnPage() {
@@ -150,15 +151,7 @@ export default function TryOnPage() {
             });
           }}
         />
-        <label htmlFor="pose">Pose</label>
-        <select id="pose" value={pose} onChange={(e) => setPose(e.target.value as Pose)}>
-          <option value="original">Keep my pose</option>
-          <option value="standing-front">Standing, front</option>
-          <option value="standing-3q">Standing, three-quarter</option>
-          <option value="walking">Walking</option>
-          <option value="sitting">Sitting</option>
-        </select>
-        <p className="muted" style={{ fontSize: 13 }}>Your face and body size are always kept as they are.</p>
+        <PosePicker value={pose} onChange={setPose} />
         <button className="btn" onClick={run} disabled={busy || !productUrl}>
           {busy ? "Working…" : "Try it on"}
         </button>

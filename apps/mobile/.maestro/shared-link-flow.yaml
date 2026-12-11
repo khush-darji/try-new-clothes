@@ -19,8 +19,10 @@ env:
     optional: true
 # Wait for the result card. "Try again" sits right under the image; since TNC-22/23 added more
 # controls, "Name this look" is below the fold and Maestro only sees on-screen elements.
-- extendedWaitUntil:
-    visible:
+# The pose picker (TNC-27) pushes the result below the fold: scroll down to it while it renders.
+- scrollUntilVisible:
+    element:
       id: "try-again"
+    direction: DOWN
     timeout: 60000
 - takeScreenshot: app-android-shared-link

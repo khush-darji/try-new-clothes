@@ -302,9 +302,9 @@ jobs:
       - name: Start API, fixture shop and Metro (and warm the JS bundle)
         run: |
           mkdir -p e2e/media
-          (cd apps/api && nohup uvicorn app.main:app --host 0.0.0.0 --port 8000 > ../../api.log 2>&1 &)
+          (cd apps/api && TRY_ON_PER_HOUR=100000 SUGGESTIONS_PER_HOUR=100000 nohup uvicorn app.main:app --host 0.0.0.0 --port 8000 > ../../api.log 2>&1 &)
           nohup python3 -m http.server 8099 --directory e2e/fixtures/shop > shop.log 2>&1 &
-          (cd apps/mobile && CI=1 EXPO_NO_TELEMETRY=1 nohup npx expo start --port 8081 > ../../e2e/metro.log 2>&1 &)
+          (cd apps/mobile && CI=1 EXPO_NO_TELEMETRY=1 EXPO_PUBLIC_E2E=1 nohup npx expo start --port 8081 > ../../e2e/metro.log 2>&1 &)
           for _ in $(seq 1 60); do curl -fs http://localhost:8081/status | grep -q running && break; sleep 2; done
           for _ in $(seq 1 30); do curl -fs http://localhost:8000/health && break; sleep 1; done
           # Bundle once now, while the emulator boots, so the app's first launch doesn't wait ~75 s.

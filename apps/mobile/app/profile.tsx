@@ -1,4 +1,4 @@
-import { ApiError, type BodyProfile } from "@tnc/shared";
+import { ApiError, type BodyProfile, type Usage } from "@tnc/shared";
 import { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { Alert, Button, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -46,6 +46,11 @@ function Profile() {
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [usage, setUsage] = useState<Usage | null>(null);
+
+  useEffect(() => {
+    api.usage().then(setUsage).catch(() => setUsage(null));
+  }, [api]);
 
   useEffect(() => {
     api.getBodyProfile().then((p) => setForm(toForm(p))).catch((e: unknown) => setError(String(e)));
@@ -95,6 +100,17 @@ function Profile() {
       <Button title="Save profile" onPress={save} disabled={busy} />
       {status && <Text style={styles.ok}>{status}</Text>}
       {error && <Text style={styles.error}>{error}</Text>}
+      {usage && (
+        <View style={{ marginTop: 24, gap: 4 }}>
+          <Text style={{ fontWeight: "700" }}>My usage</Text>
+          <Text style={styles.muted}>
+            Try-ons this hour: {usage.tryOn.usedLastHour} of {usage.tryOn.limitPerHour}
+          </Text>
+          <Text style={styles.muted}>
+            Style suggestions this hour: {usage.suggestions.usedLastHour} of {usage.suggestions.limitPerHour}
+          </Text>
+        </View>
+      )}
       <View style={{ marginTop: 24, gap: 8 }}>
         <Text style={styles.muted}>Permanently delete your account and all your data.</Text>
         <Button title="Delete my account" color="#9b1c1c" onPress={confirmDelete} testID="delete-account" />

@@ -212,6 +212,17 @@
             "title": "Imageurl",
             "type": "string"
           },
+          "originalImageUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Originalimageurl"
+          },
           "price": {
             "anyOf": [
               {
@@ -261,6 +272,7 @@
           "season",
           "title",
           "imageUrl",
+          "originalImageUrl",
           "productUrl",
           "brand",
           "price",
@@ -1443,6 +1455,125 @@
         "title": "UploadResult",
         "type": "object"
       },
+      "Usage": {
+        "description": "My try-on and stylist usage and rate limits (TNC-42).",
+        "properties": {
+          "suggestions": {
+            "$ref": "#/components/schemas/UsageKind"
+          },
+          "tryOn": {
+            "$ref": "#/components/schemas/UsageKind"
+          }
+        },
+        "required": [
+          "tryOn",
+          "suggestions"
+        ],
+        "title": "Usage",
+        "type": "object"
+      },
+      "UsageDay": {
+        "properties": {
+          "avgLatencyMs": {
+            "title": "Avglatencyms",
+            "type": "integer"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "costUsd": {
+            "title": "Costusd",
+            "type": "number"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "failureRate": {
+            "title": "Failurerate",
+            "type": "number"
+          },
+          "failures": {
+            "title": "Failures",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "try_on",
+              "suggestions"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "kind",
+          "calls",
+          "failures",
+          "failureRate",
+          "avgLatencyMs",
+          "costUsd"
+        ],
+        "title": "UsageDay",
+        "type": "object"
+      },
+      "UsageKind": {
+        "properties": {
+          "avgLatencyMs": {
+            "title": "Avglatencyms",
+            "type": "integer"
+          },
+          "callsToday": {
+            "title": "Callstoday",
+            "type": "integer"
+          },
+          "costTodayUsd": {
+            "title": "Costtodayusd",
+            "type": "number"
+          },
+          "failuresToday": {
+            "title": "Failurestoday",
+            "type": "integer"
+          },
+          "limitPerHour": {
+            "title": "Limitperhour",
+            "type": "integer"
+          },
+          "usedLastHour": {
+            "title": "Usedlasthour",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "usedLastHour",
+          "limitPerHour",
+          "callsToday",
+          "failuresToday",
+          "avgLatencyMs",
+          "costTodayUsd"
+        ],
+        "title": "UsageKind",
+        "type": "object"
+      },
+      "UsageReport": {
+        "description": "Operator dashboard: all users' try-on and stylist calls per day (TNC-42).",
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/UsageDay"
+            },
+            "title": "Days",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days"
+        ],
+        "title": "UsageReport",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -1491,6 +1622,49 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/admin/usage": {
+      "get": {
+        "description": "Calls, failure rate, latency and cost per day across users. Only for ADMIN_USER_IDS.",
+        "operationId": "admin_usage_admin_usage_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 14,
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Usage"
+      }
+    },
     "/garments": {
       "get": {
         "description": "My wardrobe, newest first. `season=summer` also includes all-season garments.",
@@ -2217,6 +2391,24 @@
           }
         },
         "summary": "Give Photo Consent"
+      }
+    },
+    "/me/usage": {
+      "get": {
+        "operationId": "my_usage_me_usage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Usage"
       }
     },
     "/photos": {
