@@ -81,5 +81,8 @@ env:
     visible: "Saved “Look with Classic White Tee”"
     timeout: 30000
 - tapOn: "View saved looks"
-- assertVisible: "Look with Classic White Tee"
+# the list loads asynchronously after the screen opens
+- extendedWaitUntil:
+    visible: "Look with Classic White Tee"
+    timeout: 30000
 - takeScreenshot: app-android-saved-looks
