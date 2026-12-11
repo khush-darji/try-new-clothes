@@ -34,6 +34,8 @@ export const Garment = z.object({
   season: GarmentSeason,
   title: z.string().nullable(),
   imageUrl: z.string().url(),
+  /** TNC-17: the photo as uploaded, when imageUrl is a background-free cut-out. */
+  originalImageUrl: z.string().url().nullable().default(null),
   productUrl: z.string().url().nullable(),
   brand: z.string().nullable(),
   price: z.object({ amount: z.number(), currency: z.string() }).nullable(),

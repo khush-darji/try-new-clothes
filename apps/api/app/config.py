@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     google_cloud_location: str = "us-central1"
     vertex_tryon_model: str = "virtual-try-on-preview-08-04"
 
+    # Garment background removal (TNC-17): "basic" (Pillow, no model) or "rembg" (needs `pip install rembg`).
+    garment_segmenter: Literal["basic", "rembg"] = "basic"
+
     anthropic_api_key: str | None = None
     stylist_model: str = "claude-opus-5-5"
 

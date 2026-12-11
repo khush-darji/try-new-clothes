@@ -212,6 +212,17 @@
             "title": "Imageurl",
             "type": "string"
           },
+          "originalImageUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Originalimageurl"
+          },
           "price": {
             "anyOf": [
               {
@@ -261,6 +272,7 @@
           "season",
           "title",
           "imageUrl",
+          "originalImageUrl",
           "productUrl",
           "brand",
           "price",

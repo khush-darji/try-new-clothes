@@ -2,6 +2,7 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import account, usage
@@ -34,7 +35,7 @@ from app.models import (
     UploadResult,
     Usage,
 )
-from app.services import ingest, stylist, tryon
+from app.services import ingest, normalize, stylist, tryon
 from app.services.uploads import MAX_UPLOAD_BYTES, PERSON_MIN_SIDE, UploadError, validate_image
 
 router = APIRouter()
@@ -236,6 +237,13 @@ async def create_garment(
         garment = await ingest.ingest(source, settings, upload=uploaded)
     except ingest.IngestError as e:  # user-facing message, e.g. "upload a photo instead"
         raise HTTPException(422, str(e)) from e
+    if uploaded is not None:  # keep the original, show a transparent cut-out on a standard canvas (TNC-17)
+        cut = await run_in_threadpool(normalize.normalise, uploaded[1], settings.garment_segmenter)
+        if cut is not None:
+            cut_row = await repo.add_upload(session, user_id, "image/png", cut)
+            garment = garment.model_copy(
+                update={"imageUrl": _upload_url(settings, str(cut_row.id)), "originalImageUrl": uploaded[0]}
+            )
     return repo.garment_out(await repo.add_garment(session, user_id, garment))
 
 
