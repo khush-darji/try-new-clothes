@@ -58,10 +58,6 @@ files = ["app"]
 exclude = ["migrations/"]
 
 [[tool.mypy.overrides]]
-module = ["sentry_sdk", "sentry_sdk.*"]
-ignore_missing_imports = true  # optional dependency, only installed when Sentry is configured
-
-[[tool.mypy.overrides]]
 module = "app.services.normalize"
 # Per-pixel loops over PIL's PixelAccess, whose stubs are Optional/union-typed; the code is covered
 # by tests/test_normalize.py. Narrow on purpose: only these PIL-stub codes, only this module.

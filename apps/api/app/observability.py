@@ -45,12 +45,12 @@ def init_sentry(settings: Settings) -> bool:
         return False
     import sentry_sdk
 
-    sentry_sdk.init(
+    sentry_sdk.init(  # type: ignore[call-arg]  # sentry-sdk's init stub lags its runtime kwargs (send_default_pii)
         dsn=settings.sentry_dsn,
         environment=settings.sentry_environment,
         send_default_pii=False,
         max_request_body_size="never",
-        before_send=scrub_event,
+        before_send=scrub_event,  # type: ignore[arg-type]  # our scrubber takes plain dicts, sentry types Event
         before_breadcrumb=lambda crumb, hint: _scrub_value(crumb),
     )
     return True
