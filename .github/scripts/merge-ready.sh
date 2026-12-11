@@ -5,6 +5,8 @@
 # Rules:
 #   - pending: the CI or E2E workflow hasn't run for this commit yet, or any check is queued/running
 #   - failure: any check (or other commit status) failed, was cancelled or timed out
+#     (except a Vercel preview that hit the free plan's daily deployment quota: that isn't a build
+#      error, just "try again tomorrow", so it's ignored; a real Vercel build failure still blocks)
 #   - pending: checks passed but the PR is stacked on another branch (its parent must merge first)
 #   - success: everything else
 set -euo pipefail
@@ -16,7 +18,7 @@ runs="$(gh api "repos/$REPO/actions/runs?head_sha=$sha&per_page=100" \
 checks="$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" --paginate \
   --jq '.check_runs[] | select(.name != "gate" and .name != "retarget-stack" and .name != "merge-ready") | "\(.name)\t\(.status)\t\(.conclusion)"')"
 statuses="$(gh api "repos/$REPO/commits/$sha/status" \
-  --jq ".statuses[] | select(.context != \"$ctx\") | \"\(.context)\t\(.state)\"")"
+  --jq ".statuses[] | select(.context != \"$ctx\") | \"\(.context)\t\(.state)\t\(.target_url // \"\")\"")"
 
 state=success; desc="All checks passed: OK to merge"
 missing=()
@@ -24,7 +26,7 @@ for wf in "${required_workflows[@]}"; do
   printf '%s\n' "$runs" | cut -f1 | grep -qx "$wf" || missing+=("$wf")
 done
 failed="$( { printf '%s\n' "$checks" | awk -F'\t' '$2=="completed" && $3!="success" && $3!="skipped" && $3!="neutral" {print $1}'
-             printf '%s\n' "$statuses" | awk -F'\t' '$2=="failure" || $2=="error" {print $1}'; } | sed '/^$/d' | sort -u)"
+             printf '%s\n' "$statuses" | awk -F'\t' '($2=="failure" || $2=="error") && $3 !~ /build-rate-limit/ {print $1}'; } | sed '/^$/d' | sort -u)"
 running="$( { printf '%s\n' "$checks" | awk -F'\t' '$2!="completed" && $1!="" {print $1}'
               printf '%s\n' "$runs" | awk -F'\t' '$2!="completed" && $1!="" {print $1}'
               printf '%s\n' "$statuses" | awk -F'\t' '$2=="pending" {print $1}'; } | sed '/^$/d' | sort -u)"
