@@ -34,6 +34,7 @@ from app.models import (
     TryOnResult,
     UploadResult,
     Usage,
+    UsageReport,
 )
 from app.services import ingest, normalize, stylist, tryon
 from app.services.uploads import MAX_UPLOAD_BYTES, PERSON_MIN_SIDE, UploadError, validate_image
@@ -63,6 +64,19 @@ async def my_usage(
 ) -> Usage:
     data = await usage.summary(session, user_id, settings)
     return Usage(tryOn=data["try_on"], suggestions=data["suggestions"])
+
+
+@router.get("/admin/usage", response_model=UsageReport)
+async def admin_usage(
+    days: int = Query(14, ge=1, le=90),
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> UsageReport:
+    """Calls, failure rate, latency and cost per day across users. Only for ADMIN_USER_IDS."""
+    if str(user_id) not in settings.admin_user_ids:
+        raise HTTPException(403, "Not allowed")
+    return UsageReport(days=await usage.daily_report(session, days))
 
 
 @router.post("/me/photo-consent", response_model=Me)
@@ -111,6 +125,24 @@ async def put_body_profile(
     return repo.body_profile_out(await repo.save_body_profile(session, user_id, body))
 
 
+async def read_limited_body(request: Request) -> bytes:
+    """Read the request body, aborting with 413 once it passes MAX_UPLOAD_BYTES.
+
+    Streams the body so a chunked request (no Content-Length) can't buffer more than the limit.
+    """
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "That photo is too large (max 8 MB).")
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, "That photo is too large (max 8 MB).")
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 @router.post("/uploads", response_model=UploadResult, status_code=201)
 async def upload_image(
     request: Request,
@@ -122,10 +154,7 @@ async def upload_image(
 
     Pass the returned `id` to `POST /garments {kind: "upload", uploadId}`.
     """
-    declared = request.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "That photo is too large (max 8 MB).")
-    body = await request.body()
+    body = await read_limited_body(request)
     try:
         content_type = validate_image(body, request.headers.get("content-type", ""))
     except UploadError as e:
@@ -167,10 +196,7 @@ async def upload_photo(
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> PersonPhoto:
     """Upload a photo of yourself as the raw body (jpeg/png/webp, up to 8 MB). The first one becomes the default."""
-    declared = request.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "That photo is too large (max 8 MB).")
-    body = await request.body()
+    body = await read_limited_body(request)
     try:
         content_type = validate_image(body, request.headers.get("content-type", ""), PERSON_MIN_SIDE)
     except UploadError as e:
