@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/clerk-expo";
+import { useAuth } from "@clerk/expo";
 import { createApiClient, type ApiClient } from "@tnc/shared";
 import { useMemo } from "react";
 import { clerkEnabled } from "./auth";
