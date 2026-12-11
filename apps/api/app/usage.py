@@ -110,3 +110,36 @@ async def summary(session: AsyncSession, user_id: uuid.UUID, settings: Settings)
             "costTodayUsd": round(float(row[3]), 4),
         }
     return out
+
+
+async def daily_report(session: AsyncSession, days: int) -> list[dict]:
+    """Cross-user calls, failure rate, average latency and cost per day and kind (operators only)."""
+    since = (datetime.now(UTC) - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    day = func.date_trunc("day", UsageEvent.created_at)
+    rows = (
+        await session.execute(
+            select(
+                day,
+                UsageEvent.kind,
+                func.count(),
+                func.count().filter(UsageEvent.status == "error"),
+                func.coalesce(func.avg(UsageEvent.latency_ms), 0),
+                func.coalesce(func.sum(UsageEvent.cost_usd), 0),
+            )
+            .where(UsageEvent.created_at >= since)
+            .group_by(day, UsageEvent.kind)
+            .order_by(day.desc(), UsageEvent.kind)
+        )
+    ).all()
+    return [
+        {
+            "date": r[0].date().isoformat(),
+            "kind": r[1],
+            "calls": r[2],
+            "failures": r[3],
+            "failureRate": round(r[3] / r[2], 4) if r[2] else 0.0,
+            "avgLatencyMs": int(r[4]),
+            "costUsd": round(float(r[5]), 4),
+        }
+        for r in rows
+    ]
