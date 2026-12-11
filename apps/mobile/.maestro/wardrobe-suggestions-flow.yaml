@@ -17,9 +17,11 @@ env:
 - tapOn:
     id: "consent-agree"
     optional: true
-- extendedWaitUntil:
-    visible:
+# The pose picker (TNC-27) pushes the result below the fold: scroll down to it while it renders.
+- scrollUntilVisible:
+    element:
       id: "try-again"
+    direction: DOWN
     timeout: 60000
 # Default is shop ideas: the accessory suggestion is there.
 - scrollUntilVisible:

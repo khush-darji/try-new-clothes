@@ -1,16 +1,9 @@
-import type { LookDetail, Pose, ShareState } from "@tnc/shared";
+import { POSE_BODY_NOTE, POSE_OPTIONS, type LookDetail, type Pose, type ShareState } from "@tnc/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Button, Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
-
-const POSES: Array<[Pose, string]> = [
-  ["standing-front", "front"],
-  ["standing-3q", "three-quarter"],
-  ["walking", "walking"],
-  ["sitting", "sitting"],
-];
 
 // Public web origin used to build the private link (TNC-36).
 const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? "http://localhost:3000";
@@ -21,7 +14,7 @@ function Look() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [detail, setDetail] = useState<LookDetail | null>(null);
   const [name, setName] = useState("");
-  const [pose, setPose] = useState<Pose>("walking");
+  const [pose, setPose] = useState<Pose>("original");
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [share, setShare] = useState<ShareState | null>(null);
@@ -86,6 +79,7 @@ function Look() {
           </View>
         ))}
       </ScrollView>
+      <Text style={styles.muted}>Every render is kept, so you can compare poses.</Text>
       <Text testID="render-count" style={styles.muted}>{tryOns.length} {tryOns.length === 1 ? "render" : "renders"}</Text>
 
       <Text style={styles.section}>Items</Text>
@@ -106,13 +100,16 @@ function Look() {
 
       <Text style={styles.section}>Re-render with a new pose</Text>
       <View style={styles.chips}>
-        {POSES.map(([value, label]) => (
-          <Pressable key={value} onPress={() => setPose(value)} testID={`pose-${value}`}
-            style={[styles.chip, pose === value && styles.chipActive]}>
-            <Text style={pose === value ? styles.chipTextActive : undefined}>{label}</Text>
+        {POSE_OPTIONS.map((o) => (
+          <Pressable key={o.value} onPress={() => setPose(o.value)} testID={`pose-${o.value}`}
+            accessibilityRole="radio" accessibilityState={{ selected: pose === o.value }}
+            style={[styles.poseCard, pose === o.value && styles.chipActive]}>
+            <Text style={{ fontSize: 28 }}>{o.glyph}</Text>
+            <Text style={pose === o.value ? styles.chipTextActive : { fontSize: 12 }}>{o.label}</Text>
           </Pressable>
         ))}
       </View>
+      <Text style={styles.muted}>{POSE_BODY_NOTE}</Text>
       <Button title="Re-render" disabled={busy} onPress={() => act(() => api.rerenderLook(id, pose), "New render added")} />
 
       <Text style={styles.section}>Share</Text>
@@ -157,6 +154,7 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderColor: "#e7e2da", borderRadius: 8, padding: 12 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { borderWidth: 1, borderColor: "#e7e2da", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  poseCard: { borderWidth: 1, borderColor: "#e7e2da", borderRadius: 12, padding: 8, alignItems: "center", width: 104, gap: 2 },
   chipActive: { backgroundColor: "#b4532a", borderColor: "#b4532a" },
   chipTextActive: { color: "#fff", fontWeight: "600" },
 });
