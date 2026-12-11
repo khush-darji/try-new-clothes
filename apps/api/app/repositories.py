@@ -8,7 +8,7 @@ from sqlalchemy import any_, select, update
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import models
+from app import models, signing
 from app.db import tables as t
 
 
@@ -32,8 +32,9 @@ def garment_out(g: t.Garment) -> models.Garment:
         else None
     )
     return models.Garment(
-        id=str(g.id), category=g.category, season=g.season, title=g.title, imageUrl=g.image_url,
-        originalImageUrl=g.original_image_url, productUrl=g.product_url,
+        id=str(g.id), category=g.category, season=g.season, title=g.title, imageUrl=signing.sign_url(g.image_url, g.user_id),
+        originalImageUrl=signing.sign_url(g.original_image_url, g.user_id) if g.original_image_url else None,
+        productUrl=g.product_url,
         brand=g.brand, price=price, colors=list(g.colors),
     )
 
@@ -100,7 +101,7 @@ async def get_upload(session: AsyncSession, user_id: uuid.UUID, upload_id: str) 
 
 
 async def get_upload_by_link(session: AsyncSession, upload_id: str) -> t.Upload:
-    """Serve an upload to whoever holds its unguessable link (like a shared look); <img> can't send tokens."""
+    """Load an upload for the signed-URL endpoint; the caller must verify the signature (TNC-58)."""
     try:
         key = uuid.UUID(upload_id)
     except ValueError as e:
@@ -114,7 +115,7 @@ async def get_upload_by_link(session: AsyncSession, upload_id: str) -> t.Upload:
 # ---------- my photos (TNC-12) ----------
 
 def person_photo_out(row: t.PersonPhoto, image_url: str) -> models.PersonPhoto:
-    return models.PersonPhoto(id=str(row.id), imageUrl=image_url, isDefault=row.is_default, createdAt=row.created_at.isoformat())
+    return models.PersonPhoto(id=str(row.id), imageUrl=signing.sign_url(image_url, row.user_id), isDefault=row.is_default, createdAt=row.created_at.isoformat())
 
 
 async def list_person_photos(session: AsyncSession, user_id: uuid.UUID) -> list[t.PersonPhoto]:
@@ -145,7 +146,7 @@ async def get_person_photo(session: AsyncSession, user_id: uuid.UUID, photo_id: 
 
 
 async def get_person_photo_by_link(session: AsyncSession, photo_id: str) -> t.PersonPhoto:
-    """Served to whoever holds the unguessable link (<img> can't send tokens), like /uploads."""
+    """Load a photo for the signed-URL endpoint; the caller must verify the signature (TNC-58)."""
     try:
         key = uuid.UUID(photo_id)
     except ValueError as e:
@@ -192,8 +193,8 @@ async def delete_person_photo(session: AsyncSession, user_id: uuid.UUID, photo_i
 
 async def add_garment(session: AsyncSession, user_id: uuid.UUID, g: models.Garment) -> t.Garment:
     row = t.Garment(
-        user_id=user_id, category=g.category, season=g.season, title=g.title, image_url=g.imageUrl,
-        original_image_url=g.originalImageUrl, product_url=g.productUrl,
+        user_id=user_id, category=g.category, season=g.season, title=g.title, image_url=signing.bare(g.imageUrl),
+        original_image_url=signing.bare(g.originalImageUrl) if g.originalImageUrl else None, product_url=g.productUrl,
         brand=g.brand, colors=g.colors,
         price_amount=Decimal(str(g.price.amount)) if g.price else None,
         price_currency=g.price.currency.upper()[:3] if g.price else None,

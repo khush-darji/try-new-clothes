@@ -69,18 +69,18 @@ def test_unavailable_rembg_falls_back_to_basic() -> None:
 def test_upload_garment_stores_cutout_next_to_original(client: TestClient) -> None:
     up = client.post("/uploads", content=shirt(), headers={"content-type": "image/png"}).json()
     g = client.post("/garments", json={"kind": "upload", "uploadId": up["id"]}).json()
-    assert g["originalImageUrl"] == up["imageUrl"]
-    assert g["imageUrl"] != up["imageUrl"]
-    cut = client.get("/uploads/" + g["imageUrl"].rsplit("/", 1)[1])
+    assert g["originalImageUrl"].split("?")[0] == up["imageUrl"].split("?")[0]
+    assert g["imageUrl"].split("?")[0] != up["imageUrl"].split("?")[0]
+    cut = client.get(g["imageUrl"].replace("http://localhost:8000", ""))
     assert cut.headers["content-type"] == "image/png"
     assert load(cut.content).getpixel((2, 2))[3] == 0
-    assert client.get("/uploads/" + up["id"]).content == shirt()  # original untouched
+    assert client.get(up["imageUrl"].replace("http://localhost:8000", "")).content == shirt()  # original untouched
     assert g["colors"] and g["colors"][0] == "blue"  # colours still read from the original
-    assert client.get("/garments").json()[0]["originalImageUrl"] == up["imageUrl"]
+    assert client.get("/garments").json()[0]["originalImageUrl"].split("?")[0] == up["imageUrl"].split("?")[0]
 
 
 def test_upload_without_backdrop_keeps_original(client: TestClient) -> None:
     flat = shirt(bg=(200, 30, 30), fabric=(200, 30, 30))
     up = client.post("/uploads", content=flat, headers={"content-type": "image/png"}).json()
     g = client.post("/garments", json={"kind": "upload", "uploadId": up["id"]}).json()
-    assert g["imageUrl"] == up["imageUrl"] and g["originalImageUrl"] is None
+    assert g["imageUrl"].split("?")[0] == up["imageUrl"].split("?")[0] and g["originalImageUrl"] is None
