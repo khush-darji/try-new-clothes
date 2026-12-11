@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { canTrySuggestion, groupSuggestions } from "@tnc/shared";
 import type { Garment, OutfitSuggestions, Pose, SavedLook, SuggestionItem, SuggestMode, TryOnResult } from "@tnc/shared";
 import { PhotoConsent } from "@/components/PhotoConsent";
@@ -26,7 +26,18 @@ export default function TryOnPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // TNC-23: the "before" photo is previewed locally only (never uploaded) to compare with the render.
-  const [beforeUrl, setBeforeUrl] = useState<string | null>(null);
+  const [beforeFile, setBeforeFile] = useState<File | null>(null);
+  const beforeImg = useRef<HTMLImageElement | null>(null);
+  const beforeUrl = beforeFile ? "before" : null;
+  // The object URL is created and assigned imperatively (never held in state or in JSX), so no
+  // text from the DOM can reach an <img src> as markup.
+  useEffect(() => {
+    const img = beforeImg.current;
+    if (!beforeFile || !img) return;
+    const objectUrl = URL.createObjectURL(beforeFile);
+    img.src = objectUrl;
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [beforeFile, result]);
   const [split, setSplit] = useState(50);
 
   async function run() {
@@ -145,10 +156,7 @@ export default function TryOnPage() {
           accept="image/*"
           onChange={(e) => {
             const f = e.target.files?.[0];
-            setBeforeUrl((old) => {
-              if (old) URL.revokeObjectURL(old);
-              return f ? URL.createObjectURL(f) : null;
-            });
+            setBeforeFile(f ?? null);
           }}
         />
         <PosePicker value={pose} onChange={setPose} />
@@ -172,7 +180,7 @@ export default function TryOnPage() {
                   <img src={safeImg(result.imageUrl)} alt="After" style={{ width: "100%", borderRadius: 8, display: "block" }} />
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={beforeUrl.startsWith("blob:") ? beforeUrl : undefined}
+                    ref={beforeImg}
                     alt="Before"
                     style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", borderRadius: 8, clipPath: `inset(0 ${100 - split}% 0 0)` }}
                   />
