@@ -1,3 +1,4 @@
+import { API_URL } from "./env";
 import { expect, shot, test } from "./media";
 
 /** TNC-13: optional body profile, validated, persisted, and explained without commenting on size. */
@@ -27,6 +28,25 @@ test("save, update and clear my body profile", async ({ page }, testInfo) => {
   await expect(page.getByRole("status")).toHaveText("Profile saved");
   await page.reload();
   await expect(page.getByLabel(/Chest \(cm\)/)).toHaveValue("");
+});
+
+/** TNC-42: per-user hourly limits are visible, count real calls, and block with a clear message. */
+test("my usage shows hourly limits and a try-on counts against them", async ({ page, request }, testInfo) => {
+  await page.goto("/profile");
+  await expect(page.getByRole("heading", { name: "My usage" })).toBeVisible();
+  const tryOns = page.getByText(/Try-ons this hour: \d+ of \d+/);
+  await expect(tryOns).toBeVisible();
+  await expect(page.getByText(/Style suggestions this hour: \d+ of \d+/)).toBeVisible();
+  const before = Number((await tryOns.innerText()).match(/: (\d+) of/)![1]);
+
+  const api = API_URL;
+  await request.post(`${api}/me/photo-consent`);
+  const g = await (await request.post(`${api}/garments`, { data: { kind: "upload", imageUrl: "https://example.com/t.jpg" } })).json();
+  expect((await request.post(`${api}/try-on`, { data: { personPhotoId: "p", garmentIds: [g.id] } })).ok()).toBeTruthy();
+
+  await page.reload();
+  await expect(page.getByText(`Try-ons this hour: ${before + 1} of 100000`)).toBeVisible();
+  await shot(page, testInfo, "my-usage");
 });
 
 test("out-of-range values are rejected with a clear message", async ({ page }) => {

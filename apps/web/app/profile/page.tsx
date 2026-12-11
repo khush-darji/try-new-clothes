@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiError, type BodyProfile } from "@tnc/shared";
+import { ApiError, type BodyProfile, type Usage } from "@tnc/shared";
 import { useEffect, useState } from "react";
 import { useApi } from "@/lib/api";
 
@@ -27,6 +27,7 @@ export default function ProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [usage, setUsage] = useState<Usage | null>(null);
 
   async function deleteAccount() {
     setBusy(true);
@@ -41,6 +42,10 @@ export default function ProfilePage() {
 
   useEffect(() => {
     api.getBodyProfile().then((p) => setForm(toForm(p))).catch((e: unknown) => setError(String(e)));
+  }, [api]);
+
+  useEffect(() => {
+    api.usage().then(setUsage).catch(() => setUsage(null));
   }, [api]);
 
   async function save(e: React.FormEvent) {
@@ -98,6 +103,21 @@ export default function ProfilePage() {
         <p role="alert" style={{ color: "var(--accent)" }}>
           {error}
         </p>
+      )}
+
+      {usage && (
+        <section aria-labelledby="usage" style={{ marginTop: 32, borderTop: "1px solid var(--border)", paddingTop: 16 }}>
+          <h2 id="usage">My usage</h2>
+          <p className="muted">To keep things fast for everyone, try-ons and style suggestions have an hourly limit.</p>
+          <ul>
+            <li>
+              Try-ons this hour: {usage.tryOn.usedLastHour} of {usage.tryOn.limitPerHour}
+            </li>
+            <li>
+              Style suggestions this hour: {usage.suggestions.usedLastHour} of {usage.suggestions.limitPerHour}
+            </li>
+          </ul>
+        </section>
       )}
 
       <section aria-labelledby="danger" style={{ marginTop: 32, borderTop: "1px solid var(--border)", paddingTop: 16 }}>
