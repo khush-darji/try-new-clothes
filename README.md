@@ -70,6 +70,7 @@ The API verifies Clerk session tokens (RS256, issuer, expiry, `azp`) and maps ea
 | Same | `e2e-mobile` job: Maestro flows on an Android emulator (product link → try-on → suggestions → save look), with screenshots and a screen recording | none |
 | Same | `e2e-auth` job: real Clerk sign-in e2e (redirects, email-code sign-in, per-user data, sign-out) | Secrets `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` from a Clerk **development** instance; skipped until set |
 | PR opened or updated | Vercel preview deployment of `apps/web` | Vercel project linked to this repo, root directory `apps/web` |
+| Push to main / `v*` tag | `deploy-api.yml`, `deploy-web.yml`, `deploy-mobile.yml`: Cloud Run, Vercel production, EAS builds (see `docs/deploy.md`) | GCP/Vercel/Expo config; each skips until set |
 | PR merged into main | `jira-on-merge.yml` moves `TNC-<n>` (from the PR title or branch) to Done | Same Jira secrets |
 
 ## Checks
