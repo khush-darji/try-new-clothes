@@ -38,7 +38,7 @@ from app.models import (
     Usage,
     UsageReport,
 )
-from app.services import body_shape, hairstyle, ingest, normalize, repose, stylist, tryon
+from app.services import avatar, body_shape, hairstyle, ingest, normalize, repose, stylist, tryon
 from app.services.uploads import MAX_UPLOAD_BYTES, PERSON_MIN_SIDE, UploadError, validate_image
 
 router = APIRouter()
@@ -126,6 +126,34 @@ async def put_body_profile(
     """Only the signed-in user can change their own measurements (scoped by current_user_id)."""
     await repo.save_body_profile(session, user_id, body)
     return await repo.body_profile_for(session, user_id)
+
+
+@router.get("/me/avatar.glb", response_class=Response)
+async def get_avatar(
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> Response:
+    """My rigged A-pose avatar (GLB): body from my locked shape, head textured with my own photo.
+
+    Built on demand and never stored. Needs photo consent and a fitted (or fittable) body shape.
+    """
+    if (await get_user(session, user_id)).photo_consent_at is None:
+        raise HTTPException(403, "Please review and accept how your photos are processed before building your avatar.")
+    try:
+        row = await repo.fit_body_shape(session, user_id, body_shape.get_fitter(settings.body_fitter))
+    except body_shape.NothingToFit as e:
+        raise HTTPException(422, "Add a photo or your height and measurements first.") from e
+    except body_shape.FitterUnavailable as e:
+        raise HTTPException(503, "Body shape fitting is not available right now.") from e
+    photo = await repo.default_person_photo(session, user_id)
+    try:
+        glb = await run_in_threadpool(
+            avatar.make_avatar, settings.avatar_backend, list(row.shape_betas or []), photo.data if photo else None
+        )
+    except avatar.AvatarUnavailable as e:
+        raise HTTPException(503, "Your avatar is not available right now.") from e
+    return Response(glb, media_type="model/gltf-binary", headers={"Cache-Control": "private, no-store"})
 
 
 @router.post("/me/body-profile/fit", response_model=BodyProfile)
