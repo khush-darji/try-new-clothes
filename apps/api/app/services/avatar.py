@@ -155,8 +155,12 @@ def _merge(parts):
     return np.concatenate(vs), np.concatenate(ns), np.concatenate(uvs), np.concatenate(idxs), np.concatenate(js)
 
 
-def build_glb(betas: list[float], photo: bytes | None) -> bytes:
-    """Binary glTF 2.0: skinned body + head with the user's own face texture, in an A-pose."""
+def build_glb(betas: list[float], photo: bytes | None, garments: list | None = None) -> bytes:
+    """Binary glTF 2.0: skinned body + head with the user's own face texture, in an A-pose.
+
+    ``garments`` (TNC-38) are ``garment_mesh.GarmentMesh`` pieces, already in layer order; each becomes
+    one more skinned primitive with its own material and texture.
+    """
     body, head, jp = build_parametric(betas)
     blob = bytearray()
     views: list[dict] = []
@@ -190,6 +194,15 @@ def build_glb(betas: list[float], photo: bytes | None) -> bytes:
         }  # fmt: skip
 
     primitives = [prim(body, 0), prim(([head]), 1)]
+    garment_materials: list[dict] = []
+    garment_textures: list[bytes] = []
+    for i, g in enumerate(garments or []):
+        primitives.append(prim(g.parts, 2 + i))
+        pbr: dict = {"baseColorFactor": list(g.color), "metallicFactor": 0.0, "roughnessFactor": 0.85}
+        if g.texture is not None:
+            pbr["baseColorTexture"] = {"index": 1 + len(garment_textures)}
+            garment_textures.append(g.texture)
+        garment_materials.append({"name": f"garment-{g.category}", "pbrMetallicRoughness": pbr, "doubleSided": True})
     # joint nodes: translation relative to the parent; inverse bind matrices are plain translations
     nodes: list[dict] = []
     for i, (name, parent) in enumerate(JOINTS):
@@ -203,11 +216,13 @@ def build_glb(betas: list[float], photo: bytes | None) -> bytes:
         ibm[i] = np.eye(4)
         ibm[i, 3, :3] = -jp[i]  # column-major translation
     nodes.append({"name": "avatar", "mesh": 0, "skin": 0})
-    tex = face_texture(photo)
-    while len(blob) % 4:
-        blob.append(0)
-    views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(tex)})
-    blob.extend(tex)
+    images: list[dict] = []
+    for png in [face_texture(photo), *garment_textures]:
+        while len(blob) % 4:
+            blob.append(0)
+        views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(png)})
+        blob.extend(png)
+        images.append({"bufferView": len(views) - 1, "mimeType": "image/png"})
     ibm_acc = add(ibm.reshape(len(JOINTS), 16), 5126, "MAT4")
     doc = {
         "asset": {"version": "2.0", "generator": "try-new-clothes avatar"},
@@ -217,11 +232,16 @@ def build_glb(betas: list[float], photo: bytes | None) -> bytes:
         "materials": [
             {"name": "skin", "pbrMetallicRoughness": {"baseColorFactor": list(SKIN), "metallicFactor": 0.0, "roughnessFactor": 0.9}},
             {"name": "face", "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0.0, "roughnessFactor": 0.9}},
+            *garment_materials,
         ],
-        "textures": [{"source": 0, "sampler": 0}], "samplers": [{"magFilter": 9729, "minFilter": 9987}],
-        "images": [{"bufferView": len(views) - 2, "mimeType": "image/png"}],
+        "textures": [{"source": i, "sampler": 0} for i in range(len(images))],
+        "samplers": [{"magFilter": 9729, "minFilter": 9987}],
+        "images": images,
         "bufferViews": views, "accessors": accs, "buffers": [{"byteLength": len(blob)}],
-        "extras": {"pose": "A", "betas": list(betas), "heightM": round(body_scales(betas)["height"], 3)},
+        "extras": {
+            "pose": "A", "betas": list(betas), "heightM": round(body_scales(betas)["height"], 3),
+            "garments": [{"category": g.category, "template": g.template, "layer": g.layer} for g in garments or []],
+        },
     }  # fmt: skip
     js = json.dumps(doc, separators=(",", ":")).encode()
     js += b" " * (-len(js) % 4)
@@ -230,7 +250,7 @@ def build_glb(betas: list[float], photo: bytes | None) -> bytes:
     return b"glTF" + struct.pack("<II", 2, total) + struct.pack("<I4s", len(js), b"JSON") + js + struct.pack("<I4s", len(blob), b"BIN\0") + bytes(blob)
 
 
-def make_avatar(backend: str, betas: list[float], photo: bytes | None) -> bytes:
+def make_avatar(backend: str, betas: list[float], photo: bytes | None, garments: list | None = None) -> bytes:
     if backend == "smplx":
         raise AvatarUnavailable("SMPL-X avatar is not configured (set SMPLX_MODEL_DIR and install the model)")
-    return build_glb(betas, photo)
+    return build_glb(betas, photo, garments)
