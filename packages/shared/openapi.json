@@ -2183,6 +2183,37 @@
       }
     },
     "/garments/{garment_id}": {
+      "delete": {
+        "description": "Remove a garment and its stored images; saved looks that used it keep existing.",
+        "operationId": "delete_garment_garments__garment_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "garment_id",
+            "required": true,
+            "schema": {
+              "title": "Garment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Garment"
+      },
       "patch": {
         "description": "Correct detected category, season, colours or title.",
         "operationId": "update_garment_garments__garment_id__patch",

@@ -75,3 +75,14 @@ appId: com.khushdarji.trynewclothes
 - extendedWaitUntil:
     visible: "outerwear · all seasons"
     timeout: 15000
+# TNC-67: removing a garment asks first, then it disappears from the wardrobe.
+- tapOn:
+    id: "remove-garment"
+- assertVisible: "Yes, remove"
+- takeScreenshot: app-android-wardrobe-remove-confirm
+- tapOn:
+    id: "confirm-remove-garment"
+- extendedWaitUntil:
+    notVisible: "Classic White Tee"
+    timeout: 15000
+- takeScreenshot: app-android-wardrobe-removed

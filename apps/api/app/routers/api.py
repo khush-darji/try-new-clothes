@@ -374,6 +374,20 @@ async def update_garment(
         raise HTTPException(404, "Unknown garment id") from e
 
 
+@router.delete("/garments/{garment_id}", status_code=204)
+async def delete_garment(
+    garment_id: str,
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> Response:
+    """Remove a garment and its stored images; saved looks that used it keep existing."""
+    try:
+        await repo.delete_garment(session, user_id, garment_id)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, "Unknown garment id") from e
+    return Response(status_code=204)
+
+
 @router.post("/try-on", response_model=TryOnResult)
 async def try_on(
     req: TryOnRequest,

@@ -547,6 +547,33 @@ async def list_garments(
     return list((await session.scalars(stmt.order_by(t.Garment.created_at.desc()))).all())
 
 
+async def delete_garment(session: AsyncSession, user_id: uuid.UUID, garment_id: str) -> None:
+    """Remove a garment and its stored image files. Saved looks and try-on results keep working: the
+    join rows cascade away (FK), the looks themselves stay."""
+    (row,) = await get_garments(session, user_id, [garment_id])
+    links = {u for u in (row.image_url, row.original_image_url) if u}
+    await session.delete(row)
+    await session.flush()
+    for link in links:
+        marker_at = link.rfind("/uploads/")
+        if marker_at < 0:
+            continue
+        try:
+            key = uuid.UUID(link[marker_at + len("/uploads/") :])
+        except ValueError:
+            continue
+        still_used = await session.scalar(
+            select(t.Garment.id)
+            .where(t.Garment.user_id == user_id, (t.Garment.image_url == link) | (t.Garment.original_image_url == link))
+            .limit(1)
+        )
+        if still_used is None:
+            upload = await session.scalar(select(t.Upload).where(t.Upload.id == key, t.Upload.user_id == user_id))
+            if upload is not None:
+                await session.delete(upload)
+    await session.commit()
+
+
 async def update_garment(
     session: AsyncSession, user_id: uuid.UUID, garment_id: str, body: models.GarmentUpdate
 ) -> t.Garment:
