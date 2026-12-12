@@ -81,5 +81,8 @@ env:
     visible: "Saved “Look with Classic White Tee”"
     timeout: 30000
 - tapOn: "View saved looks"
-- assertVisible: "Look with Classic White Tee"
+# The saved-looks list loads from the API; assertVisible only waits a few seconds, which flaked on CI.
+- extendedWaitUntil:
+    visible: "Look with Classic White Tee"
+    timeout: 30000
 - takeScreenshot: app-android-saved-looks

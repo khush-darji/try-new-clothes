@@ -1,8 +1,13 @@
 import { ClerkProvider } from "@clerk/clerk-expo";
 import { tokenCache } from "@clerk/clerk-expo/token-cache";
 import { Stack } from "expo-router";
+import { LogBox } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { CLERK_PUBLISHABLE_KEY, clerkEnabled } from "@/lib/auth";
+
+// In e2e runs (Metro started with EXPO_PUBLIC_E2E=1) hide the dev-build warning toast: it sits over the
+// bottom of the screen and swallowed Maestro's taps (e.g. "View saved looks"). Fatal errors still show.
+if (process.env.EXPO_PUBLIC_E2E === "1") LogBox.ignoreAllLogs(true);
 
 function AppStack() {
   return (
