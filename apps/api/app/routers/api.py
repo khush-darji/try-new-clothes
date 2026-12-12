@@ -350,14 +350,15 @@ async def list_garments(
     color: str | None = Query(default=None, max_length=30),
     q: str | None = Query(default=None, max_length=60),
     favourite: bool | None = None,
+    sort: Literal["newest", "oldest", "name", "brand"] = "newest",
     session: AsyncSession = Depends(get_session),
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> list[Garment]:
-    """My wardrobe, newest first. `season=summer` also includes all-season garments.
+    """My wardrobe, newest first by default (`sort`: newest, oldest, name or brand A-Z, blanks last). `season=summer` also includes all-season garments.
 
     `q` is a case-insensitive search: every word must match the title, brand, category or a colour.
     """
-    rows = await repo.list_garments(session, user_id, category=category, season=season, color=color, q=q, favourite=favourite)
+    rows = await repo.list_garments(session, user_id, category=category, season=season, color=color, q=q, favourite=favourite, sort=sort)
     return [repo.garment_out(r) for r in rows]
 
 

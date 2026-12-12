@@ -1,4 +1,4 @@
-import type { Garment, GarmentCategory, GarmentSeason, GarmentUpdate } from "@tnc/shared";
+import type { Garment, GarmentCategory, GarmentSeason, GarmentSort, GarmentUpdate } from "@tnc/shared";
 import { useCallback, useEffect, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
 import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -6,6 +6,12 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
 
 const CATEGORIES: GarmentCategory[] = ["top", "bottom", "dress", "outerwear", "shoes", "accessory"];
+const SORTS: { value: GarmentSort; label: string }[] = [
+  { value: "newest", label: "newest" },
+  { value: "oldest", label: "oldest" },
+  { value: "name", label: "name A–Z" },
+  { value: "brand", label: "brand A–Z" },
+];
 const SEASONS: GarmentSeason[] = ["summer", "winter", "all"];
 
 function Chip({ label, active, onPress, testID }: { label: string; active: boolean; onPress: () => void; testID?: string }) {
@@ -174,11 +180,12 @@ function Wardrobe() {
   const [category, setCategory] = useState<GarmentCategory | null>(null);
   const [search, setSearch] = useState("");
   const [favouritesOnly, setFavouritesOnly] = useState(false);
+  const [sort, setSort] = useState<GarmentSort>("newest");
   const [garments, setGarments] = useState<Garment[]>([]);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
-    api.listGarments({ category: category ?? undefined, q: search.trim() || undefined, favourite: favouritesOnly || undefined }).then(setGarments).catch((e: unknown) => setError(String(e)));
-  }, [api, category, search, favouritesOnly]);
+    api.listGarments({ category: category ?? undefined, q: search.trim() || undefined, favourite: favouritesOnly || undefined, sort }).then(setGarments).catch((e: unknown) => setError(String(e)));
+  }, [api, category, search, favouritesOnly, sort]);
   useEffect(load, [load]);
 
   return (
@@ -206,6 +213,11 @@ function Wardrobe() {
             <Chip label="favourites" active={favouritesOnly} onPress={() => setFavouritesOnly(!favouritesOnly)} testID="filter-favourites" />
             {CATEGORIES.map((c) => (
               <Chip key={c} label={c} active={category === c} onPress={() => setCategory(c)} testID={`filter-${c}`} />
+            ))}
+          </ScrollView>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel="Sort wardrobe">
+            {SORTS.map((o) => (
+              <Chip key={o.value} label={o.label} active={sort === o.value} onPress={() => setSort(o.value)} testID={`sort-${o.value}`} />
             ))}
           </ScrollView>
         </View>

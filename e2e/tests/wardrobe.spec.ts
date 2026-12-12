@@ -29,6 +29,17 @@ test("a new garment is classified, filterable and correctable", async ({ page },
   await expect(page.getByRole("article", { name: "Classic White Tee" })).toHaveCount(0);
   await page.getByLabel("Search wardrobe").fill("");
 
+  // Sort (TNC-70): the order control re-queries and keeps the garment visible.
+  const sorted = page.waitForRequest((r) => r.url().includes("/garments") && r.url().includes("sort=name"));
+  await page.getByLabel("Sort").selectOption("name");
+  await sorted;
+  await expect(page.getByRole("article", { name: "Classic White Tee" }).first()).toBeVisible();
+  const oldest = page.waitForRequest((r) => r.url().includes("/garments") && r.url().includes("sort=oldest"));
+  await page.getByLabel("Sort").selectOption("oldest");
+  await oldest;
+  await expect(page.getByRole("article", { name: "Classic White Tee" }).first()).toBeVisible();
+  await page.getByLabel("Sort").selectOption("newest");
+
   // Correct the detection: outerwear, winter.
   await card.getByRole("button", { name: "Correct details" }).click();
   await card.getByLabel("Category").selectOption("outerwear");
