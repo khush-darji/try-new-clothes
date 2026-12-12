@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { canTrySuggestion, groupSuggestions } from "@tnc/shared";
 import type { Garment, OutfitSuggestions, Pose, SavedLook, SuggestionItem, SuggestMode, TryOnResult } from "@tnc/shared";
 import { PhotoConsent } from "@/components/PhotoConsent";
@@ -27,17 +27,18 @@ export default function TryOnPage() {
   const [busy, setBusy] = useState(false);
   // TNC-23: the "before" photo is previewed locally only (never uploaded) to compare with the render.
   const [beforeFile, setBeforeFile] = useState<File | null>(null);
-  const beforeImg = useRef<HTMLImageElement | null>(null);
-  const beforeUrl = beforeFile ? "before" : null;
-  // The object URL is created and assigned imperatively (never held in state or in JSX), so no
-  // text from the DOM can reach an <img src> as markup.
+  const [beforeSrc, setBeforeSrc] = useState<string | null>(null);
+  const beforeUrl = beforeSrc;
+  // The blob: URL is created from the local File only (never from page text) and checked for its scheme.
   useEffect(() => {
-    const img = beforeImg.current;
-    if (!beforeFile || !img) return;
+    if (!beforeFile) {
+      setBeforeSrc(null);
+      return;
+    }
     const objectUrl = URL.createObjectURL(beforeFile);
-    img.src = objectUrl;
+    setBeforeSrc(objectUrl);
     return () => URL.revokeObjectURL(objectUrl);
-  }, [beforeFile, result]);
+  }, [beforeFile]);
   const [split, setSplit] = useState(50);
 
   async function run() {
@@ -180,7 +181,7 @@ export default function TryOnPage() {
                   <img src={safeImg(result.imageUrl)} alt="After" style={{ width: "100%", borderRadius: 8, display: "block" }} />
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    ref={beforeImg}
+                    src={beforeUrl.startsWith("blob:") ? beforeUrl : undefined}
                     alt="Before"
                     style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", borderRadius: 8, clipPath: `inset(0 ${100 - split}% 0 0)` }}
                   />
