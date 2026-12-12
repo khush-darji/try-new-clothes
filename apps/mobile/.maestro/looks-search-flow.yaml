@@ -1,0 +1,22 @@
+# TNC-72: search my saved looks by name.
+appId: com.khushdarji.trynewclothes
+---
+- runScript: scripts/seed-look.js
+- runFlow: subflows/open-app.yaml
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "Saved looks"
+      - assertVisible: "Maestro gallery look"
+- tapOn:
+    id: "looks-search"
+- inputText: "zzznomatch"
+- extendedWaitUntil:
+    visible: "No saved looks match."
+    timeout: 20000
+- eraseText: 20
+- inputText: "gallery"
+- extendedWaitUntil:
+    visible: "Maestro gallery look"
+    timeout: 20000
+- takeScreenshot: app-android-looks-search

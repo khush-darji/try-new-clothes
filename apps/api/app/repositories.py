@@ -249,9 +249,17 @@ async def add_try_on(
 # ---------- saved looks ----------
 
 async def list_looks(
-    session: AsyncSession, user_id: uuid.UUID, *, season: str | None = None, occasion: str | None = None
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    season: str | None = None,
+    occasion: str | None = None,
+    q: str | None = None,
 ) -> list[t.SavedLook]:
     stmt = select(t.SavedLook).where(t.SavedLook.user_id == user_id).order_by(t.SavedLook.created_at.desc())
+    for term in (q or "").lower().split()[:5]:  # every word must match the name (LIKE wildcards escaped)
+        like = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        stmt = stmt.where(func.lower(t.SavedLook.name).like(like, escape="\\"))
     if occasion:
         stmt = stmt.where(t.SavedLook.occasion == occasion)
     looks = list((await session.scalars(stmt)).all())

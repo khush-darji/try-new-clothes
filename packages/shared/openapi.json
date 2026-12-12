@@ -2434,6 +2434,7 @@
     },
     "/looks": {
       "get": {
+        "description": "`q` is a case-insensitive search: every word must match the look name.",
         "operationId": "list_looks_looks_get",
         "parameters": [
           {
@@ -2479,6 +2480,23 @@
                 }
               ],
               "title": "Occasion"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
             }
           }
         ],

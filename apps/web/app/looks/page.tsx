@@ -11,19 +11,25 @@ export default function LooksPage() {
   const api = useApi();
   const [season, setSeason] = useState<GarmentSeason | "">("");
   const [occasion, setOccasion] = useState<Occasion | "">("");
+  const [search, setSearch] = useState("");
   const [looks, setLooks] = useState<SavedLook[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api
-      .listLooks({ season: season || undefined, occasion: occasion || undefined })
+      .listLooks({ season: season || undefined, occasion: occasion || undefined, q: search.trim() || undefined })
       .then(setLooks)
       .catch((e: unknown) => setError(String(e)));
-  }, [api, season, occasion]);
+  }, [api, season, occasion, search]);
 
   return (
     <>
       <h1>Saved looks</h1>
+      <div style={{ marginBottom: 16 }}>
+        <label htmlFor="f-look-search">Search looks</label>
+        <input id="f-look-search" type="search" maxLength={60} placeholder="Look name…" value={search}
+          onChange={(e) => setSearch(e.target.value)} />
+      </div>
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", marginBottom: 16 }}>
         <div>
           <label htmlFor="f-look-season">Season</label>
