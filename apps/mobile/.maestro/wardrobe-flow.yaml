@@ -37,12 +37,20 @@ appId: com.khushdarji.trynewclothes
 - assertVisible: "top · all seasons"
 - takeScreenshot: app-android-wardrobe
 # TNC-66: search narrows the list, an unknown term shows the empty state.
+- scrollUntilVisible:
+    element:
+      id: "wardrobe-search"
+    direction: DOWN
+    timeout: 20000
 - tapOn:
     id: "wardrobe-search"
 - inputText: "zzzunknown"
+- hideKeyboard
 - extendedWaitUntil:
     visible: "No garments match your search."
     timeout: 15000
+- tapOn:
+    id: "wardrobe-search"
 - eraseText: 10
 - hideKeyboard
 - extendedWaitUntil:
