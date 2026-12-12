@@ -37,6 +37,8 @@ class Settings(BaseSettings):
 
     # Minimum face-identity similarity a render must keep vs. the source photo.
     identity_threshold: float = 0.85
+    # How faces are compared (TNC-20): "off" (mock provider), "basic" (Pillow, no model) or "insightface".
+    identity_checker: Literal["off", "basic", "insightface"] | None = None  # default: basic with vertex, off with mock
     # Public base URL of this API; used to build links to uploaded garment photos (TNC-15).
     public_api_url: str = "http://localhost:8000"
     # Per-user rate limits per rolling hour and estimated cost per real provider call (TNC-42).
@@ -50,6 +52,10 @@ class Settings(BaseSettings):
     sentry_dsn: str | None = None
     sentry_environment: str = "development"
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:8081"]
+
+    @property
+    def effective_identity_checker(self) -> str:
+        return self.identity_checker or ("basic" if self.tryon_provider == "vertex" else "off")
 
 
 @lru_cache

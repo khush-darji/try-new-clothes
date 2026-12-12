@@ -338,8 +338,17 @@ async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: S
     async with usage.track(session, user_id, "try_on", settings):
         image_url = await tryon.get_provider(settings).render(person_url, garments, req)
         score = await tryon.identity_score(person_url, image_url)
+        if score < settings.identity_threshold:  # one retry: composite the real face back onto the render
+            fixed = await tryon.face_composite(person_url, image_url)
+            if fixed is not None:
+                score = await tryon.identity_score(person_url, fixed)
+                image_url = fixed
         if score < settings.identity_threshold:
-            raise HTTPException(409, "Render changed the face too much; retrying with a stronger face lock is required")
+            raise HTTPException(
+                409,
+                "We couldn't keep your face unchanged in this render, so it was discarded. "
+                "Try again, or use a clearer, front-facing photo.",
+            )
     return await repo.add_try_on(session, user_id, req, rows, image_url, score)
 
 
