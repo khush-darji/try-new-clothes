@@ -58,9 +58,19 @@ export const BodyProfileInput = z.object({
   measurements: BodyMeasurements,
 });
 
+/** Fitted SMPL-X shape (TNC-24). Read-only: every pipeline step reads it, none writes it. */
+export const BodyShape = z.object({
+  betas: z.array(z.number()),
+  method: z.string(),
+  fittedAt: z.string(),
+  /** Photo or measurements changed since the fit; call fitBodyShape to refit. */
+  stale: z.boolean(),
+});
+
 export const BodyProfile = BodyProfileInput.extend({
   /** Fitted parametric body model (SMPL-X) computed from photos; system-owned, never user-editable. */
   shapeModelUrl: z.string().url().nullable(),
+  shape: BodyShape.nullable(),
   updatedAt: z.string().nullable(),
 });
 
@@ -238,6 +248,7 @@ export type UsageKind = z.infer<typeof UsageKind>;
 export type Usage = z.infer<typeof Usage>;
 export type GarmentSeason = z.infer<typeof GarmentSeason>;
 export type GarmentUpdate = z.infer<typeof GarmentUpdate>;
+export type BodyShape = z.infer<typeof BodyShape>;
 export type BodyProfile = z.infer<typeof BodyProfile>;
 export type BodyProfileInput = z.infer<typeof BodyProfileInput>;
 export type Pose = z.infer<typeof Pose>;

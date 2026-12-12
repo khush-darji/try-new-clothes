@@ -28,6 +28,28 @@ export default function ProfilePage() {
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [usage, setUsage] = useState<Usage | null>(null);
+  const [shape, setShape] = useState<BodyProfile["shape"]>(null);
+  const [shapeMsg, setShapeMsg] = useState<string | null>(null);
+
+  async function fitShape() {
+    setBusy(true);
+    setShapeMsg(null);
+    try {
+      const p = await api.fitBodyShape();
+      setShape(p.shape);
+      setShapeMsg("Body shape fitted");
+    } catch (err) {
+      setShapeMsg(
+        err instanceof ApiError && err.status === 422
+          ? "Add a photo of yourself or your measurements first."
+          : err instanceof ApiError && err.status === 403
+            ? "Please accept photo processing first (see Privacy)."
+            : "Could not fit your body shape right now.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function deleteAccount() {
     setBusy(true);
@@ -41,7 +63,7 @@ export default function ProfilePage() {
   }
 
   useEffect(() => {
-    api.getBodyProfile().then((p) => setForm(toForm(p))).catch((e: unknown) => setError(String(e)));
+    api.getBodyProfile().then((p) => { setForm(toForm(p)); setShape(p.shape); }).catch((e: unknown) => setError(String(e)));
   }, [api]);
 
   useEffect(() => {
@@ -59,6 +81,7 @@ export default function ProfilePage() {
         measurements: { chestCm: num(form.chestCm), waistCm: num(form.waistCm), hipCm: num(form.hipCm) },
       });
       setForm(toForm(saved));
+      setShape(saved.shape);
       setStatus("Profile saved");
     } catch (err) {
       setError(
@@ -104,6 +127,21 @@ export default function ProfilePage() {
           {error}
         </p>
       )}
+
+      <section aria-labelledby="shape" style={{ marginTop: 32, borderTop: "1px solid var(--border)", paddingTop: 16 }}>
+        <h2 id="shape">My body shape</h2>
+        <p className="muted">
+          Estimated once from your default photo and measurements, then reused for poses and AR. It is refitted only
+          when your photo or measurements change, and nothing else can change it.
+        </p>
+        <p data-testid="shape-state">
+          {shape === null ? "Not fitted yet" : shape.stale ? "Out of date: your photo or measurements changed" : "Up to date"}
+        </p>
+        <button className="btn" type="button" onClick={fitShape} disabled={busy}>
+          {shape === null || shape.stale ? "Fit my body shape" : "Refresh body shape"}
+        </button>
+        {shapeMsg && <p role="status">{shapeMsg}</p>}
+      </section>
 
       {usage && (
         <section aria-labelledby="usage" style={{ marginTop: 32, borderTop: "1px solid var(--border)", paddingTop: 16 }}>
