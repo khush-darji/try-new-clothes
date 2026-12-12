@@ -156,7 +156,7 @@ function Wardrobe() {
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
     api.listGarments({ category: category ?? undefined, q: search.trim() || undefined, favourite: favouritesOnly || undefined }).then(setGarments).catch((e: unknown) => setError(String(e)));
-  }, [api, category, search]);
+  }, [api, category, search, favouritesOnly]);
   useEffect(load, [load]);
 
   return (
