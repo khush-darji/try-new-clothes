@@ -11,8 +11,9 @@ from typing import Protocol
 
 import httpx
 
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.models import Garment, TryOnRequest
+from app.services import face_identity
 
 # Layers are applied innermost first: bottom -> top -> outerwear (shoes/accessories last).
 _LAYER_RANK = {"bottom": 0, "dress": 0, "top": 1, "outerwear": 2, "shoes": 3, "accessory": 4}
@@ -86,9 +87,10 @@ def get_provider(settings: Settings) -> TryOnProvider:
 
 
 async def identity_score(source_url: str, render_url: str) -> float:
-    """Face-identity similarity between source photo and render.
+    """Face-identity similarity between the source photo and the render (see face_identity)."""
+    return await face_identity.score(get_settings().effective_identity_checker, source_url, render_url)
 
-    TODO(TNC): implement with a face-embedding model (e.g. ArcFace/InsightFace) on the face crop.
-    Returns 1.0 until implemented so the scaffold works end to end.
-    """
-    return 1.0
+
+async def face_composite(source_url: str, render_url: str) -> str | None:
+    """Render with the source face composited back in (the one retry for a drifted face)."""
+    return await face_identity.composite_face_url(source_url, render_url)
