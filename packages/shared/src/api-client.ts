@@ -92,7 +92,7 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     saveBodyProfile: (input: BodyProfileInput) =>
       call<BodyProfile>("/me/body-profile", { method: "PUT", body: JSON.stringify(input) }),
     fitBodyShape: () => call<BodyProfile>("/me/body-profile/fit", { method: "POST" }),
-    listGarments: (filters: { category?: GarmentCategory; season?: GarmentSeason; color?: string } = {}) => {
+    listGarments: (filters: { category?: GarmentCategory; season?: GarmentSeason; color?: string; q?: string } = {}) => {
       const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as Array<[string, string]>);
       return call<Garment[]>(`/garments${q.size ? `?${q}` : ""}`);
     },

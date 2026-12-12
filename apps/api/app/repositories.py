@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import any_, func, select, update
+from sqlalchemy import any_, func, or_, select, update
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -516,9 +516,27 @@ async def save_body_profile(
 # ---------- wardrobe (TNC-18) ----------
 
 async def list_garments(
-    session: AsyncSession, user_id: uuid.UUID, *, category: str | None, season: str | None, color: str | None
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    category: str | None,
+    season: str | None,
+    color: str | None,
+    q: str | None = None,
 ) -> list[t.Garment]:
     stmt = select(t.Garment).where(t.Garment.user_id == user_id)
+    terms = (q or "").lower().split()[:5]
+    for term in terms:
+        # Every word must match the title, brand, category or a colour (LIKE wildcards escaped).
+        like = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        stmt = stmt.where(
+            or_(
+                func.lower(func.coalesce(t.Garment.title, "")).like(like, escape="\\"),
+                func.lower(func.coalesce(t.Garment.brand, "")).like(like, escape="\\"),
+                t.Garment.category.like(like, escape="\\"),
+                func.lower(func.array_to_string(t.Garment.colors, " ")).like(like, escape="\\"),
+            )
+        )
     if category:
         stmt = stmt.where(t.Garment.category == category)
     if season:

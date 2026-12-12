@@ -21,6 +21,14 @@ test("a new garment is classified, filterable and correctable", async ({ page },
   await expect(page.getByRole("article", { name: "Classic White Tee" })).toHaveCount(0);
   await page.getByLabel("Category").first().selectOption("");
 
+  // Search (TNC-66): matches the title, ignores case, and shows an empty state.
+  await page.getByLabel("Search wardrobe").fill("white TEE");
+  await expect(page.getByRole("article", { name: "Classic White Tee" }).first()).toBeVisible();
+  await page.getByLabel("Search wardrobe").fill("no-such-garment-xyz");
+  await expect(page.getByText("No garments match.")).toBeVisible();
+  await expect(page.getByRole("article", { name: "Classic White Tee" })).toHaveCount(0);
+  await page.getByLabel("Search wardrobe").fill("");
+
   // Correct the detection: outerwear, winter.
   await card.getByRole("button", { name: "Correct details" }).click();
   await card.getByLabel("Category").selectOption("outerwear");

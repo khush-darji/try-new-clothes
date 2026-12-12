@@ -94,6 +94,21 @@ def test_wardrobe_lists_and_filters(client: TestClient, monkeypatch: pytest.Monk
     assert client.get("/garments?category=hats").status_code == 422
 
 
+def test_wardrobe_text_search(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    tee = add(client, monkeypatch, "Classic White Tee", png((245, 245, 245)))
+    coat = add(client, monkeypatch, "Wool Blend Overcoat", png((25, 35, 80)))
+    ids = lambda r: [g["id"] for g in r.json()]
+    assert ids(client.get("/garments?q=OVERCOAT")) == [coat["id"]]  # case-insensitive title
+    assert ids(client.get("/garments?q=navy")) == [coat["id"]]  # colour
+    assert ids(client.get("/garments?q=tee white")) == [tee["id"]]  # every word, any order
+    assert ids(client.get("/garments?q=outerwear")) == [coat["id"]]  # category
+    assert ids(client.get("/garments?q=tee&category=outerwear")) == []  # combines with filters
+    assert ids(client.get("/garments?q=zzz")) == []
+    assert len(client.get("/garments?q=%25").json()) == 0  # "%" is literal, not a wildcard
+    assert len(client.get("/garments?q=").json()) == 2
+    assert client.get("/garments?q=" + "a" * 61).status_code == 422
+
+
 def test_user_can_correct_detection(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     g = add(client, monkeypatch, "Classic White Tee", png((245, 245, 245)))
     r = client.patch(f"/garments/{g['id']}", json={"category": "outerwear", "season": "winter", "colors": ["Beige", " "]})

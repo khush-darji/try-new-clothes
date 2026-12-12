@@ -128,15 +128,16 @@ export default function WardrobePage() {
   const [category, setCategory] = useState<GarmentCategory | "">("");
   const [season, setSeason] = useState<GarmentSeason | "">("");
   const [color, setColor] = useState("");
+  const [search, setSearch] = useState("");
   const [garments, setGarments] = useState<Garment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     api
-      .listGarments({ category: category || undefined, season: season || undefined, color: color || undefined })
+      .listGarments({ category: category || undefined, season: season || undefined, color: color || undefined, q: search.trim() || undefined })
       .then(setGarments)
       .catch((e: unknown) => setError(String(e)));
-  }, [api, category, season, color]);
+  }, [api, category, season, color, search]);
   useEffect(load, [load]);
 
   return (
@@ -144,6 +145,11 @@ export default function WardrobePage() {
       <h1>My wardrobe</h1>
       <p className="muted">Category, season and colours are detected automatically. Correct them anytime.</p>
       <AddGarmentPhoto onAdded={load} />
+      <div style={{ marginBottom: 16 }}>
+        <label htmlFor="f-search">Search wardrobe</label>
+        <input id="f-search" type="search" maxLength={60} placeholder="Name, brand, colour…" value={search}
+          onChange={(e) => setSearch(e.target.value)} />
+      </div>
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", marginBottom: 16 }}>
         <div>
           <label htmlFor="f-category">Category</label>

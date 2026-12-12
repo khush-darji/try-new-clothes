@@ -2026,7 +2026,7 @@
     },
     "/garments": {
       "get": {
-        "description": "My wardrobe, newest first. `season=summer` also includes all-season garments.",
+        "description": "My wardrobe, newest first. `season=summer` also includes all-season garments.\n\n`q` is a case-insensitive search: every word must match the title, brand, category or a colour.",
         "operationId": "list_garments_garments_get",
         "parameters": [
           {
@@ -2089,6 +2089,23 @@
                 }
               ],
               "title": "Color"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
             }
           }
         ],
