@@ -103,6 +103,16 @@ export const SuggestionKind = z.enum([
   "full-outfit",
 ]);
 
+/** TNC-29: a real product found for a suggestion. */
+export const Product = z.object({
+  title: z.string(),
+  imageUrl: z.string().nullable().default(null),
+  price: z.number().nullable().default(null),
+  currency: z.string(),
+  url: z.string().url(),
+  retailer: z.string().nullable().default(null),
+});
+
 export const SuggestionItem = z.object({
   kind: SuggestionKind,
   title: z.string(),
@@ -111,6 +121,8 @@ export const SuggestionItem = z.object({
   colors: z.array(z.string()),
   /** Shopping links (search or product); hairstyles link to reference photos. */
   links: z.array(z.object({ label: z.string(), url: z.string().url() })),
+  /** TNC-29: 0-3 real products; the search link in `links` stays as the fallback when empty. */
+  products: z.array(Product).default([]),
   /** Reference image for hairstyle cards (TNC-30). */
   referenceImageUrl: z.string().nullable().default(null),
   /** TNC-33: set when the piece is already in the user's wardrobe ("You own this"). */
@@ -204,7 +216,15 @@ export const SharedLook = z.object({
 
 /** Body for POST /suggestions. */
 export const SuggestMode = z.enum(["shop", "mixed", "wardrobe"]);
-export const SuggestRequest = z.object({ garmentId: z.string(), mode: SuggestMode.default("shop") });
+export const SuggestRequest = z.object({
+  garmentId: z.string(),
+  mode: SuggestMode.default("shop"),
+  /** TNC-29: product filters (ISO country, ISO 4217 currency, budget in that currency). */
+  region: z.string().length(2).nullable().default(null),
+  currency: z.string().length(3).nullable().default(null),
+  budgetMin: z.number().min(0).nullable().default(null),
+  budgetMax: z.number().min(0).nullable().default(null),
+});
 
 /** Body for POST /suggestions/try-on (TNC-31): the current outfit plus one suggested piece. */
 export const SuggestionTryOnRequest = z.object({

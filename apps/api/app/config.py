@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     stylist_model: str = "claude-opus-5-5"
 
+    # Product search for suggestions (TNC-29): "fake" (deterministic catalogue), "serpapi" (needs SERPAPI_API_KEY)
+    # or "auto" (serpapi when the key is set, else fake).
+    product_search_provider: Literal["auto", "fake", "serpapi"] = "auto"
+    serpapi_api_key: str | None = None
+
     # Minimum face-identity similarity a render must keep vs. the source photo.
     identity_threshold: float = 0.85
     # How faces are compared (TNC-20): "off" (mock provider), "basic" (Pillow, no model) or "insightface".

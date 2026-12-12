@@ -4,12 +4,13 @@ import hashlib
 import json
 import time
 from contextvars import ContextVar
-from urllib.parse import quote_plus
+from urllib.parse import parse_qs, quote_plus, urlparse
 
 import anthropic
 
 from app.config import Settings
-from app.models import Garment, Link, OutfitSuggestions, SuggestionItem, SuggestMode
+from app.models import Garment, Link, OutfitSuggestions, SuggestionItem, SuggestMode, SuggestRequest
+from app.services import products as product_search
 
 SYSTEM = """You are a personal stylist. Given one garment, suggest pieces that pair well with it.
 Cover: bottoms or tops (whichever complements the garment), one summer and one winter layering option,
@@ -234,3 +235,23 @@ async def suggest(
         _cache.pop(next(iter(_cache)))
     _cache[key] = (time.monotonic(), result.model_copy(deep=True))
     return result
+
+
+_SHOPPABLE = {"top", "bottom", "outerwear", "shoes", "accessory"}
+
+
+async def attach_products(result: OutfitSuggestions, settings: Settings, req: SuggestRequest) -> OutfitSuggestions:
+    """TNC-29: add 2-3 real products to each shop item. Cached suggestions stay filter-free; owned pieces get none.
+
+    The search link stays on every item, so an empty product list falls back to it.
+    """
+    items = []
+    for it in result.items:
+        if it.kind in _SHOPPABLE and not it.ownedGarmentId and it.links:
+            query = parse_qs(urlparse(it.links[0].url).query).get("q", [""])[0]
+            found = await product_search.search(
+                query, settings, region=req.region, currency=req.currency, budget_min=req.budgetMin, budget_max=req.budgetMax
+            )
+            it = it.model_copy(update={"products": found})
+        items.append(it)
+    return result.model_copy(update={"items": items})
