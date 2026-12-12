@@ -38,7 +38,12 @@ env:
     notVisible: "Leather belt"
     timeout: 20000
 - takeScreenshot: app-android-suggestions-only-wardrobe
-# Back to shop ideas: the accessory returns.
+# Back to shop ideas: the accessory returns. The toggle may have scrolled off screen.
+- scrollUntilVisible:
+    element:
+      id: "suggest-mode-shop"
+    direction: UP
+    timeout: 20000
 - tapOn:
     id: "suggest-mode-shop"
 - scrollUntilVisible:
