@@ -1,9 +1,10 @@
-import { POSE_BODY_NOTE, POSE_OPTIONS, type LookDetail, type Pose, type ShareState } from "@tnc/shared";
+import { POSE_BODY_NOTE, POSE_OPTIONS, type ExportVersion, type LookDetail, type Pose, type ShareState } from "@tnc/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Button, Image, Linking, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
+import { arLaunchUrl } from "@/lib/ar";
 
 // Public web origin used to build the private link (TNC-36).
 const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? "http://localhost:3000";
@@ -18,6 +19,7 @@ function Look() {
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [share, setShare] = useState<ShareState | null>(null);
+  const [exp, setExp] = useState<ExportVersion | null>(null);
 
   const show = (d: LookDetail) => {
     setDetail(d);
@@ -26,7 +28,32 @@ function Look() {
   useEffect(() => {
     api.getLook(id).then(show).catch((e: unknown) => setStatus(String(e)));
     api.getShare(id).then(setShare).catch(() => undefined);
+    api.listExports(id).then((l) => setExp(l.find((e) => e.status === "ready") ?? null)).catch(() => undefined);
   }, [api, id]);
+
+  // TNC-40: export (if needed), then open the model in AR Quick Look / Scene Viewer.
+  async function viewInAr() {
+    setBusy(true);
+    try {
+      let v = exp;
+      if (!v) {
+        v = await api.startExport(id);
+        for (let i = 0; i < 60 && v.status === "pending"; i++) {
+          await new Promise((r) => setTimeout(r, 1000));
+          v = await api.getExport(id, v.version);
+        }
+        if (v.status !== "ready") throw new Error(v.error ?? "The 3D export failed. Try again.");
+        setExp(v);
+      }
+      const url = v.glbUrl ? arLaunchUrl(v.glbUrl, v.usdzUrl) : null;
+      if (!url) throw new Error("AR is not available for this look on this device.");
+      await Linking.openURL(url);
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const shareUrl = share?.path ? `${WEB_URL}${share.path}` : null;
   async function toggleShare(on: boolean) {
@@ -111,6 +138,10 @@ function Look() {
       </View>
       <Text style={styles.muted}>{POSE_BODY_NOTE}</Text>
       <Button title="Re-render" disabled={busy} onPress={() => act(() => api.rerenderLook(id, pose), "New render added")} />
+
+      <Text style={styles.section}>3D and AR</Text>
+      <Text style={styles.muted}>See this look as a 3D model of you, placed in your room. Links are private and expire.</Text>
+      <Button title="View in AR" disabled={busy} onPress={viewInAr} testID="view-in-ar" />
 
       <Text style={styles.section}>Share</Text>
       {!share?.enabled ? (
