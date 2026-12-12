@@ -13,7 +13,7 @@ import httpx
 
 from app.config import Settings, get_settings
 from app.models import Garment, TryOnRequest
-from app.services import face_identity
+from app.services import body_proportions, face_identity
 
 # Layers are applied innermost first: bottom -> top -> outerwear (shoes/accessories last).
 _LAYER_RANK = {"bottom": 0, "dress": 0, "top": 1, "outerwear": 2, "shoes": 3, "accessory": 4}
@@ -84,6 +84,11 @@ class VertexTryOnProvider:
 
 def get_provider(settings: Settings) -> TryOnProvider:
     return VertexTryOnProvider(settings) if settings.tryon_provider == "vertex" else MockProvider()
+
+
+async def body_deviation(source_url: str, render_url: str) -> float | None:
+    """Largest silhouette-ratio change between source and render, None when not checked (see body_proportions)."""
+    return await body_proportions.deviation(get_settings().effective_body_checker, source_url, render_url)
 
 
 async def identity_score(source_url: str, render_url: str) -> float:
