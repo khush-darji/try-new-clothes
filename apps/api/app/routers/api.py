@@ -423,7 +423,8 @@ async def suggestions(
         wardrobe = [repo.garment_out(r) for r in rows]
     await usage.check_limit(session, user_id, "suggestions", settings)
     async with usage.track(session, user_id, "suggestions", settings):
-        return await stylist.suggest(repo.garment_out(row), settings, wardrobe, req.mode)
+        result = await stylist.suggest(repo.garment_out(row), settings, wardrobe, req.mode)
+        return await stylist.attach_products(result, settings, req)
 
 
 # Suggestion kinds that can be rendered by the try-on provider (accessories follow later).

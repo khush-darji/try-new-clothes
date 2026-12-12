@@ -180,3 +180,29 @@ test("suggestions use my wardrobe: You own this, wardrobe first, only my wardrob
   await expect(page.getByRole("status").first()).toContainText("(2 pieces)");
   expect((await (await request.get(`${API_URL}/garments`)).json()).length).toBe(before);
 });
+
+test("suggestions show real products and respect currency and budget filters (TNC-29)", async ({ page }, testInfo) => {
+  await page.goto("/try-on");
+  await page.getByLabel("Product link").fill(PRODUCT_URL);
+  await page.getByRole("button", { name: "Try it on" }).click();
+  await expect(page.getByRole("heading", { name: "Goes well with" })).toBeVisible();
+
+  // Products (2-3 per shop suggestion) with price and link; the search link stays as a fallback.
+  const products = page.getByTestId("suggestions-shoes").getByTestId("product");
+  await expect(products.first()).toContainText("$");
+  expect(await products.count()).toBeGreaterThanOrEqual(2);
+  await expect(page.getByTestId("suggestions-shoes").getByRole("link", { name: "Search Google Shopping" })).toBeVisible();
+  await shot(page, testInfo, "suggestions-products");
+
+  // Currency filter.
+  await page.getByLabel("Currency").selectOption("GBP");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByTestId("suggestions-shoes").getByTestId("product").first()).toContainText("£");
+
+  // A budget nothing fits: no products, only the search link.
+  await page.getByLabel("Max price").fill("1");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByTestId("product")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Search Google Shopping" }).first()).toBeVisible();
+  await shot(page, testInfo, "suggestions-products-fallback");
+});
