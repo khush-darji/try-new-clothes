@@ -205,6 +205,16 @@ export const LookDetail = z.object({
   tryOns: z.array(TryOnResult),
 });
 
+/** TNC-39: one AR/VR export version of a look. Links are short-lived signed URLs, set once `status` is ready. */
+export const ExportVersion = z.object({
+  version: z.number().int(),
+  status: z.enum(["pending", "ready", "failed"]),
+  glbUrl: z.string().nullable(),
+  usdzUrl: z.string().nullable(),
+  expiresAt: z.number().int().nullable(),
+  error: z.string().nullable(),
+});
+
 /** TNC-36: a look's private link. Off by default; `path` is appended to the web origin. */
 export const ShareState = z.object({
   enabled: z.boolean(),
@@ -296,6 +306,7 @@ export type SavedLook = z.infer<typeof SavedLook>;
 export type Occasion = z.infer<typeof Occasion>;
 export type LookUpdate = z.infer<typeof LookUpdate>;
 export type LookDetail = z.infer<typeof LookDetail>;
+export type ExportVersion = z.infer<typeof ExportVersion>;
 export type ShareState = z.infer<typeof ShareState>;
 export type SharedLook = z.infer<typeof SharedLook>;
 export type SavedLookInput = z.input<typeof SavedLookInput>;

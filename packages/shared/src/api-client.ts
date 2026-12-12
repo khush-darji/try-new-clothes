@@ -20,6 +20,7 @@ import type {
   SavedLook,
   SavedLookInput,
   SharedLook,
+  ExportVersion,
   ShareState,
   SuggestionTryOnRequest,
   SuggestionTryOnResult,
@@ -130,6 +131,11 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     getShare: (id: string) => call<ShareState>(`/looks/${encodeURIComponent(id)}/share`),
     enableShare: (id: string) => call<ShareState>(`/looks/${encodeURIComponent(id)}/share`, { method: "POST" }),
     revokeShare: (id: string) => call<ShareState>(`/looks/${encodeURIComponent(id)}/share`, { method: "DELETE" }),
+    /** TNC-39: queue a GLB/USDZ export (new version), then poll getExport until ready or failed. */
+    startExport: (id: string) => call<ExportVersion>(`/looks/${encodeURIComponent(id)}/export`, { method: "POST" }),
+    getExport: (id: string, version: number) =>
+      call<ExportVersion>(`/looks/${encodeURIComponent(id)}/export/v${version}`),
+    listExports: (id: string) => call<ExportVersion[]>(`/looks/${encodeURIComponent(id)}/export`),
     getSharedLook: (token: string) => call<SharedLook>(`/shared/${encodeURIComponent(token)}`),
     saveLook: (look: SavedLookInput) =>
       call<SavedLook>("/looks", { method: "POST", body: JSON.stringify(look) }),
