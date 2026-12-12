@@ -2,14 +2,17 @@
 
 import secrets
 import uuid
+from datetime import UTC, datetime
 from decimal import Decimal
 
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import any_, select, update
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
 from app.db import tables as t
+from app.services import body_shape
 
 
 class NotFoundError(Exception):
@@ -390,15 +393,65 @@ def _num(v: Decimal | None) -> float | None:
     return float(v) if v is not None else None
 
 
-def body_profile_out(row: t.BodyProfile | None) -> models.BodyProfile:
+def _measurements(row: t.BodyProfile | None) -> dict[str, float | None]:
+    if row is None:
+        return {"chestCm": None, "waistCm": None, "hipCm": None}
+    return {"chestCm": _num(row.chest_cm), "waistCm": _num(row.waist_cm), "hipCm": _num(row.hip_cm)}
+
+
+async def current_shape_key(session: AsyncSession, user_id: uuid.UUID, row: t.BodyProfile | None) -> str:
+    photo = await default_person_photo(session, user_id)
+    return body_shape.fit_key(str(photo.id) if photo else None, _num(row.height_cm) if row else None, _measurements(row))
+
+
+async def body_profile_for(session: AsyncSession, user_id: uuid.UUID) -> models.BodyProfile:
+    row = await get_body_profile(session, user_id)
+    return body_profile_out(row, await current_shape_key(session, user_id, row) if row and row.shape_betas else None)
+
+
+async def fit_body_shape(
+    session: AsyncSession, user_id: uuid.UUID, fitter: body_shape.ShapeFitter
+) -> t.BodyProfile:
+    """Fit (or reuse the cached fit of) the user's body shape. Raises NothingToFit / FitterUnavailable."""
+    row = await get_body_profile(session, user_id)
+    key = await current_shape_key(session, user_id, row)
+    if row is not None and row.shape_betas and row.shape_fit_key == key and row.shape_method == fitter.method:
+        return row  # unchanged photo and measurements: keep the cached fit
+    photo = await default_person_photo(session, user_id)
+    height = _num(row.height_cm) if row else None
+    meas = _measurements(row)
+    if photo is None and height is None and not any(meas.values()):
+        raise body_shape.NothingToFit
+    betas = await run_in_threadpool(fitter.fit, photo.data if photo else None, height, meas)
+    row = row or t.BodyProfile(user_id=user_id)
+    row.shape_betas = betas
+    row.shape_fit_key = key
+    row.shape_method = fitter.method
+    row.shape_fitted_at = datetime.now(UTC)
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    return row
+
+
+def body_profile_out(row: t.BodyProfile | None, current_key: str | None = None) -> models.BodyProfile:
     if row is None:
         return models.BodyProfile()
+    shape = None
+    if row.shape_betas and row.shape_fitted_at:
+        shape = models.BodyShape(
+            betas=list(row.shape_betas),
+            method=row.shape_method or "basic",
+            fittedAt=row.shape_fitted_at.isoformat(),
+            stale=current_key is not None and current_key != row.shape_fit_key,
+        )
     return models.BodyProfile(
         heightCm=_num(row.height_cm),
         measurements=models.BodyMeasurements(
             chestCm=_num(row.chest_cm), waistCm=_num(row.waist_cm), hipCm=_num(row.hip_cm)
         ),
         shapeModelUrl=row.shape_model_url,
+        shape=shape,
         updatedAt=row.updated_at.isoformat(),
     )
 

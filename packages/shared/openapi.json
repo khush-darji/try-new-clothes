@@ -115,6 +115,16 @@
           "measurements": {
             "$ref": "#/components/schemas/BodyMeasurements-Output"
           },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BodyShape"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "shapeModelUrl": {
             "anyOf": [
               {
@@ -142,6 +152,7 @@
           "heightCm",
           "measurements",
           "shapeModelUrl",
+          "shape",
           "updatedAt"
         ],
         "title": "BodyProfile",
@@ -168,6 +179,39 @@
           }
         },
         "title": "BodyProfileIn",
+        "type": "object"
+      },
+      "BodyShape": {
+        "description": "Fitted SMPL-X shape (TNC-24). Read-only for users and for every later pipeline step.",
+        "properties": {
+          "betas": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Betas",
+            "type": "array"
+          },
+          "fittedAt": {
+            "title": "Fittedat",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "stale": {
+            "default": false,
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "betas",
+          "method",
+          "fittedAt",
+          "stale"
+        ],
+        "title": "BodyShape",
         "type": "object"
       },
       "Garment": {
@@ -2365,6 +2409,25 @@
           }
         },
         "summary": "Put Body Profile"
+      }
+    },
+    "/me/body-profile/fit": {
+      "post": {
+        "description": "Estimate my body shape (SMPL-X betas) from my default photo and measurements.\n\nReuses the stored fit unless the default photo or measurements changed. Needs photo consent.",
+        "operationId": "fit_body_shape_me_body_profile_fit_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodyProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Fit Body Shape"
       }
     },
     "/me/photo-consent": {

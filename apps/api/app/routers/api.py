@@ -36,7 +36,7 @@ from app.models import (
     Usage,
     UsageReport,
 )
-from app.services import ingest, normalize, stylist, tryon
+from app.services import body_shape, ingest, normalize, stylist, tryon
 from app.services.uploads import MAX_UPLOAD_BYTES, PERSON_MIN_SIDE, UploadError, validate_image
 
 router = APIRouter()
@@ -112,7 +112,7 @@ async def delete_me(
 async def get_body_profile(
     session: AsyncSession = Depends(get_session), user_id: uuid.UUID = Depends(current_user_id)
 ) -> BodyProfile:
-    return repo.body_profile_out(await repo.get_body_profile(session, user_id))
+    return await repo.body_profile_for(session, user_id)
 
 
 @router.put("/me/body-profile", response_model=BodyProfile)
@@ -122,7 +122,29 @@ async def put_body_profile(
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> BodyProfile:
     """Only the signed-in user can change their own measurements (scoped by current_user_id)."""
-    return repo.body_profile_out(await repo.save_body_profile(session, user_id, body))
+    await repo.save_body_profile(session, user_id, body)
+    return await repo.body_profile_for(session, user_id)
+
+
+@router.post("/me/body-profile/fit", response_model=BodyProfile)
+async def fit_body_shape(
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> BodyProfile:
+    """Estimate my body shape (SMPL-X betas) from my default photo and measurements.
+
+    Reuses the stored fit unless the default photo or measurements changed. Needs photo consent.
+    """
+    if (await get_user(session, user_id)).photo_consent_at is None:
+        raise HTTPException(403, "Please review and accept how your photos are processed before fitting your body shape.")
+    try:
+        await repo.fit_body_shape(session, user_id, body_shape.get_fitter(settings.body_fitter))
+    except body_shape.NothingToFit as e:
+        raise HTTPException(422, "Add a photo of yourself or your measurements first.") from e
+    except body_shape.FitterUnavailable as e:
+        raise HTTPException(503, "Body shape fitting is not available right now.") from e
+    return await repo.body_profile_for(session, user_id)
 
 
 async def read_limited_body(request: Request) -> bytes:
