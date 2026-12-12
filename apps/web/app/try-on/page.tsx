@@ -2,14 +2,38 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { canTrySuggestion, groupSuggestions } from "@tnc/shared";
-import type { Garment, OutfitSuggestions, Pose, SavedLook, SuggestionItem, SuggestMode, TryOnResult } from "@tnc/shared";
+import { canPreviewHairstyle, canTrySuggestion, groupSuggestions } from "@tnc/shared";
+import type { Garment, HairstylePreview, OutfitSuggestions, Pose, SavedLook, SuggestionItem, SuggestMode, TryOnResult } from "@tnc/shared";
 import { PhotoConsent } from "@/components/PhotoConsent";
 import { PosePicker } from "@/components/PosePicker";
 import { useApi } from "@/lib/api";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
 export default function TryOnPage() {
   const api = useApi();
+  // TNC-32: hairstyle preview on my photo, with an original/new toggle (hair only, face unchanged).
+  const [hair, setHair] = useState<HairstylePreview | null>(null);
+  const [hairOriginal, setHairOriginal] = useState(false);
+  const [hairBusy, setHairBusy] = useState(false);
+  const [hairError, setHairError] = useState<string | null>(null);
+
+  async function previewHairstyle(item: SuggestionItem) {
+    if (!(await api.me()).photoConsentAt) {
+      setAskConsent(true);
+      return;
+    }
+    setHairBusy(true);
+    setHairError(null);
+    try {
+      setHair(await api.hairstylePreview({ personPhotoId: "default", hairstyle: item.title }));
+      setHairOriginal(false);
+    } catch (e) {
+      setHairError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setHairBusy(false);
+    }
+  }
   const [productUrl, setProductUrl] = useState("");
   const [pose, setPose] = useState<Pose>("original");
   const [lightMakeup, setLightMakeup] = useState(false);
@@ -305,6 +329,31 @@ export default function TryOnPage() {
                         {l.label}
                       </a>
                     ))}
+                    {canPreviewHairstyle(item) && (
+                      <div data-testid="hairstyle-preview-block" style={{ marginTop: 8 }}>
+                        <button type="button" className="btn" disabled={hairBusy} onClick={() => previewHairstyle(item)} aria-label={`Preview ${item.title} on my photo`}>
+                          {hairBusy ? "Previewing…" : "Preview on my photo"}
+                        </button>
+                        {hairError && <p role="alert" data-testid="hairstyle-error" style={{ color: "#b4532a" }}>{hairError}</p>}
+                        {hair && hair.hairstyle === item.title && (
+                          <div data-testid="hairstyle-preview" style={{ marginTop: 8 }}>
+                            <div role="group" aria-label="Compare hairstyle" style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+                              <button type="button" className="btn" aria-pressed={hairOriginal} onClick={() => setHairOriginal(true)}>Original</button>
+                              <button type="button" className="btn" aria-pressed={!hairOriginal} onClick={() => setHairOriginal(false)}>New hairstyle</button>
+                            </div>
+                            {!hairOriginal && hair.imageUrl.startsWith("data:image/") && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img data-testid="hairstyle-new" src={hair.imageUrl} alt={`You with ${item.title}`} style={{ width: "100%", borderRadius: 8 }} />
+                            )}
+                            {hairOriginal && hair.originalImageUrl.startsWith(`${API_URL}/`) && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img data-testid="hairstyle-original" src={hair.originalImageUrl} alt="Your original photo" style={{ width: "100%", borderRadius: 8 }} />
+                            )}
+                            <small className="muted">Only your hair changed. Your face is kept as it is.</small>
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {canTrySuggestion(item) && (
                       <button
                         type="button"

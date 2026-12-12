@@ -92,6 +92,20 @@ class TryOnRequest(BaseModel):
     makeup: Literal["none", "light"] = "none"
 
 
+class HairstylePreviewRequest(BaseModel):
+    """TNC-32: preview a suggested hairstyle on my photo. Only the hair changes; the face stays."""
+
+    personPhotoId: str
+    hairstyle: str = Field(min_length=1, max_length=80)
+
+
+class HairstylePreview(BaseModel):
+    hairstyle: str
+    imageUrl: str  # the photo with the new hairstyle
+    originalImageUrl: str  # my unedited photo, for the original/new toggle
+    identityScore: float = Field(ge=0, le=1)
+
+
 class TryOnResult(BaseModel):
     id: str = Field(default_factory=_id)
     imageUrl: str

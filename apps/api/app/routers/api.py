@@ -17,6 +17,8 @@ from app.models import (
     GarmentSource,
     GarmentSourceUpload,
     GarmentUpdate,
+    HairstylePreview,
+    HairstylePreviewRequest,
     LookDetail,
     LookUpdate,
     Me,
@@ -36,7 +38,7 @@ from app.models import (
     Usage,
     UsageReport,
 )
-from app.services import body_shape, ingest, normalize, repose, stylist, tryon
+from app.services import body_shape, hairstyle, ingest, normalize, repose, stylist, tryon
 from app.services.uploads import MAX_UPLOAD_BYTES, PERSON_MIN_SIDE, UploadError, validate_image
 
 router = APIRouter()
@@ -330,6 +332,37 @@ async def try_on(
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> TryOnResult:
     return repo.try_on_out(await _perform_try_on(session, user_id, settings, req))
+
+
+@router.post("/hairstyle-preview", response_model=HairstylePreview)
+async def hairstyle_preview(
+    req: HairstylePreviewRequest,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> HairstylePreview:
+    """Preview a hairstyle on my photo: hair region only, then the real face is restored and re-checked."""
+    if (await get_user(session, user_id)).photo_consent_at is None:
+        raise HTTPException(403, "Please review and accept how your photos are processed before trying on.")
+    person_url = await _person_url(session, user_id, settings, req.personPhotoId)  # chosen photo, else my default
+    if person_url is None:
+        raise HTTPException(404, "Add a photo of yourself first.")
+    await usage.check_limit(session, user_id, "try_on", settings)
+    async with usage.track(session, user_id, "try_on", settings):
+        try:
+            image_url = await hairstyle.preview(hairstyle.get_editor(settings.hair_backend), person_url, req.hairstyle)
+        except hairstyle.HairstyleUnavailable as e:
+            raise HTTPException(503, "Hairstyle preview is not available right now.") from e
+        except Exception as e:
+            raise HTTPException(422, "We couldn't read that photo. Try another one.") from e
+        score = await tryon.identity_score(person_url, image_url)
+        if score < settings.identity_threshold:
+            raise HTTPException(
+                409,
+                "We couldn't keep your face unchanged in this preview, so it was discarded. "
+                "Try again, or use a clearer, front-facing photo.",
+            )
+    return HairstylePreview(hairstyle=req.hairstyle, imageUrl=image_url, originalImageUrl=person_url, identityScore=score)
 
 
 async def _person_url(session: AsyncSession, user_id: uuid.UUID, settings: Settings, photo_id: str) -> str | None:

@@ -8,6 +8,8 @@ import type {
   GarmentUpdate,
   PersonPhoto,
   UploadResult,
+  HairstylePreview,
+  HairstylePreviewRequest,
   LookDetail,
   LookUpdate,
   Me,
@@ -106,6 +108,8 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     deletePhoto: (id: string) => call<void>(`/photos/${encodeURIComponent(id)}`, { method: "DELETE" }),
     ingestGarment: (source: GarmentSource) =>
       call<Garment>("/garments", { method: "POST", body: JSON.stringify(source) }),
+    hairstylePreview: (req: HairstylePreviewRequest) =>
+      call<HairstylePreview>("/hairstyle-preview", { method: "POST", body: JSON.stringify(req) }),
     tryOn: (req: TryOnRequest) => call<TryOnResult>("/try-on", { method: "POST", body: JSON.stringify(req) }),
     suggest: (garmentId: string, mode: SuggestMode = "shop", filters: SuggestFilters = {}) =>
       call<OutfitSuggestions>("/suggestions", { method: "POST", body: JSON.stringify({ garmentId, mode, ...filters }) }),

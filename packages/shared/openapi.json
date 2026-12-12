@@ -470,6 +470,57 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HairstylePreview": {
+        "properties": {
+          "hairstyle": {
+            "title": "Hairstyle",
+            "type": "string"
+          },
+          "identityScore": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Identityscore",
+            "type": "number"
+          },
+          "imageUrl": {
+            "title": "Imageurl",
+            "type": "string"
+          },
+          "originalImageUrl": {
+            "title": "Originalimageurl",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hairstyle",
+          "imageUrl",
+          "originalImageUrl",
+          "identityScore"
+        ],
+        "title": "HairstylePreview",
+        "type": "object"
+      },
+      "HairstylePreviewRequest": {
+        "description": "TNC-32: preview a suggested hairstyle on my photo. Only the hair changes; the face stays.",
+        "properties": {
+          "hairstyle": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Hairstyle",
+            "type": "string"
+          },
+          "personPhotoId": {
+            "title": "Personphotoid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "personPhotoId",
+          "hairstyle"
+        ],
+        "title": "HairstylePreviewRequest",
+        "type": "object"
+      },
       "Link": {
         "properties": {
           "label": {
@@ -2090,6 +2141,45 @@
           }
         },
         "summary": "Update Garment"
+      }
+    },
+    "/hairstyle-preview": {
+      "post": {
+        "description": "Preview a hairstyle on my photo: hair region only, then the real face is restored and re-checked.",
+        "operationId": "hairstyle_preview_hairstyle_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HairstylePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HairstylePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hairstyle Preview"
       }
     },
     "/health": {
