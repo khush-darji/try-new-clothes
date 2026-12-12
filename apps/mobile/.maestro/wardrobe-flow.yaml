@@ -47,7 +47,9 @@ appId: com.khushdarji.trynewclothes
 - tapOn:
     id: "wardrobe-search"
 - inputText: "zzzunknown"
+- takeScreenshot: app-android-wardrobe-search-typed
 - pressKey: Enter
+- takeScreenshot: app-android-wardrobe-search-submitted
 # The empty-state text sits below the add-photo card, search and chips: scroll to it.
 - scrollUntilVisible:
     element: "No garments match your search."
