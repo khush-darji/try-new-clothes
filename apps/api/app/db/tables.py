@@ -7,6 +7,7 @@ from typing import Any
 
 from sqlalchemy import (
     REAL,
+    Boolean,
     CheckConstraint,
     DateTime,
     Float,
@@ -160,6 +161,7 @@ class Garment(Base):
     price_currency: Mapped[str | None] = mapped_column(String(3))
     colors: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default=text("'{}'"))
     season: Mapped[str] = mapped_column(Text, nullable=False, server_default="all")
+    favourite: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))  # TNC-68
     created_at: Mapped[datetime] = _created()
 
 

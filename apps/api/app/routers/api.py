@@ -349,6 +349,7 @@ async def list_garments(
     season: Literal["summer", "winter", "all"] | None = None,
     color: str | None = Query(default=None, max_length=30),
     q: str | None = Query(default=None, max_length=60),
+    favourite: bool | None = None,
     session: AsyncSession = Depends(get_session),
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> list[Garment]:
@@ -356,7 +357,7 @@ async def list_garments(
 
     `q` is a case-insensitive search: every word must match the title, brand, category or a colour.
     """
-    rows = await repo.list_garments(session, user_id, category=category, season=season, color=color, q=q)
+    rows = await repo.list_garments(session, user_id, category=category, season=season, color=color, q=q, favourite=favourite)
     return [repo.garment_out(r) for r in rows]
 
 

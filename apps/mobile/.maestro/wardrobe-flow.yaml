@@ -75,6 +75,20 @@ appId: com.khushdarji.trynewclothes
 - extendedWaitUntil:
     visible: "outerwear · all seasons"
     timeout: 15000
+# TNC-68: star a garment, then filter to favourites.
+- tapOn:
+    id: "favourite-garment"
+- extendedWaitUntil:
+    visible: "★ Favourite"
+    timeout: 15000
+- tapOn:
+    id: "filter-favourites"
+- extendedWaitUntil:
+    visible: "Classic White Tee"
+    timeout: 15000
+- takeScreenshot: app-android-wardrobe-favourites
+- tapOn:
+    id: "filter-favourites"
 # TNC-67: removing a garment asks first, then it disappears from the wardrobe.
 - tapOn:
     id: "remove-garment"
