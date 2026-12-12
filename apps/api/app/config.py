@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     body_tolerance: float = 0.03  # max relative change of any silhouette ratio
     # Body shape fitter (TNC-24): "basic" (Pillow silhouette + measurements) or "smplx" (needs model files).
     body_fitter: Literal["basic", "smplx"] = "basic"
+    # Re-pose backend (TNC-25): "basic" (no model, render unchanged) or "generator" (pose-conditioned model).
+    repose_backend: Literal["basic", "generator"] = "basic"
     # Public base URL of this API; used to build links to uploaded garment photos (TNC-15).
     public_api_url: str = "http://localhost:8000"
     # Per-user rate limits per rolling hour and estimated cost per real provider call (TNC-42).
