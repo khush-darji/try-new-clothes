@@ -201,6 +201,7 @@ export const SuggestionTryOnRequest = z.object({
   garmentIds: z.array(z.string()).min(1).max(2),
   suggestion: SuggestionItem,
   pose: Pose.default("original"),
+  makeup: z.enum(["none", "light"]).default("none"),
 });
 
 /** Response of POST /suggestions/try-on: the new wardrobe garment and the combined render. */

@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     identity_threshold: float = 0.85
     # How faces are compared (TNC-20): "off" (mock provider), "basic" (Pillow, no model) or "insightface".
     identity_checker: Literal["off", "basic", "insightface"] | None = None  # default: basic with vertex, off with mock
+    # Always composite the source face back onto every render (TNC-21). Default: on whenever the
+    # identity checker is on (real providers); off with the mock provider, whose "render" is a catalogue image.
+    face_composite: bool | None = None
     # Public base URL of this API; used to build links to uploaded garment photos (TNC-15).
     public_api_url: str = "http://localhost:8000"
     # Per-user rate limits per rolling hour and estimated cost per real provider call (TNC-42).
@@ -52,6 +55,10 @@ class Settings(BaseSettings):
     sentry_dsn: str | None = None
     sentry_environment: str = "development"
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:8081"]
+
+    @property
+    def effective_face_composite(self) -> bool:
+        return self.face_composite if self.face_composite is not None else self.effective_identity_checker != "off"
 
     @property
     def effective_identity_checker(self) -> str:

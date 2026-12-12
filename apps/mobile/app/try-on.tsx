@@ -1,6 +1,6 @@
 import { Link, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
-import { ActivityIndicator, Button, Image, Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Button, Image, Linking, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { canTrySuggestion, groupSuggestions } from "@tnc/shared";
 import type { Garment, Pose, OutfitSuggestions, SavedLook, SuggestionItem, SuggestMode, TryOnResult } from "@tnc/shared";
@@ -18,6 +18,7 @@ function TryOn() {
   const [extraUrls, setExtraUrls] = useState<string[]>([]);
   const [garments, setGarments] = useState<Garment[]>([]);
   const [pose, setPose] = useState<Pose>("original");
+  const [lightMakeup, setLightMakeup] = useState(false);
   const [result, setResult] = useState<TryOnResult | null>(null);
   const [lookName, setLookName] = useState("");
   const [saved, setSaved] = useState<SavedLook | null>(null);
@@ -55,7 +56,7 @@ function TryOn() {
     setError(null);
     setSaved(null);
     try {
-      const res = await api.trySuggestion({ garmentIds: garments.map((g) => g.id), suggestion: item, pose });
+      const res = await api.trySuggestion({ garmentIds: garments.map((g) => g.id), suggestion: item, pose, makeup: lightMakeup ? "light" : "none" });
       setGarments([...garments, res.garment]);
       setResult(res.result);
       setNotice(`Added “${res.garment.title ?? item.title}” to your outfit (${garments.length + 1} pieces).`);
@@ -84,7 +85,7 @@ function TryOn() {
       const garment = ingested[0]!;
       setGarments(ingested);
       setLookName(garment.title ? `Look with ${garment.title}` : "My new look");
-      setResult(await api.tryOn({ personPhotoId: "default", garmentIds: ingested.map((g) => g.id), pose, makeup: "none" }));
+      setResult(await api.tryOn({ personPhotoId: "default", garmentIds: ingested.map((g) => g.id), pose, makeup: lightMakeup ? "light" : "none" }));
       setSuggestions(await api.suggest(garment.id));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -134,6 +135,10 @@ function TryOn() {
         testID="product-link"
       />
       <PosePicker value={pose} onChange={setPose} />
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <Text style={{ flex: 1 }}>Light makeup (colour only; your face is never changed)</Text>
+        <Switch value={lightMakeup} onValueChange={setLightMakeup} testID="makeup-toggle" accessibilityLabel="Light makeup" />
+      </View>
       {extraUrls.map((u, i) => (
         <View key={i} style={{ gap: 6 }}>
           <TextInput
