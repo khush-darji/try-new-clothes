@@ -2,7 +2,7 @@
 
 import type { PersonPhoto } from "@tnc/shared";
 import { useCallback, useEffect, useState } from "react";
-import { useApi } from "@/lib/api";
+import { safeImg, useApi } from "@/lib/api";
 
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
 
@@ -65,7 +65,7 @@ export default function PhotosPage() {
         {photos?.map((p) => (
           <article key={p.id} className="card" aria-label={p.isDefault ? "Default photo" : "Photo"}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p.imageUrl} alt="One of my photos" style={{ width: "100%", borderRadius: 8 }} />
+            <img src={safeImg(p.imageUrl)} alt="One of my photos" style={{ width: "100%", borderRadius: 8 }} />
             <p>{p.isDefault ? <strong>Default for try-on</strong> : <span className="muted">Not the default</span>}</p>
             {!p.isDefault && (
               <button type="button" disabled={busy} onClick={() => void run(() => api.makeDefaultPhoto(p.id))}>

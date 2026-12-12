@@ -3,7 +3,7 @@
 import type { GarmentSeason, Occasion, SavedLook } from "@tnc/shared";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useApi } from "@/lib/api";
+import { safeImg, useApi } from "@/lib/api";
 
 const OCCASIONS: Occasion[] = ["casual", "work", "party", "sport", "formal", "travel"];
 
@@ -48,7 +48,7 @@ export default function LooksPage() {
           <Link key={look.id} href={`/looks/${look.id}`} className="card" style={{ textDecoration: "none" }} aria-label={look.name}>
             {look.thumbnailUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={look.thumbnailUrl} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 8 }} />
+              <img src={safeImg(look.thumbnailUrl)} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 8 }} />
             ) : (
               <div className="muted" style={{ aspectRatio: "1", display: "grid", placeItems: "center", background: "var(--bg)", borderRadius: 8 }}>
                 No render yet
