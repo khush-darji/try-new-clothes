@@ -138,6 +138,7 @@ class SuggestionTryOnRequest(BaseModel):
     garmentIds: list[str] = Field(min_length=1, max_length=2)
     suggestion: SuggestionItem
     pose: Pose = "original"
+    makeup: Literal["none", "light"] = "none"
 
 
 class SuggestionTryOnResult(BaseModel):

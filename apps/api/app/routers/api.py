@@ -337,8 +337,13 @@ async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: S
     await usage.check_limit(session, user_id, "try_on", settings)
     async with usage.track(session, user_id, "try_on", settings):
         image_url = await tryon.get_provider(settings).render(person_url, garments, req)
+        composited = False
+        if settings.effective_face_composite:  # TNC-21: the real face goes back onto every render
+            fixed = await tryon.face_composite(person_url, image_url)
+            if fixed is not None:
+                image_url, composited = fixed, True
         score = await tryon.identity_score(person_url, image_url)
-        if score < settings.identity_threshold:  # one retry: composite the real face back onto the render
+        if score < settings.identity_threshold and not composited:  # one retry: composite the real face back
             fixed = await tryon.face_composite(person_url, image_url)
             if fixed is not None:
                 score = await tryon.identity_score(person_url, fixed)
@@ -349,6 +354,8 @@ async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: S
                 "We couldn't keep your face unchanged in this render, so it was discarded. "
                 "Try again, or use a clearer, front-facing photo.",
             )
+        if req.makeup == "light":  # after compositing and the identity check; colour changes only
+            image_url = await tryon.light_makeup(image_url) or image_url
     return await repo.add_try_on(session, user_id, req, rows, image_url, score)
 
 
@@ -407,7 +414,7 @@ async def try_suggestion(
             raise HTTPException(404, "Unknown garment id") from e
         if owned.category != category:
             raise HTTPException(422, "Suggestion does not match the owned garment.")
-        treq = TryOnRequest(personPhotoId="default", garmentIds=[*req.garmentIds, str(owned.id)], pose=req.pose)
+        treq = TryOnRequest(personPhotoId="default", garmentIds=[*req.garmentIds, str(owned.id)], pose=req.pose, makeup=req.makeup)
         result = await _perform_try_on(session, user_id, settings, treq)
         return SuggestionTryOnResult(garment=repo.garment_out(owned), result=repo.try_on_out(result))
     link = req.suggestion.links[0].url if req.suggestion.links else None
@@ -420,7 +427,7 @@ async def try_suggestion(
         colors=req.suggestion.colors,
     )
     row = await repo.add_garment(session, user_id, piece)
-    treq = TryOnRequest(personPhotoId="default", garmentIds=[*req.garmentIds, str(row.id)], pose=req.pose)
+    treq = TryOnRequest(personPhotoId="default", garmentIds=[*req.garmentIds, str(row.id)], pose=req.pose, makeup=req.makeup)
     result = await _perform_try_on(session, user_id, settings, treq)
     return SuggestionTryOnResult(garment=repo.garment_out(row), result=repo.try_on_out(result))
 

@@ -120,3 +120,87 @@ def test_still_low_after_composite_is_rejected_with_clear_message(
     assert res.status_code == 409
     assert "face" in res.json()["detail"].lower()
     assert client.get("/looks").status_code == 200
+
+
+# --- TNC-21: always-on feathered composite and light makeup -------------------------------------
+
+
+def _px(data: bytes, x: float, y: float) -> tuple[int, int, int]:
+    img = Image.open(io.BytesIO(data)).convert("RGB")
+    return img.getpixel((int(x * img.width), int(y * img.height)))  # type: ignore[return-value]
+
+
+def test_composite_is_feathered_and_restores_the_face() -> None:
+    src = _portrait()
+    drifted = Image.open(io.BytesIO(_portrait(shirt=(30, 30, 200)))).convert("RGB")
+    ImageDraw.Draw(drifted).rectangle((60, 16, 140, 120), fill=(30, 30, 30))
+    buf = io.BytesIO()
+    drifted.save(buf, "PNG")
+    out = fi.composite_face(src, buf.getvalue())
+    assert fi.similarity_from_bytes("basic", src, out) > 0.95
+    # shirt untouched; box corner (outside the ellipse) is not a hard-pasted square
+    assert _px(out, 0.5, 0.65) == (30, 30, 200)
+    assert _px(out, 0.301, 0.041) != _px(src, 0.301, 0.041)
+
+
+def test_light_makeup_changes_colour_only() -> None:
+    src = _portrait()
+    out = fi.apply_light_makeup(src)
+    assert out != src
+    assert Image.open(io.BytesIO(out)).size == Image.open(io.BytesIO(src)).size
+    # outside the face box nothing changes
+    assert _px(out, 0.5, 0.65) == _px(src, 0.5, 0.65)
+    assert _px(out, 0.05, 0.5) == _px(src, 0.05, 0.5)
+    # facial geometry is unchanged: identity similarity stays far above the threshold
+    assert fi.similarity_from_bytes("basic", src, out) > 0.9
+
+
+def test_effective_face_composite_default_follows_identity_checker() -> None:
+    assert Settings(tryon_provider="mock").effective_face_composite is False
+    assert Settings(tryon_provider="vertex", google_cloud_project="p").effective_face_composite is True
+    assert Settings(tryon_provider="mock", face_composite=True).effective_face_composite is True
+
+
+def test_try_on_composites_every_render_then_applies_makeup(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order: list[str] = []
+
+    async def comp(_s: str, _r: str) -> str:
+        order.append("composite")
+        return "data:image/png;base64,AAAA"
+
+    async def score(*_a: object) -> float:
+        order.append("score")
+        return 0.99
+
+    async def makeup(_u: str) -> str:
+        order.append("makeup")
+        return "data:image/png;base64,BBBB"
+
+    monkeypatch.setattr(tryon, "face_composite", comp)
+    monkeypatch.setattr(tryon, "identity_score", score)
+    monkeypatch.setattr(tryon, "light_makeup", makeup)
+    monkeypatch.setenv("FACE_COMPOSITE", "true")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    try:
+        res = client.post(
+            "/try-on", json={"personPhotoId": "p", "garmentIds": [_garment(client)], "makeup": "light"}
+        )
+        assert res.status_code == 200, res.text
+        assert order == ["composite", "score", "makeup"]
+        assert res.json()["imageUrl"] == "data:image/png;base64,BBBB"
+        assert res.json()["request"]["makeup"] == "light"
+    finally:
+        get_settings.cache_clear()
+
+
+def test_makeup_none_skips_makeup(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def boom(_u: str) -> str:
+        raise AssertionError("makeup must not run by default")
+
+    monkeypatch.setattr(tryon, "light_makeup", boom)
+    res = client.post("/try-on", json={"personPhotoId": "p", "garmentIds": [_garment(client)]})
+    assert res.status_code == 200, res.text

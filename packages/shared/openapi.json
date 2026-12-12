@@ -1271,6 +1271,15 @@
             "title": "Garmentids",
             "type": "array"
           },
+          "makeup": {
+            "default": "none",
+            "enum": [
+              "none",
+              "light"
+            ],
+            "title": "Makeup",
+            "type": "string"
+          },
           "pose": {
             "default": "original",
             "enum": [
