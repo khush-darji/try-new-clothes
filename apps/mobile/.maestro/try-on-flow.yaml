@@ -68,6 +68,22 @@ env:
     element: "Textured crop"
     direction: DOWN
 - takeScreenshot: app-android-suggestion-sections
+# TNC-32: the hairstyle card offers a preview on my own photo. (The system photo picker can't be
+# driven on CI emulators, so no photo exists here: the API answers with the add-a-photo message.
+# The edit itself is covered by pytest and the web Playwright spec.)
+- scrollUntilVisible:
+    element:
+      id: "preview-hairstyle"
+    direction: DOWN
+- tapOn:
+    id: "preview-hairstyle"
+- scrollUntilVisible:
+    element:
+      id: "hairstyle-error"
+    direction: DOWN
+    timeout: 30000
+- assertVisible: "Add a photo of yourself first."
+- takeScreenshot: app-android-hairstyle-preview
 
 # TNC-31: try a suggested bottom together with the tee.
 - scrollUntilVisible:

@@ -32,6 +32,11 @@ export function groupSuggestions(items: SuggestionItem[]): { id: SuggestionSecti
   })).filter((s) => s.items.length > 0);
 }
 
+/** TNC-32: hairstyles can be previewed on my own photo (hair only; the face stays). */
+export function canPreviewHairstyle(item: SuggestionItem): boolean {
+  return item.kind === "hairstyle";
+}
+
 /** TNC-31: clothes and shoes can be tried on from a suggestion; accessories and hairstyles can't yet. */
 export function canTrySuggestion(item: SuggestionItem): boolean {
   return item.kind === "top" || item.kind === "bottom" || item.kind === "outerwear" || item.kind === "shoes";

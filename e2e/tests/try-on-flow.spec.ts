@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { API_URL, JACKET_URL, JEANS_URL, PRODUCT_URL } from "./env";
 import { expect, shot, test } from "./media";
 
@@ -205,4 +207,35 @@ test("suggestions show real products and respect currency and budget filters (TN
   await expect(page.getByTestId("product")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Search Google Shopping" }).first()).toBeVisible();
   await shot(page, testInfo, "suggestions-products-fallback");
+});
+
+/** TNC-32: preview a suggested hairstyle on my photo; only the hair changes and I can toggle back. */
+test("preview a hairstyle on my photo and toggle back to the original (TNC-32)", async ({ page, request }, testInfo) => {
+  const clearPhotos = async () => {
+    for (const p of await (await request.get(`${API_URL}/photos`)).json()) await request.delete(`${API_URL}/photos/${p.id}`);
+  };
+  await clearPhotos();
+  await page.goto("/try-on");
+  await page.getByLabel("Product link").fill(PRODUCT_URL);
+  await page.getByRole("button", { name: "Try it on" }).click();
+  const block = page.getByTestId("suggestions-hairstyle");
+  await expect(block).toBeVisible();
+  // No photo yet: a clear message, nothing is rendered.
+  await block.getByRole("button", { name: /^Preview .* on my photo$/ }).click();
+  await expect(block.getByTestId("hairstyle-error")).toContainText("Add a photo of yourself first.");
+
+  // With a photo: the new hairstyle shows, and Original / New hairstyle toggles.
+  const me = fs.readFileSync(path.join(__dirname, "../fixtures/me.png"));
+  expect((await request.post(`${API_URL}/photos`, { data: me, headers: { "content-type": "image/png" } })).ok()).toBeTruthy();
+  await block.getByRole("button", { name: /^Preview .* on my photo$/ }).click();
+  await expect(block.getByTestId("hairstyle-new")).toBeVisible();
+  await expect(block.getByText("Only your hair changed")).toBeVisible();
+  await shot(page, testInfo, "hairstyle-preview-new");
+  await block.getByRole("button", { name: "Original" }).click();
+  await expect(block.getByTestId("hairstyle-original")).toBeVisible();
+  await expect(block.getByTestId("hairstyle-new")).toHaveCount(0);
+  await shot(page, testInfo, "hairstyle-preview-original");
+  await block.getByRole("button", { name: "New hairstyle" }).click();
+  await expect(block.getByTestId("hairstyle-new")).toBeVisible();
+  await clearPhotos();
 });

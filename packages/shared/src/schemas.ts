@@ -84,6 +84,21 @@ export const TryOnRequest = z.object({
   makeup: z.enum(["none", "light"]).default("none"),
 });
 
+/** TNC-32: preview a hairstyle on my photo. Only the hair changes; the face composite and identity check apply. */
+export const HairstylePreviewRequest = z.object({
+  personPhotoId: z.string(),
+  hairstyle: z.string().min(1).max(80),
+});
+export type HairstylePreviewRequest = z.infer<typeof HairstylePreviewRequest>;
+
+export const HairstylePreview = z.object({
+  hairstyle: z.string(),
+  imageUrl: z.string(),
+  originalImageUrl: z.string(),
+  identityScore: z.number().min(0).max(1),
+});
+export type HairstylePreview = z.infer<typeof HairstylePreview>;
+
 export const TryOnResult = z.object({
   id: z.string(),
   imageUrl: z.string().url(),
