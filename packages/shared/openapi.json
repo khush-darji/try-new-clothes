@@ -2629,6 +2629,18 @@
         "summary": "Me"
       }
     },
+    "/me/avatar.glb": {
+      "get": {
+        "description": "My rigged A-pose avatar (GLB): body from my locked shape, head textured with my own photo.\n\nBuilt on demand and never stored. Needs photo consent and a fitted (or fittable) body shape.",
+        "operationId": "get_avatar_me_avatar_glb_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Avatar"
+      }
+    },
     "/me/body-profile": {
       "get": {
         "operationId": "get_body_profile_me_body_profile_get",
