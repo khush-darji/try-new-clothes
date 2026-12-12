@@ -184,6 +184,17 @@ class LookExport(BaseModel):
     status: Literal["pending", "ready", "failed"] = "pending"
 
 
+class ExportVersion(BaseModel):
+    """One AR/VR export of a look (TNC-39). The URLs are short-lived signed links, set once ready."""
+
+    version: int
+    status: Literal["pending", "ready", "failed"]
+    glbUrl: str | None = None
+    usdzUrl: str | None = None
+    expiresAt: int | None = None
+    error: str | None = None
+
+
 Occasion = Literal["casual", "work", "party", "sport", "formal", "travel"]
 
 

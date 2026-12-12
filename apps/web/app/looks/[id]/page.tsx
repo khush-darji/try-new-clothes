@@ -1,6 +1,6 @@
 "use client";
 
-import type { LookDetail, Occasion, Pose, ShareState } from "@tnc/shared";
+import type { ExportVersion, LookDetail, Occasion, Pose, ShareState } from "@tnc/shared";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -22,6 +22,7 @@ export default function LookPage() {
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [share, setShare] = useState<ShareState | null>(null);
+  const [exports, setExports] = useState<ExportVersion[]>([]);
 
   const show = (d: LookDetail) => {
     setDetail(d);
@@ -31,7 +32,28 @@ export default function LookPage() {
   useEffect(() => {
     api.getLook(id).then(show).catch((e: unknown) => setError(String(e)));
     api.getShare(id).then(setShare).catch(() => undefined);
+    api.listExports(id).then(setExports).catch(() => undefined);
   }, [api, id]);
+
+  // TNC-39: queue an export, then poll until it is ready or failed.
+  async function startExport() {
+    setBusy(true);
+    setError(null);
+    try {
+      let v = await api.startExport(id);
+      setExports((list) => [v, ...list]);
+      for (let i = 0; i < 60 && v.status === "pending"; i++) {
+        await new Promise((r) => setTimeout(r, 1000));
+        v = await api.getExport(id, v.version);
+      }
+      setExports((list) => [v, ...list.filter((e) => e.version !== v.version)]);
+      setStatus(v.status === "ready" ? "Export ready" : null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function toggleShare(on: boolean) {
     setBusy(true);
@@ -120,6 +142,21 @@ export default function LookPage() {
           onClick={() => act(() => api.rerenderLook(id, pose), "New render added")}>
           {busy ? "Working…" : "Re-render with this pose"}
         </button>
+
+        <h2>AR / VR export</h2>
+        <p className="muted">A 3D model of you wearing this look. Download links are private and expire after a few minutes.</p>
+        <button className="btn" disabled={busy} onClick={startExport}>Export for AR / VR</button>
+        <ul aria-label="Exports" style={{ listStyle: "none", padding: 0 }}>
+          {exports.map((e) => (
+            <li key={e.version}>
+              Version {e.version}: {e.status}
+              {e.status === "ready" && e.glbUrl && (
+                <> · <a href={e.glbUrl}>GLB (web, Android)</a> · <a href={e.usdzUrl ?? "#"}>USDZ (iPhone)</a></>
+              )}
+              {e.status === "failed" && e.error && <> · {e.error}</>}
+            </li>
+          ))}
+        </ul>
 
         <h2>Share</h2>
         {!share?.enabled ? (

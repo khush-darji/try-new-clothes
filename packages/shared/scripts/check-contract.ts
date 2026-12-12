@@ -33,6 +33,7 @@ const PAIRS: Array<[string, ZodType, string[], Dir]> = [
   ["SavedLook", S.SavedLook, ["SavedLook"], "response"],
   ["LookDetail", S.LookDetail, ["LookDetail"], "response"],
   ["ShareState", S.ShareState, ["ShareState"], "response"],
+  ["ExportVersion", S.ExportVersion, ["ExportVersion"], "response"],
   ["SharedLook", S.SharedLook, ["SharedLook"], "response"],
   ["LookUpdate", S.LookUpdate, ["LookUpdate"], "request"],
   ["RenderRequest", S.RenderRequest, ["RenderRequest"], "request"],
