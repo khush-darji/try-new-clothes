@@ -90,12 +90,17 @@ appId: com.khushdarji.trynewclothes
 - tapOn:
     id: "filter-favourites"
 # TNC-69: rename the garment and set its brand (the Correct details panel is still open).
+# The fields sit below the row: scroll to them, and submit with Enter (the keyboard would cover Save).
+- scrollUntilVisible:
+    element:
+      id: "edit-name"
+    direction: DOWN
+    timeout: 20000
 - tapOn:
     id: "edit-name"
 - eraseText: 40
 - inputText: "Ivory Linen Tee"
-- tapOn:
-    id: "save-names"
+- pressKey: Enter
 - extendedWaitUntil:
     visible: "Ivory Linen Tee"
     timeout: 15000

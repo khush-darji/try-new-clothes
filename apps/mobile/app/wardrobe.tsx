@@ -88,9 +88,11 @@ function GarmentRow({ garment, onChanged }: { garment: Garment; onChanged: () =>
       {editing && (
         <View style={{ gap: 6, marginTop: 8 }}>
           <Text style={styles.muted}>Name</Text>
-          <TextInput value={title} onChangeText={setTitle} maxLength={200} testID="edit-name" style={styles.input} />
+          <TextInput value={title} onChangeText={setTitle} maxLength={200} testID="edit-name" style={styles.input}
+            returnKeyType="done" onSubmitEditing={() => void saveNames()} />
           <Text style={styles.muted}>Brand</Text>
-          <TextInput value={brand} onChangeText={setBrand} maxLength={120} testID="edit-brand" style={styles.input} />
+          <TextInput value={brand} onChangeText={setBrand} maxLength={120} testID="edit-brand" style={styles.input}
+            returnKeyType="done" onSubmitEditing={() => void saveNames()} />
           <Pressable onPress={() => void saveNames()} accessibilityRole="button" testID="save-names">
             <Text style={styles.link}>Save name and brand</Text>
           </Pressable>
