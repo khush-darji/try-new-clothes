@@ -106,6 +106,23 @@ class Upload(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class RenderImage(Base):
+    """A try-on render returned by the provider, kept in private storage (TNC-19). Bytes live in Postgres,
+    so deleting the account removes them; swap for object storage when photos move to GCS (TNC-12)."""
+
+    __tablename__ = "render_images"
+    __table_args__ = (
+        CheckConstraint("content_type IN ('image/jpeg', 'image/png', 'image/webp')", name="content_type_valid"),
+        Index("render_images_user_id_idx", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _user_fk()
+    content_type: Mapped[str] = mapped_column(Text, nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = _created()
+
+
 class BodyProfile(Base):
     """Locked body measurements: try-on and AR may change pose, never these."""
 

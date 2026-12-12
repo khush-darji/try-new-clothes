@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     google_cloud_project: str | None = None
     google_cloud_location: str = "us-central1"
     vertex_tryon_model: str = "virtual-try-on-preview-08-04"
+    # Provider call budget (TNC-19): per-attempt timeout, retries on timeouts / 429 / 5xx, backoff base.
+    tryon_timeout_s: float = 90.0
+    tryon_max_retries: int = 2
+    tryon_retry_backoff_s: float = 1.0
 
     # Garment background removal (TNC-17): "basic" (Pillow, no model) or "rembg" (needs `pip install rembg`).
     garment_segmenter: Literal["basic", "rembg"] = "basic"

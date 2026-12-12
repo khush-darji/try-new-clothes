@@ -34,11 +34,12 @@ def test_delete_my_account_removes_everything(client: TestClient) -> None:
     client.put("/me/body-profile", json={"heightCm": 170})
     client.post("/uploads", content=png(), headers={"content-type": "image/png"})
     client.post("/photos", content=png(size=(300, 400)), headers={"content-type": "image/png"})
+    sql("INSERT INTO render_images (user_id, content_type, data) SELECT id, 'image/png', '\\x00'::bytea FROM users")
     sql("INSERT INTO look_exports (saved_look_id, version, status) SELECT id, 1, 'ready' FROM saved_looks")
 
     assert client.delete("/me").status_code == 204
     for table in ("users", "garments", "try_on_results", "saved_looks", "look_exports", "body_profiles",
-                  "person_photos", "uploads", "saved_look_garments", "try_on_result_garments"):
+                  "person_photos", "uploads", "render_images", "saved_look_garments", "try_on_result_garments"):
         assert sql(f"SELECT count(*) FROM {table}") == [(0,)], table
 
     assert client.get(f"/shared/{token}").status_code == 404  # TNC-36: the private link dies with the account

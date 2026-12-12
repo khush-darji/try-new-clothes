@@ -88,6 +88,26 @@ async def add_upload(session: AsyncSession, user_id: uuid.UUID, content_type: st
     return row
 
 
+async def add_render_image(session: AsyncSession, user_id: uuid.UUID, content_type: str, data: bytes) -> t.RenderImage:
+    row = t.RenderImage(user_id=user_id, content_type=content_type, data=data)
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    return row
+
+
+async def get_render_image_by_link(session: AsyncSession, render_id: str) -> t.RenderImage:
+    """Served to whoever holds the unguessable link (<img> can't send tokens), like /photos."""
+    try:
+        key = uuid.UUID(render_id)
+    except ValueError as e:
+        raise NotFoundError from e
+    row = await session.get(t.RenderImage, key)
+    if row is None:
+        raise NotFoundError
+    return row
+
+
 async def get_upload(session: AsyncSession, user_id: uuid.UUID, upload_id: str) -> t.Upload:
     try:
         key = uuid.UUID(upload_id)
