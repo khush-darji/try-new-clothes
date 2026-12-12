@@ -46,9 +46,16 @@ appId: com.khushdarji.trynewclothes
     id: "wardrobe-search"
 - inputText: "zzzunknown"
 - hideKeyboard
-- extendedWaitUntil:
-    visible: "No garments match your search."
-    timeout: 15000
+# The empty-state text sits below the add-photo card, search and chips: scroll to it.
+- scrollUntilVisible:
+    element: "No garments match your search."
+    direction: DOWN
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "wardrobe-search"
+    direction: UP
+    timeout: 20000
 - tapOn:
     id: "wardrobe-search"
 - eraseText: 10
