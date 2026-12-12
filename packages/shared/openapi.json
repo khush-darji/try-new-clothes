@@ -468,6 +468,19 @@
       "GarmentUpdate": {
         "description": "User corrections to detected values (TNC-18). Only provided fields change.",
         "properties": {
+          "brand": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
           "category": {
             "anyOf": [
               {

@@ -89,6 +89,17 @@ appId: com.khushdarji.trynewclothes
 - takeScreenshot: app-android-wardrobe-favourites
 - tapOn:
     id: "filter-favourites"
+# TNC-69: rename the garment and set its brand (the Correct details panel is still open).
+- tapOn:
+    id: "edit-name"
+- eraseText: 40
+- inputText: "Ivory Linen Tee"
+- tapOn:
+    id: "save-names"
+- extendedWaitUntil:
+    visible: "Ivory Linen Tee"
+    timeout: 15000
+- takeScreenshot: app-android-wardrobe-renamed
 # TNC-67: removing a garment asks first, then it disappears from the wardrobe.
 - tapOn:
     id: "remove-garment"
@@ -97,6 +108,6 @@ appId: com.khushdarji.trynewclothes
 - tapOn:
     id: "confirm-remove-garment"
 - extendedWaitUntil:
-    notVisible: "Classic White Tee"
+    notVisible: "Ivory Linen Tee"
     timeout: 15000
 - takeScreenshot: app-android-wardrobe-removed

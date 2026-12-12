@@ -132,6 +132,18 @@ def test_favourite_garments_toggle_and_filter(client: TestClient, monkeypatch: p
     assert client.get("/garments?favourite=true").json() == []
 
 
+def test_rename_garment_and_set_brand(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    g = add(client, monkeypatch, "Classic White Tee", png((245, 245, 245)))
+    r = client.patch(f"/garments/{g['id']}", json={"title": "  Linen Shirt ", "brand": "Northline"})
+    assert r.status_code == 200
+    assert r.json()["title"] == "Linen Shirt" and r.json()["brand"] == "Northline"
+    assert [x["id"] for x in client.get("/garments?q=northline linen").json()] == [g["id"]]
+    assert client.get("/garments?q=classic").json() == []
+    for bad in ({"title": "   "}, {"brand": ""}, {"brand": " "}, {"brand": "x" * 121}):
+        assert client.patch(f"/garments/{g['id']}", json=bad).status_code == 422
+    assert client.patch(f"/garments/{g['id']}", json={"season": "winter"}).json()["brand"] == "Northline"  # untouched
+
+
 def test_delete_garment_removes_it_and_its_upload_but_keeps_looks(client: TestClient) -> None:
     from tests.conftest import sql
 

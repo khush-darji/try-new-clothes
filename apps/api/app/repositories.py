@@ -586,6 +586,8 @@ async def update_garment(
     for field, column in (("title", "title"), ("category", "category"), ("season", "season")):
         if changes.get(field) is not None:
             setattr(row, column, changes[field])
+    if changes.get("brand") is not None:
+        row.brand = changes["brand"]
     if changes.get("favourite") is not None:
         row.favourite = changes["favourite"]
     if "colors" in changes and changes["colors"] is not None:

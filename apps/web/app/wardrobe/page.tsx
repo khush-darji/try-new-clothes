@@ -1,6 +1,6 @@
 "use client";
 
-import type { Garment, GarmentCategory, GarmentSeason } from "@tnc/shared";
+import type { Garment, GarmentCategory, GarmentSeason, GarmentUpdate } from "@tnc/shared";
 import { useCallback, useEffect, useState } from "react";
 import { useApi } from "@/lib/api";
 
@@ -12,6 +12,8 @@ const COLORS = ["black", "white", "grey", "navy", "blue", "light blue", "red", "
 function GarmentCard({ garment, onSaved }: { garment: Garment; onSaved: () => void }) {
   const api = useApi();
   const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(garment.title ?? "");
+  const [brand, setBrand] = useState(garment.brand ?? "");
   const [category, setCategory] = useState(garment.category);
   const [season, setSeason] = useState(garment.season);
   const [colors, setColors] = useState(garment.colors.join(", "));
@@ -43,7 +45,10 @@ function GarmentCard({ garment, onSaved }: { garment: Garment; onSaved: () => vo
     setError(null);
     try {
       const list = colors.split(",").map((c) => c.trim().toLowerCase()).filter(Boolean).slice(0, 3);
-      await api.updateGarment(garment.id, { category, season, colors: list });
+      const change: GarmentUpdate = { category, season, colors: list };
+      if (title.trim()) change.title = title.trim();
+      if (brand.trim()) change.brand = brand.trim();
+      await api.updateGarment(garment.id, change);
       onSaved();
       setEditing(false);
     } catch (e) {
@@ -88,6 +93,10 @@ function GarmentCard({ garment, onSaved }: { garment: Garment; onSaved: () => vo
         </>
       ) : (
         <>
+          <label htmlFor={`name-${garment.id}`}>Name</label>
+          <input id={`name-${garment.id}`} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+          <label htmlFor={`brand-${garment.id}`}>Brand</label>
+          <input id={`brand-${garment.id}`} value={brand} maxLength={120} onChange={(e) => setBrand(e.target.value)} />
           <label htmlFor={`cat-${garment.id}`}>Category</label>
           <select id={`cat-${garment.id}`} value={category} onChange={(e) => setCategory(e.target.value as GarmentCategory)}>
             {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -223,7 +232,7 @@ export default function WardrobePage() {
       {garments?.length === 0 && <p className="muted">No garments match. Add a photo above, or a product link on the Try on page.</p>}
       <div className="grid">
         {garments?.map((g) => (
-          <GarmentCard key={`${g.id}-${g.category}-${g.season}-${g.colors.join()}-${g.favourite}`} garment={g} onSaved={load} />
+          <GarmentCard key={`${g.id}-${g.category}-${g.season}-${g.colors.join()}-${g.favourite}-${g.title}-${g.brand}`} garment={g} onSaved={load} />
         ))}
       </div>
     </>

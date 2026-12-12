@@ -186,6 +186,7 @@ export const SavedLookInput = SavedLook.omit({ id: true, createdAt: true, thumbn
 /** Body for PATCH /garments/{id}: correct detected values; only provided fields change. */
 export const GarmentUpdate = z.object({
   favourite: z.boolean().nullable().optional(),
+  brand: z.string().min(1).max(120).nullable().optional(),
   title: z.string().min(1).max(200).nullable().optional(),
   category: GarmentCategory.nullable().optional(),
   season: GarmentSeason.nullable().optional(),

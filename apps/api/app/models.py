@@ -5,7 +5,7 @@ from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel as _PydanticBase
-from pydantic import ConfigDict, Field, HttpUrl, model_validator
+from pydantic import ConfigDict, Field, HttpUrl, field_validator, model_validator
 
 GarmentCategory = Literal["top", "bottom", "dress", "outerwear", "shoes", "accessory"]
 Season = Literal["summer", "winter", "spring", "autumn", "all"]
@@ -345,3 +345,15 @@ class GarmentUpdate(BaseModel):
     season: GarmentSeason | None = None
     colors: list[str] | None = Field(default=None, max_length=3)
     favourite: bool | None = None
+    brand: str | None = Field(default=None, min_length=1, max_length=120)  # TNC-69
+
+    @field_validator("title", "brand")
+    @classmethod
+    def _not_blank(cls, v: str | None) -> str | None:
+        """Names are trimmed; a blank name or brand is rejected (TNC-69)."""
+        if v is None:
+            return None
+        v = v.strip()
+        if not v:
+            raise ValueError("must not be blank")
+        return v

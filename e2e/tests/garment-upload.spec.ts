@@ -59,6 +59,22 @@ test("favourite a garment and filter to favourites only", async ({ page }, testI
   await shot(page, testInfo, "wardrobe-favourites");
 });
 
+/** TNC-69: rename a garment and set its brand from the "Correct details" form. */
+test("rename a garment and set its brand", async ({ page }, testInfo) => {
+  await page.goto("/wardrobe");
+  await page.getByLabel("Garment photo", { exact: true }).setInputFiles(path.join(__dirname, "../fixtures/red-tee.png"));
+  await expect(page.getByText(/Added to your wardrobe as/)).toBeVisible();
+  const card = page.getByRole("article", { name: "Untitled garment" }).first();
+  await card.getByRole("button", { name: "Correct details" }).click();
+  await card.getByLabel("Name", { exact: true }).fill("Crimson Linen Tee");
+  await card.getByLabel("Brand", { exact: true }).fill("Northline Studio");
+  await card.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: "Crimson Linen Tee" })).toBeVisible();
+  await page.getByPlaceholder("Name, brand, colour…").fill("northline");
+  await expect(page.getByRole("article", { name: "Crimson Linen Tee" })).toBeVisible();
+  await shot(page, testInfo, "wardrobe-renamed");
+});
+
 /** TNC-67: remove a garment from the wardrobe (with a confirm step). */
 test("remove a garment from my wardrobe after confirming", async ({ page }, testInfo) => {
   await page.goto("/wardrobe");

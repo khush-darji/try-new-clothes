@@ -1,4 +1,4 @@
-import type { Garment, GarmentCategory, GarmentSeason } from "@tnc/shared";
+import type { Garment, GarmentCategory, GarmentSeason, GarmentUpdate } from "@tnc/shared";
 import { useCallback, useEffect, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
 import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -21,6 +21,8 @@ function GarmentRow({ garment, onChanged }: { garment: Garment; onChanged: () =>
   const api = useApi();
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [title, setTitle] = useState(garment.title ?? "");
+  const [brand, setBrand] = useState(garment.brand ?? "");
   const [removeError, setRemoveError] = useState<string | null>(null);
   const remove = async () => {
     try {
@@ -33,6 +35,17 @@ function GarmentRow({ garment, onChanged }: { garment: Garment; onChanged: () =>
   const toggleFavourite = async () => {
     try {
       await api.updateGarment(garment.id, { favourite: !garment.favourite });
+      onChanged();
+    } catch (e) {
+      setRemoveError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const saveNames = async () => {
+    try {
+      const change: GarmentUpdate = {};
+      if (title.trim()) change.title = title.trim();
+      if (brand.trim()) change.brand = brand.trim();
+      await api.updateGarment(garment.id, change);
       onChanged();
     } catch (e) {
       setRemoveError(e instanceof Error ? e.message : String(e));
@@ -74,6 +87,13 @@ function GarmentRow({ garment, onChanged }: { garment: Garment; onChanged: () =>
       </View>
       {editing && (
         <View style={{ gap: 6, marginTop: 8 }}>
+          <Text style={styles.muted}>Name</Text>
+          <TextInput value={title} onChangeText={setTitle} maxLength={200} testID="edit-name" style={styles.input} />
+          <Text style={styles.muted}>Brand</Text>
+          <TextInput value={brand} onChangeText={setBrand} maxLength={120} testID="edit-brand" style={styles.input} />
+          <Pressable onPress={() => void saveNames()} accessibilityRole="button" testID="save-names">
+            <Text style={styles.link}>Save name and brand</Text>
+          </Pressable>
           <Text style={styles.muted}>Category</Text>
           <View style={styles.chips}>
             {CATEGORIES.map((c) => (
@@ -208,6 +228,7 @@ const styles = StyleSheet.create({
   title: { fontWeight: "600", fontSize: 16 },
   muted: { color: "#6d675f" },
   link: { color: "#b4532a", fontWeight: "600", paddingVertical: 4 },
+  input: { borderWidth: 1, borderColor: "#e7e2da", borderRadius: 8, padding: 8, fontSize: 16 },
   search: { borderWidth: 1, borderColor: "#e7e2da", borderRadius: 8, padding: 10, marginBottom: 10, fontSize: 16 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { borderWidth: 1, borderColor: "#e7e2da", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
