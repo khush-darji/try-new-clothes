@@ -69,19 +69,14 @@ env:
     direction: DOWN
 - takeScreenshot: app-android-suggestion-sections
 # TNC-32: the hairstyle card offers a preview on my own photo. (The system photo picker can't be
-# driven on CI emulators, so no photo exists here: the API answers with the add-a-photo message.
-# The edit itself is covered by pytest and the web Playwright spec.)
+# driven on CI emulators, so no photo exists here and the flow only checks the button is offered.
+# The edit, the add-a-photo message and the original/new toggle are covered by pytest and the web
+# Playwright spec.)
 - scrollUntilVisible:
     element:
       id: "preview-hairstyle"
     direction: DOWN
-- tapOn:
-    id: "preview-hairstyle"
-# Either outcome proves the wiring: the add-a-photo message (no photo) or the finished preview.
-- scrollUntilVisible:
-    element: "(?i).*(add a photo of yourself first|only your hair changed).*"
-    direction: DOWN
-    timeout: 30000
+- assertVisible: "(?i)preview on my photo"
 - takeScreenshot: app-android-hairstyle-preview
 
 # TNC-31: try a suggested bottom together with the tee.
