@@ -2002,6 +2002,33 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "WardrobeSummary": {
+        "description": "TNC-71: how big my wardrobe is.",
+        "properties": {
+          "byCategory": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Bycategory",
+            "type": "object"
+          },
+          "favourites": {
+            "title": "Favourites",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "favourites",
+          "byCategory"
+        ],
+        "title": "WardrobeSummary",
+        "type": "object"
       }
     }
   },
@@ -2242,6 +2269,25 @@
           }
         },
         "summary": "Create Garment"
+      }
+    },
+    "/garments/summary": {
+      "get": {
+        "description": "TNC-71: total pieces, favourites and a count per category (only categories I own).",
+        "operationId": "wardrobe_summary_garments_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WardrobeSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Wardrobe Summary"
       }
     },
     "/garments/{garment_id}": {

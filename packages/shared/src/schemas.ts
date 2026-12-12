@@ -46,6 +46,14 @@ export const Garment = z.object({
   favourite: z.boolean().default(false),
 });
 
+/** TNC-71: wardrobe totals (GET /garments/summary). */
+export const WardrobeSummary = z.object({
+  total: z.number().int(),
+  favourites: z.number().int(),
+  byCategory: z.record(z.string(), z.number().int()),
+});
+export type WardrobeSummary = z.infer<typeof WardrobeSummary>;
+
 /**
  * Body profile captured once per user. Measurements and shape are LOCKED:
  * the try-on pipeline must never alter them (pose may change, size may not).

@@ -35,6 +35,9 @@ appId: com.khushdarji.trynewclothes
     visible: "Classic White Tee"
     timeout: 30000
 - assertVisible: "top · all seasons"
+# TNC-71: the summary line counts my pieces.
+- assertVisible:
+    id: "wardrobe-summary"
 - takeScreenshot: app-android-wardrobe
 # TNC-66: search narrows the list, an unknown term shows the empty state.
 # Submit with Enter (blurOnSubmit closes the keyboard) rather than hideKeyboard: on Android that is

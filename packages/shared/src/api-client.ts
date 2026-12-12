@@ -5,6 +5,7 @@ import type {
   GarmentCategory,
   GarmentSeason,
   GarmentSort,
+  WardrobeSummary,
   GarmentSource,
   GarmentUpdate,
   PersonPhoto,
@@ -103,6 +104,8 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
       const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v).map(([k, v]) => [k, String(v)]));
       return call<Garment[]>(`/garments${query(q)}`);
     },
+    /** TNC-71: total pieces, favourites and count per category. */
+    wardrobeSummary: () => call<WardrobeSummary>("/garments/summary"),
     updateGarment: (id: string, update: GarmentUpdate) =>
       call<Garment>(`/garments/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(update) }),
     /** TNC-67: remove a garment and its stored images; saved looks that used it stay. */
