@@ -37,6 +37,8 @@ appId: com.khushdarji.trynewclothes
 - assertVisible: "top · all seasons"
 - takeScreenshot: app-android-wardrobe
 # TNC-66: search narrows the list, an unknown term shows the empty state.
+# Submit with Enter (blurOnSubmit closes the keyboard) rather than hideKeyboard: on Android that is
+# the Back key, which can leave the screen if the keyboard is already closed.
 - scrollUntilVisible:
     element:
       id: "wardrobe-search"
@@ -45,7 +47,7 @@ appId: com.khushdarji.trynewclothes
 - tapOn:
     id: "wardrobe-search"
 - inputText: "zzzunknown"
-- hideKeyboard
+- pressKey: Enter
 # The empty-state text sits below the add-photo card, search and chips: scroll to it.
 - scrollUntilVisible:
     element: "No garments match your search."
@@ -59,7 +61,7 @@ appId: com.khushdarji.trynewclothes
 - tapOn:
     id: "wardrobe-search"
 - eraseText: 10
-- hideKeyboard
+- pressKey: Enter
 - extendedWaitUntil:
     visible: "Classic White Tee"
     timeout: 15000
