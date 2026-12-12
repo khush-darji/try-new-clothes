@@ -38,7 +38,11 @@ test("a new garment is classified, filterable and correctable", async ({ page },
   await page.getByLabel("Sort").selectOption("oldest");
   await oldest;
   await expect(page.getByRole("article", { name: "Classic White Tee" }).first()).toBeVisible();
+  // Wait for the re-queried list to render before using a card, or it can be replaced mid-click.
+  const newest = page.waitForResponse((r) => r.url().includes("/garments") && r.url().includes("sort=newest"));
   await page.getByLabel("Sort").selectOption("newest");
+  await newest;
+  await expect(page.getByRole("article", { name: "Classic White Tee" }).first()).toBeVisible();
 
   // Correct the detection: outerwear, winter.
   await card.getByRole("button", { name: "Correct details" }).click();
