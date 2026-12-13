@@ -9,6 +9,7 @@ from sqlalchemy import (
     REAL,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -125,6 +126,11 @@ class BodyProfile(Base):
     waist_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
     hip_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
     shape_model_url: Mapped[str | None] = mapped_column(Text)
+    # Fitted body shape (TNC-24): SMPL-X betas, system-owned. Refit only when shape_fit_key changes.
+    shape_betas: Mapped[list[float] | None] = mapped_column(ARRAY(Float))
+    shape_fit_key: Mapped[str | None] = mapped_column(Text)  # hash of default photo + measurements
+    shape_method: Mapped[str | None] = mapped_column(Text)
+    shape_fitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )

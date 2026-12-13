@@ -274,11 +274,22 @@ class BodyProfileIn(BaseModel):
     measurements: BodyMeasurements = Field(default_factory=BodyMeasurements)
 
 
+class BodyShape(BaseModel):
+    """Fitted SMPL-X shape (TNC-24). Read-only for users and for every later pipeline step."""
+
+    betas: list[float]
+    method: str
+    fittedAt: str
+    # True when the default photo or measurements changed since the fit; call POST /me/body-profile/fit.
+    stale: bool = False
+
+
 class BodyProfile(BodyProfileIn):
     """Locked body data used by try-on and AR: pose may change, these values never do."""
 
     # Set by the system from the user's photos (SMPL-X fit, TNC-24); never editable by the user.
     shapeModelUrl: str | None = None
+    shape: BodyShape | None = None
     updatedAt: str | None = None
 
 
