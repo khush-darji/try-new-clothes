@@ -30,6 +30,7 @@ function Looks() {
 
   return (
     <FlatList
+      keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ padding: 16, gap: 12 }}
       ListHeaderComponent={
         <View style={{ gap: 8 }}>
