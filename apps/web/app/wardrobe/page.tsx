@@ -9,20 +9,32 @@ const SEASONS: GarmentSeason[] = ["summer", "winter", "all"];
 const COLORS = ["black", "white", "grey", "navy", "blue", "light blue", "red", "pink", "green", "olive", "yellow",
   "orange", "brown", "beige", "purple"];
 
-function GarmentCard({ garment, onSaved }: { garment: Garment; onSaved: (g: Garment) => void }) {
+function GarmentCard({ garment, onSaved }: { garment: Garment; onSaved: () => void }) {
   const api = useApi();
   const [editing, setEditing] = useState(false);
   const [category, setCategory] = useState(garment.category);
   const [season, setSeason] = useState(garment.season);
   const [colors, setColors] = useState(garment.colors.join(", "));
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const name = garment.title ?? "Untitled garment";
+
+  async function remove() {
+    setError(null);
+    try {
+      await api.deleteGarment(garment.id);
+      onSaved();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
 
   async function save() {
     setError(null);
     try {
       const list = colors.split(",").map((c) => c.trim().toLowerCase()).filter(Boolean).slice(0, 3);
-      onSaved(await api.updateGarment(garment.id, { category, season, colors: list }));
+      await api.updateGarment(garment.id, { category, season, colors: list });
+      onSaved();
       setEditing(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -44,7 +56,21 @@ function GarmentCard({ garment, onSaved }: { garment: Garment; onSaved: (g: Garm
               <span key={c} className="chip">{c}</span>
             ))}
           </p>
-          <button className="btn" onClick={() => setEditing(true)}>Correct details</button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="btn" onClick={() => setEditing(true)}>Correct details</button>
+            {!confirming ? (
+              <button className="btn" style={{ background: "var(--muted)" }} aria-label={`Remove ${name}`} onClick={() => setConfirming(true)}>
+                Remove
+              </button>
+            ) : (
+              <span role="group" aria-label={`Confirm removing ${name}`} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <span className="muted">Remove from wardrobe?</span>
+                <button className="btn" onClick={remove}>Yes, remove</button>
+                <button className="btn" style={{ background: "var(--muted)" }} onClick={() => setConfirming(false)}>Keep</button>
+              </span>
+            )}
+          </div>
+          {error && <p role="alert" style={{ color: "var(--accent)" }}>{error}</p>}
         </>
       ) : (
         <>

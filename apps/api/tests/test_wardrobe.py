@@ -117,3 +117,20 @@ def test_user_can_correct_detection(client: TestClient, monkeypatch: pytest.Monk
     assert client.get("/garments?category=outerwear").json()[0]["id"] == g["id"]
     assert client.patch(f"/garments/{g['id']}", json={"season": "monsoon"}).status_code == 422
     assert client.patch("/garments/00000000-0000-4000-8000-00000000dead", json={"season": "all"}).status_code == 404
+
+
+def test_delete_garment_removes_it_and_its_upload_but_keeps_looks(client: TestClient) -> None:
+    from tests.conftest import sql
+
+    up = client.post("/uploads", content=png((200, 30, 30)), headers={"content-type": "image/png"}).json()
+    g = client.post("/garments", json={"kind": "upload", "uploadId": up["id"]}).json()
+    other = client.post("/garments", json={"kind": "upload", "imageUrl": "https://example.com/o.jpg"}).json()
+    tid = client.post("/try-on", json={"personPhotoId": "p", "garmentIds": [other["id"]]}).json()["id"]
+    look = client.post("/looks", json={"name": "L", "garmentIds": [other["id"]], "tryOnResultIds": [tid]}).json()
+
+    assert client.delete(f"/garments/{g['id']}").status_code == 204
+    assert g["id"] not in [x["id"] for x in client.get("/garments").json()]
+    assert client.delete(f"/garments/{g['id']}").status_code == 404
+    assert sql("select count(*) from uploads")[0][0] == 0  # image bytes removed with it
+    assert client.get(f"/looks/{look['id']}").status_code == 200  # looks are untouched
+    assert client.delete("/garments/not-a-uuid").status_code == 404

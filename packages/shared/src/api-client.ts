@@ -104,6 +104,8 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     },
     updateGarment: (id: string, update: GarmentUpdate) =>
       call<Garment>(`/garments/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(update) }),
+    /** TNC-67: remove a garment and its stored images; saved looks that used it stay. */
+    deleteGarment: (id: string) => call<void>(`/garments/${encodeURIComponent(id)}`, { method: "DELETE" }),
     /** TNC-15: upload a garment photo (jpeg/png/webp, max 8 MB); then add it with ingestGarment({kind:"upload", uploadId}). */
     uploadImage: (data: Blob, contentType: string) =>
       call<UploadResult>("/uploads", { method: "POST", body: data, headers: { "content-type": contentType } }),

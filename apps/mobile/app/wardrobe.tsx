@@ -20,6 +20,16 @@ function Chip({ label, active, onPress, testID }: { label: string; active: boole
 function GarmentRow({ garment, onChanged }: { garment: Garment; onChanged: () => void }) {
   const api = useApi();
   const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const remove = async () => {
+    try {
+      await api.deleteGarment(garment.id);
+      onChanged();
+    } catch (e) {
+      setRemoveError(e instanceof Error ? e.message : String(e));
+    }
+  };
   const update = async (change: { category?: GarmentCategory; season?: GarmentSeason }) => {
     await api.updateGarment(garment.id, change);
     onChanged();
@@ -37,6 +47,17 @@ function GarmentRow({ garment, onChanged }: { garment: Garment; onChanged: () =>
           <Pressable onPress={() => setEditing(!editing)} accessibilityRole="button">
             <Text style={styles.link}>{editing ? "Done" : "Correct details"}</Text>
           </Pressable>
+          {!confirming ? (
+            <Pressable onPress={() => setConfirming(true)} accessibilityRole="button" testID="remove-garment">
+              <Text style={styles.link}>Remove</Text>
+            </Pressable>
+          ) : (
+            <View style={styles.chips}>
+              <Chip label="Yes, remove" active={false} onPress={() => void remove()} testID="confirm-remove-garment" />
+              <Chip label="Keep" active={false} onPress={() => setConfirming(false)} testID="keep-garment" />
+            </View>
+          )}
+          {removeError && <Text accessibilityRole="alert" style={{ color: "#b4532a" }}>{removeError}</Text>}
         </View>
       </View>
       {editing && (

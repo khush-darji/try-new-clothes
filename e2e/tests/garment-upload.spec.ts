@@ -44,3 +44,26 @@ test("a garment photo on a plain backdrop becomes a transparent cut-out", async 
   expect(cut.headers()["content-type"]).toBe("image/png");
   await shot(page, testInfo, "garment-cutout");
 });
+
+/** TNC-67: remove a garment from the wardrobe (with a confirm step). */
+test("remove a garment from my wardrobe after confirming", async ({ page }, testInfo) => {
+  await page.goto("/wardrobe");
+  await page.getByLabel("Garment photo", { exact: true }).setInputFiles(path.join(__dirname, "../fixtures/red-tee.png"));
+  await expect(page.getByText(/Added to your wardrobe as/)).toBeVisible();
+
+  const cards = page.getByRole("article", { name: "Untitled garment" });
+  const before = await cards.count();
+  const card = cards.first(); // newest first
+  await card.getByRole("button", { name: "Remove Untitled garment" }).click();
+  await expect(card.getByText("Remove from wardrobe?")).toBeVisible();
+  await shot(page, testInfo, "wardrobe-remove-confirm");
+
+  // Keep: nothing is removed.
+  await card.getByRole("button", { name: "Keep" }).click();
+  await expect(cards).toHaveCount(before);
+
+  await card.getByRole("button", { name: "Remove Untitled garment" }).click();
+  await card.getByRole("button", { name: "Yes, remove" }).click();
+  await expect(cards).toHaveCount(before - 1);
+  await shot(page, testInfo, "wardrobe-removed");
+});
