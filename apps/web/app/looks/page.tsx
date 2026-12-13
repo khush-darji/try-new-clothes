@@ -31,6 +31,14 @@ export default function LooksPage() {
       .catch((e: unknown) => setError(String(e)));
   }, [api, season, occasion, search, favouritesOnly, sort]);
 
+  const filtered = Boolean(season || occasion || search.trim() || favouritesOnly);
+  const clearFilters = () => {
+    setSeason("");
+    setOccasion("");
+    setSearch("");
+    setFavouritesOnly(false);
+  };
+
   return (
     <>
       <h1>Saved looks</h1>
@@ -82,6 +90,9 @@ export default function LooksPage() {
         </div>
       </div>
       {error && <p className="muted">Could not load looks: {error}</p>}
+      {filtered && (
+        <button type="button" className="secondary" onClick={clearFilters} style={{ marginBottom: 12 }}>Clear filters</button>
+      )}
       {looks?.length === 0 && <p className="muted">No saved looks match.</p>}
       <div className="grid">
         {looks?.map((look) => (

@@ -27,8 +27,15 @@ test("browse, open, rename, re-render and delete a look", async ({ page, request
   await expect(page.getByRole("link", { name })).toBeVisible();
   await page.getByLabel("Search looks").fill("no such look");
   await expect(page.getByText("No saved looks match.")).toBeVisible();
-  await page.getByLabel("Search looks").fill("");
+  // TNC-80: Clear filters resets search, season, occasion and favourites in one click.
+  await page.getByLabel("Season").selectOption("winter");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByLabel("Search looks")).toHaveValue("");
+  await expect(page.getByLabel("Season")).toHaveValue("");
+  await expect(page.getByLabel("Occasion")).toHaveValue("");
   await expect(page.getByRole("link", { name })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
+  await page.getByLabel("Occasion").selectOption("party");
 
   // TNC-73: sort re-queries and keeps the look visible.
   const byName = page.waitForRequest((r) => r.url().includes("/looks") && r.url().includes("sort=name"));
