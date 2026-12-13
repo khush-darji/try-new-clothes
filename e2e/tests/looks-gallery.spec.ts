@@ -26,6 +26,17 @@ test("browse, open, rename, re-render and delete a look", async ({ page, request
   await page.getByLabel("Search looks").fill("");
   await expect(page.getByRole("link", { name })).toBeVisible();
 
+  // TNC-73: sort re-queries and keeps the look visible.
+  const byName = page.waitForRequest((r) => r.url().includes("/looks") && r.url().includes("sort=name"));
+  await page.getByLabel("Sort").selectOption("name");
+  await byName;
+  await expect(page.getByRole("link", { name })).toBeVisible();
+  const oldest = page.waitForRequest((r) => r.url().includes("/looks") && r.url().includes("sort=oldest"));
+  await page.getByLabel("Sort").selectOption("oldest");
+  await oldest;
+  await expect(page.getByRole("link", { name })).toBeVisible();
+  await page.getByLabel("Sort").selectOption("newest");
+
   // Detail: renders and items with a shop link.
   await page.getByRole("link", { name }).click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();

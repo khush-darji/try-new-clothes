@@ -1,10 +1,15 @@
 "use client";
 
-import type { GarmentSeason, Occasion, SavedLook } from "@tnc/shared";
+import type { GarmentSeason, LookSort, Occasion, SavedLook } from "@tnc/shared";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useApi } from "@/lib/api";
 
+const SORTS: { value: LookSort; label: string }[] = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "name", label: "Name A–Z" },
+];
 const OCCASIONS: Occasion[] = ["casual", "work", "party", "sport", "formal", "travel"];
 
 export default function LooksPage() {
@@ -12,15 +17,16 @@ export default function LooksPage() {
   const [season, setSeason] = useState<GarmentSeason | "">("");
   const [occasion, setOccasion] = useState<Occasion | "">("");
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<LookSort>("newest");
   const [looks, setLooks] = useState<SavedLook[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api
-      .listLooks({ season: season || undefined, occasion: occasion || undefined, q: search.trim() || undefined })
+      .listLooks({ season: season || undefined, occasion: occasion || undefined, q: search.trim() || undefined, sort })
       .then(setLooks)
       .catch((e: unknown) => setError(String(e)));
-  }, [api, season, occasion, search]);
+  }, [api, season, occasion, search, sort]);
 
   return (
     <>
@@ -44,6 +50,12 @@ export default function LooksPage() {
           <select id="f-look-occasion" value={occasion} onChange={(e) => setOccasion(e.target.value as Occasion | "")}>
             <option value="">Any occasion</option>
             {OCCASIONS.map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="f-look-sort">Sort</label>
+          <select id="f-look-sort" value={sort} onChange={(e) => setSort(e.target.value as LookSort)}>
+            {SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </div>
       </div>

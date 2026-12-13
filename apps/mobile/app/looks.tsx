@@ -1,27 +1,35 @@
-import type { SavedLook } from "@tnc/shared";
+import type { LookSort, SavedLook } from "@tnc/shared";
 import { Link, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { FlatList, Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
 
+const SORTS: { value: LookSort; label: string }[] = [
+  { value: "newest", label: "newest" },
+  { value: "oldest", label: "oldest" },
+  { value: "name", label: "name A–Z" },
+];
+
 function Looks() {
   const api = useApi();
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<LookSort>("newest");
   const [looks, setLooks] = useState<SavedLook[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   // Refresh when coming back from a look (renamed, deleted, re-rendered).
   useFocusEffect(
     useCallback(() => {
-      api.listLooks({ q: search.trim() || undefined }).then(setLooks).catch((e: unknown) => setError(String(e)));
-    }, [api, search]),
+      api.listLooks({ q: search.trim() || undefined, sort }).then(setLooks).catch((e: unknown) => setError(String(e)));
+    }, [api, search, sort]),
   );
 
   return (
     <FlatList
       contentContainerStyle={{ padding: 16, gap: 12 }}
       ListHeaderComponent={
+        <View style={{ gap: 8 }}>
         <TextInput
           style={styles.search}
           value={search}
@@ -34,6 +42,15 @@ function Looks() {
           autoCorrect={false}
           returnKeyType="search"
         />
+        <View style={styles.chips} accessibilityLabel="Sort looks">
+          {SORTS.map((o) => (
+            <Pressable key={o.value} onPress={() => setSort(o.value)} testID={`look-sort-${o.value}`} accessibilityRole="button"
+              accessibilityState={{ selected: sort === o.value }} style={[styles.chip, sort === o.value && styles.chipActive]}>
+              <Text style={sort === o.value ? styles.chipTextActive : undefined}>{o.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        </View>
       }
       data={looks}
       keyExtractor={(l) => l.id}
@@ -70,6 +87,10 @@ export default function LooksScreen() {
 }
 
 const styles = StyleSheet.create({
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: { borderWidth: 1, borderColor: "#e7e2da", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  chipActive: { backgroundColor: "#b4532a", borderColor: "#b4532a" },
+  chipTextActive: { color: "#fff" },
   search: { borderWidth: 1, borderColor: "#e7e2da", borderRadius: 8, padding: 8, fontSize: 16 },
   card: { flexDirection: "row", gap: 12, borderWidth: 1, borderColor: "#e7e2da", borderRadius: 10, padding: 12 },
   thumb: { width: 72, height: 72, borderRadius: 8 },
