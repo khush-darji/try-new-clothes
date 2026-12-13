@@ -751,6 +751,123 @@
         "title": "Price",
         "type": "object"
       },
+      "Product-Input": {
+        "description": "A real product found for a suggestion (TNC-29).",
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "imageUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imageurl"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "retailer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retailer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "currency",
+          "url"
+        ],
+        "title": "Product",
+        "type": "object"
+      },
+      "Product-Output": {
+        "description": "A real product found for a suggestion (TNC-29).",
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "imageUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imageurl"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "retailer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retailer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "imageUrl",
+          "price",
+          "currency",
+          "url",
+          "retailer"
+        ],
+        "title": "Product",
+        "type": "object"
+      },
       "RenderRequest": {
         "properties": {
           "pose": {
@@ -1116,6 +1233,43 @@
       },
       "SuggestRequest": {
         "properties": {
+          "budgetMax": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budgetmax"
+          },
+          "budgetMin": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budgetmin"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "maxLength": 3,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
           "garmentId": {
             "title": "Garmentid",
             "type": "string"
@@ -1129,6 +1283,18 @@
             ],
             "title": "Mode",
             "type": "string"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "maxLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
           }
         },
         "required": [
@@ -1176,6 +1342,14 @@
               }
             ],
             "title": "Ownedgarmentid"
+          },
+          "products": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Product-Input"
+            },
+            "title": "Products",
+            "type": "array"
           },
           "reason": {
             "title": "Reason",
@@ -1259,6 +1433,14 @@
             ],
             "title": "Ownedgarmentid"
           },
+          "products": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Product-Output"
+            },
+            "title": "Products",
+            "type": "array"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -1297,6 +1479,7 @@
           "season",
           "colors",
           "links",
+          "products",
           "referenceImageUrl",
           "ownedGarmentId"
         ],
