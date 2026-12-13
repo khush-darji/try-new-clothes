@@ -32,7 +32,7 @@ adb install -r "$APK" >/dev/null
 # CI starts and warms Metro in an earlier step (while the emulator boots); start it here otherwise.
 if ! curl -fs http://localhost:8081/status | grep -q running; then
   echo "Starting Metro…"
-  ( cd "$ROOT/apps/mobile" && CI=1 npx expo start --port 8081 > "$OUT_DIR/metro.log" 2>&1 ) &
+  ( cd "$ROOT/apps/mobile" && CI=1 EXPO_PUBLIC_E2E=1 npx expo start --port 8081 > "$OUT_DIR/metro.log" 2>&1 ) &
   trap 'pkill -f "expo start" 2>/dev/null || true' EXIT
   for _ in $(seq 1 120); do curl -fs http://localhost:8081/status | grep -q running && break; sleep 2; done
   curl -fs http://localhost:8081/status | grep -q running || { echo "Metro did not start"; tail -50 "$OUT_DIR/metro.log"; exit 1; }

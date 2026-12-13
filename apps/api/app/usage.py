@@ -125,6 +125,7 @@ async def daily_report(session: AsyncSession, days: int) -> list[dict]:
                 func.count().filter(UsageEvent.status == "error"),
                 func.coalesce(func.avg(UsageEvent.latency_ms), 0),
                 func.coalesce(func.sum(UsageEvent.cost_usd), 0),
+                func.coalesce(func.percentile_cont(0.95).within_group(UsageEvent.latency_ms), 0),
             )
             .where(UsageEvent.created_at >= since)
             .group_by(day, UsageEvent.kind)
@@ -139,6 +140,7 @@ async def daily_report(session: AsyncSession, days: int) -> list[dict]:
             "failures": r[3],
             "failureRate": round(r[3] / r[2], 4) if r[2] else 0.0,
             "avgLatencyMs": int(r[4]),
+            "p95LatencyMs": int(r[6]),
             "costUsd": round(float(r[5]), 4),
         }
         for r in rows
