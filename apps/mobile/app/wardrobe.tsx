@@ -30,6 +30,14 @@ function GarmentRow({ garment, onChanged }: { garment: Garment; onChanged: () =>
       setRemoveError(e instanceof Error ? e.message : String(e));
     }
   };
+  const toggleFavourite = async () => {
+    try {
+      await api.updateGarment(garment.id, { favourite: !garment.favourite });
+      onChanged();
+    } catch (e) {
+      setRemoveError(e instanceof Error ? e.message : String(e));
+    }
+  };
   const update = async (change: { category?: GarmentCategory; season?: GarmentSeason }) => {
     await api.updateGarment(garment.id, change);
     onChanged();
@@ -44,6 +52,10 @@ function GarmentRow({ garment, onChanged }: { garment: Garment; onChanged: () =>
             {garment.category} · {garment.season === "all" ? "all seasons" : garment.season}
           </Text>
           <Text style={styles.muted}>{garment.colors.join(", ") || "no colours detected"}</Text>
+          <Pressable onPress={() => void toggleFavourite()} accessibilityRole="button" testID="favourite-garment"
+            accessibilityState={{ selected: garment.favourite }}>
+            <Text style={styles.link}>{garment.favourite ? "★ Favourite" : "☆ Favourite"}</Text>
+          </Pressable>
           <Pressable onPress={() => setEditing(!editing)} accessibilityRole="button">
             <Text style={styles.link}>{editing ? "Done" : "Correct details"}</Text>
           </Pressable>
@@ -139,11 +151,12 @@ function Wardrobe() {
   const api = useApi();
   const [category, setCategory] = useState<GarmentCategory | null>(null);
   const [search, setSearch] = useState("");
+  const [favouritesOnly, setFavouritesOnly] = useState(false);
   const [garments, setGarments] = useState<Garment[]>([]);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
-    api.listGarments({ category: category ?? undefined, q: search.trim() || undefined }).then(setGarments).catch((e: unknown) => setError(String(e)));
-  }, [api, category, search]);
+    api.listGarments({ category: category ?? undefined, q: search.trim() || undefined, favourite: favouritesOnly || undefined }).then(setGarments).catch((e: unknown) => setError(String(e)));
+  }, [api, category, search, favouritesOnly]);
   useEffect(load, [load]);
 
   return (
@@ -168,6 +181,7 @@ function Wardrobe() {
           />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             <Chip label="all" active={category === null} onPress={() => setCategory(null)} testID="filter-all" />
+            <Chip label="favourites" active={favouritesOnly} onPress={() => setFavouritesOnly(!favouritesOnly)} testID="filter-favourites" />
             {CATEGORIES.map((c) => (
               <Chip key={c} label={c} active={category === c} onPress={() => setCategory(c)} testID={`filter-${c}`} />
             ))}

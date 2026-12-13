@@ -29,6 +29,16 @@ function GarmentCard({ garment, onSaved }: { garment: Garment; onSaved: () => vo
     }
   }
 
+  async function toggleFavourite() {
+    setError(null);
+    try {
+      await api.updateGarment(garment.id, { favourite: !garment.favourite });
+      onSaved();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   async function save() {
     setError(null);
     try {
@@ -58,6 +68,10 @@ function GarmentCard({ garment, onSaved }: { garment: Garment; onSaved: () => vo
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="btn" onClick={() => setEditing(true)}>Correct details</button>
+            <button className="btn" style={{ background: "var(--muted)" }} aria-pressed={garment.favourite}
+              aria-label={`${garment.favourite ? "Unfavourite" : "Favourite"} ${name}`} onClick={toggleFavourite}>
+              {garment.favourite ? "★ Favourite" : "☆ Favourite"}
+            </button>
             {!confirming ? (
               <button className="btn" style={{ background: "var(--muted)" }} aria-label={`Remove ${name}`} onClick={() => setConfirming(true)}>
                 Remove
@@ -155,15 +169,16 @@ export default function WardrobePage() {
   const [season, setSeason] = useState<GarmentSeason | "">("");
   const [color, setColor] = useState("");
   const [search, setSearch] = useState("");
+  const [favouritesOnly, setFavouritesOnly] = useState(false);
   const [garments, setGarments] = useState<Garment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     api
-      .listGarments({ category: category || undefined, season: season || undefined, color: color || undefined, q: search.trim() || undefined })
+      .listGarments({ category: category || undefined, season: season || undefined, color: color || undefined, q: search.trim() || undefined, favourite: favouritesOnly || undefined })
       .then(setGarments)
       .catch((e: unknown) => setError(String(e)));
-  }, [api, category, season, color, search]);
+  }, [api, category, season, color, search, favouritesOnly]);
   useEffect(load, [load]);
 
   return (
@@ -176,6 +191,10 @@ export default function WardrobePage() {
         <input id="f-search" type="search" maxLength={60} placeholder="Name, brand, colour…" value={search}
           onChange={(e) => setSearch(e.target.value)} />
       </div>
+      <label style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 16 }}>
+        <input type="checkbox" checked={favouritesOnly} onChange={(e) => setFavouritesOnly(e.target.checked)} />
+        Favourites only
+      </label>
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", marginBottom: 16 }}>
         <div>
           <label htmlFor="f-category">Category</label>
@@ -204,7 +223,7 @@ export default function WardrobePage() {
       {garments?.length === 0 && <p className="muted">No garments match. Add a photo above, or a product link on the Try on page.</p>}
       <div className="grid">
         {garments?.map((g) => (
-          <GarmentCard key={`${g.id}-${g.category}-${g.season}-${g.colors.join()}`} garment={g} onSaved={load} />
+          <GarmentCard key={`${g.id}-${g.category}-${g.season}-${g.colors.join()}-${g.favourite}`} garment={g} onSaved={load} />
         ))}
       </div>
     </>

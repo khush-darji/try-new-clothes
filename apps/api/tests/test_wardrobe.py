@@ -119,6 +119,19 @@ def test_user_can_correct_detection(client: TestClient, monkeypatch: pytest.Monk
     assert client.patch("/garments/00000000-0000-4000-8000-00000000dead", json={"season": "all"}).status_code == 404
 
 
+def test_favourite_garments_toggle_and_filter(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    a = add(client, monkeypatch, "Classic White Tee", png((245, 245, 245)))
+    b = add(client, monkeypatch, "Navy Chinos", png((20, 30, 80)))
+    assert a["favourite"] is False
+    r = client.patch(f"/garments/{b['id']}", json={"favourite": True})
+    assert r.status_code == 200 and r.json()["favourite"] is True
+    assert [g["id"] for g in client.get("/garments?favourite=true").json()] == [b["id"]]
+    assert len(client.get("/garments").json()) == 2
+    assert client.patch(f"/garments/{b['id']}", json={"season": "winter"}).json()["favourite"] is True  # untouched
+    assert client.patch(f"/garments/{b['id']}", json={"favourite": False}).json()["favourite"] is False
+    assert client.get("/garments?favourite=true").json() == []
+
+
 def test_delete_garment_removes_it_and_its_upload_but_keeps_looks(client: TestClient) -> None:
     from tests.conftest import sql
 

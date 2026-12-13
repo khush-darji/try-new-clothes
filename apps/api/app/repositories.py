@@ -38,6 +38,7 @@ def garment_out(g: t.Garment) -> models.Garment:
         id=str(g.id), category=g.category, season=g.season, title=g.title, imageUrl=g.image_url,
         originalImageUrl=g.original_image_url, productUrl=g.product_url,
         brand=g.brand, price=price, colors=list(g.colors),
+        favourite=g.favourite,
     )
 
 
@@ -523,8 +524,11 @@ async def list_garments(
     season: str | None,
     color: str | None,
     q: str | None = None,
+    favourite: bool | None = None,
 ) -> list[t.Garment]:
     stmt = select(t.Garment).where(t.Garment.user_id == user_id)
+    if favourite:
+        stmt = stmt.where(t.Garment.favourite.is_(True))
     terms = (q or "").lower().split()[:5]
     for term in terms:
         # Every word must match the title, brand, category or a colour (LIKE wildcards escaped).
@@ -582,6 +586,8 @@ async def update_garment(
     for field, column in (("title", "title"), ("category", "category"), ("season", "season")):
         if changes.get(field) is not None:
             setattr(row, column, changes[field])
+    if changes.get("favourite") is not None:
+        row.favourite = changes["favourite"]
     if "colors" in changes and changes["colors"] is not None:
         row.colors = [c.strip().lower() for c in changes["colors"] if c.strip()][:3]
     await session.commit()

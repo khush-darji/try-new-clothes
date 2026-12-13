@@ -83,6 +83,7 @@ class Garment(BaseModel):
     brand: str | None = None
     price: Price | None = None
     colors: list[str] = []
+    favourite: bool = False  # starred by the user (TNC-68)
 
 
 class TryOnRequest(BaseModel):
@@ -343,3 +344,4 @@ class GarmentUpdate(BaseModel):
     category: GarmentCategory | None = None
     season: GarmentSeason | None = None
     colors: list[str] | None = Field(default=None, max_length=3)
+    favourite: bool | None = None

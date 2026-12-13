@@ -40,6 +40,8 @@ export const Garment = z.object({
   brand: z.string().nullable(),
   price: z.object({ amount: z.number(), currency: z.string() }).nullable(),
   colors: z.array(z.string()).default([]),
+  /** TNC-68: starred by the user. */
+  favourite: z.boolean().default(false),
 });
 
 /**
@@ -183,6 +185,7 @@ export const SavedLookInput = SavedLook.omit({ id: true, createdAt: true, thumbn
 
 /** Body for PATCH /garments/{id}: correct detected values; only provided fields change. */
 export const GarmentUpdate = z.object({
+  favourite: z.boolean().nullable().optional(),
   title: z.string().min(1).max(200).nullable().optional(),
   category: GarmentCategory.nullable().optional(),
   season: GarmentSeason.nullable().optional(),
