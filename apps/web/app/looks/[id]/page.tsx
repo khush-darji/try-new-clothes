@@ -17,6 +17,7 @@ export default function LookPage() {
   const [detail, setDetail] = useState<LookDetail | null>(null);
   const [name, setName] = useState("");
   const [occasion, setOccasion] = useState<Occasion | "">("");
+  const [note, setNote] = useState("");
   const [pose, setPose] = useState<Pose>("original");
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,6 +30,7 @@ export default function LookPage() {
     setDetail(d);
     setName(d.look.name);
     setOccasion(d.look.occasion ?? "");
+    setNote(d.look.note ?? "");
   };
   useEffect(() => {
     api.getLook(id).then(show).catch((e: unknown) => setError(String(e)));
@@ -160,6 +162,15 @@ export default function LookPage() {
         <button className="btn" style={{ marginTop: 12 }} disabled={busy}
           onClick={() => act(() => api.updateLook(id, { name, occasion: occasion || null }), "Saved")}>
           Save changes
+        </button>
+
+        <h2>My note</h2>
+        <p className="muted">Only you can see this. It is never on the shared link.</p>
+        <label htmlFor="look-note">Note</label>
+        <textarea id="look-note" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+        <button className="btn" style={{ marginTop: 8 }} disabled={busy}
+          onClick={() => act(() => api.updateLook(id, { note }), "Note saved")}>
+          Save note
         </button>
 
         <h2>Re-render</h2>

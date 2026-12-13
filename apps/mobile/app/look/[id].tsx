@@ -15,6 +15,7 @@ function Look() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [detail, setDetail] = useState<LookDetail | null>(null);
   const [name, setName] = useState("");
+  const [note, setNote] = useState("");
   const [pose, setPose] = useState<Pose>("original");
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,6 +25,7 @@ function Look() {
   const show = (d: LookDetail) => {
     setDetail(d);
     setName(d.look.name);
+    setNote(d.look.note ?? "");
   };
   useEffect(() => {
     api.getLook(id).then(show).catch((e: unknown) => setStatus(String(e)));
@@ -155,6 +157,11 @@ function Look() {
       <Button title={detail.look.favourite ? "★ Favourite" : "☆ Favourite"} disabled={busy} testID="favourite-look"
         accessibilityLabel={detail.look.favourite ? "Unfavourite look" : "Favourite look"}
         onPress={() => act(() => api.updateLook(id, { favourite: !detail.look.favourite }), detail.look.favourite ? "Removed from favourites" : "Added to favourites")} />
+
+      <Text style={styles.section}>My note</Text>
+      <Text style={styles.muted}>Only you can see this. It is never on the shared link.</Text>
+      <TextInput style={styles.input} value={note} onChangeText={setNote} multiline maxLength={500} testID="look-note" accessibilityLabel="Look note" />
+      <Button title="Save note" disabled={busy} testID="save-look-note" onPress={() => act(() => api.updateLook(id, { note }), "Note saved")} />
 
       <Text style={styles.section}>3D and AR</Text>
       <Text style={styles.muted}>See this look as a 3D model of you, placed in your room. Links are private and expire.</Text>

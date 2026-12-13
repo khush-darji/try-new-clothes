@@ -15,7 +15,9 @@ appId: com.khushdarji.trynewclothes
     timeout: 60000
 - tapOn:
     id: "duplicate-look"
-- extendedWaitUntil:
-    visible: "Maestro gallery look \\(copy\\)"
-    timeout: 30000
+# The copy opens with the scroll position kept: scroll back up to its title.
+- scrollUntilVisible:
+    element: "Maestro gallery look \\(copy\\)"
+    direction: UP
+    timeout: 60000
 - takeScreenshot: app-android-look-duplicate
