@@ -1,7 +1,7 @@
 import type { Garment, GarmentCategory, GarmentSeason } from "@tnc/shared";
 import { useCallback, useEffect, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
-import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
 
@@ -117,11 +117,12 @@ function AddGarmentPhoto({ onAdded }: { onAdded: () => void }) {
 function Wardrobe() {
   const api = useApi();
   const [category, setCategory] = useState<GarmentCategory | null>(null);
+  const [search, setSearch] = useState("");
   const [garments, setGarments] = useState<Garment[]>([]);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
-    api.listGarments({ category: category ?? undefined }).then(setGarments).catch((e: unknown) => setError(String(e)));
-  }, [api, category]);
+    api.listGarments({ category: category ?? undefined, q: search.trim() || undefined }).then(setGarments).catch((e: unknown) => setError(String(e)));
+  }, [api, category, search]);
   useEffect(load, [load]);
 
   return (
@@ -132,6 +133,18 @@ function Wardrobe() {
       ListHeaderComponent={
         <View>
           <AddGarmentPhoto onAdded={load} />
+          <TextInput
+            style={styles.search}
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search wardrobe"
+            accessibilityLabel="Search wardrobe"
+            testID="wardrobe-search"
+            maxLength={60}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+          />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             <Chip label="all" active={category === null} onPress={() => setCategory(null)} testID="filter-all" />
             {CATEGORIES.map((c) => (
@@ -140,7 +153,7 @@ function Wardrobe() {
           </ScrollView>
         </View>
       }
-      ListEmptyComponent={<Text style={styles.muted}>{error ?? "No garments yet. Add a photo above, or a product link on Try on."}</Text>}
+      ListEmptyComponent={<Text style={styles.muted}>{error ?? (search.trim() ? "No garments match your search." : "No garments yet. Add a photo above, or a product link on Try on.")}</Text>}
       renderItem={({ item }) => <GarmentRow garment={item} onChanged={load} />}
     />
   );
@@ -160,6 +173,7 @@ const styles = StyleSheet.create({
   title: { fontWeight: "600", fontSize: 16 },
   muted: { color: "#6d675f" },
   link: { color: "#b4532a", fontWeight: "600", paddingVertical: 4 },
+  search: { borderWidth: 1, borderColor: "#e7e2da", borderRadius: 8, padding: 10, marginBottom: 10, fontSize: 16 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { borderWidth: 1, borderColor: "#e7e2da", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   chipActive: { backgroundColor: "#b4532a", borderColor: "#b4532a" },

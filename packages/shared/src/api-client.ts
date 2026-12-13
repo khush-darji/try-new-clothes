@@ -62,6 +62,12 @@ async function errorMessage(res: Response): Promise<string> {
 }
 
 /** Tiny typed client shared by web and mobile. */
+/** "?a=1" or "" — avoids URLSearchParams.size, which Hermes (React Native) does not implement. */
+function query(params: URLSearchParams): string {
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
 export function createApiClient(baseUrl: string, options: ApiClientOptions = {}) {
   const fetchImpl = options.fetchImpl ?? fetch;
 
@@ -92,9 +98,9 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     saveBodyProfile: (input: BodyProfileInput) =>
       call<BodyProfile>("/me/body-profile", { method: "PUT", body: JSON.stringify(input) }),
     fitBodyShape: () => call<BodyProfile>("/me/body-profile/fit", { method: "POST" }),
-    listGarments: (filters: { category?: GarmentCategory; season?: GarmentSeason; color?: string } = {}) => {
+    listGarments: (filters: { category?: GarmentCategory; season?: GarmentSeason; color?: string; q?: string } = {}) => {
       const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as Array<[string, string]>);
-      return call<Garment[]>(`/garments${q.size ? `?${q}` : ""}`);
+      return call<Garment[]>(`/garments${query(q)}`);
     },
     updateGarment: (id: string, update: GarmentUpdate) =>
       call<Garment>(`/garments/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(update) }),
@@ -119,7 +125,7 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
       call<SuggestionTryOnResult>("/suggestions/try-on", { method: "POST", body: JSON.stringify(req) }),
     listLooks: (filters: { season?: GarmentSeason; occasion?: Occasion } = {}) => {
       const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as Array<[string, string]>);
-      return call<SavedLook[]>(`/looks${q.size ? `?${q}` : ""}`);
+      return call<SavedLook[]>(`/looks${query(q)}`);
     },
     getLook: (id: string) => call<LookDetail>(`/looks/${encodeURIComponent(id)}`),
     updateLook: (id: string, update: LookUpdate) =>
