@@ -34,7 +34,7 @@ export default function LooksPage() {
       <h1>Saved looks</h1>
       <div style={{ marginBottom: 16 }}>
         <label htmlFor="f-look-search">Search looks</label>
-        <input id="f-look-search" type="search" maxLength={60} placeholder="Look name…" value={search}
+        <input id="f-look-search" type="search" maxLength={60} placeholder="Name or note…" value={search}
           onChange={(e) => setSearch(e.target.value)} />
       </div>
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", marginBottom: 16 }}>

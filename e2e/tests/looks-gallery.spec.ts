@@ -77,6 +77,15 @@ test("browse, open, rename, re-render and delete a look", async ({ page, request
   await expect(page.getByLabel("Note", { exact: true })).toHaveValue("wear with white sneakers");
   await shot(page, testInfo, "look-note");
 
+  // TNC-77: the gallery search also finds the look by a word in its note.
+  await page.goto("/looks");
+  await page.getByLabel("Search looks").fill("sneakers");
+  await expect(page.getByRole("link", { name: renamed })).toBeVisible();
+  await page.getByLabel("Search looks").fill("flip-flops");
+  await expect(page.getByText("No saved looks match.")).toBeVisible();
+  await page.getByLabel("Search looks").fill("");
+  await page.getByRole("link", { name: renamed }).first().click();
+
   // TNC-74: duplicate opens a private copy; deleting the copy leaves the original.
   await page.getByRole("button", { name: "Duplicate look" }).click();
   await expect(page.getByRole("heading", { name: `${renamed} (copy)`, level: 1 })).toBeVisible();

@@ -2475,7 +2475,7 @@
     },
     "/looks": {
       "get": {
-        "description": "`q` is a case-insensitive search: every word must match the look name. `sort`: newest (default), oldest or name A-Z.",
+        "description": "`q` is a case-insensitive search: every word must match the look name or private note. `sort`: newest (default), oldest or name A-Z.",
         "operationId": "list_looks_looks_get",
         "parameters": [
           {

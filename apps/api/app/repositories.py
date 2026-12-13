@@ -268,9 +268,14 @@ async def list_looks(
         stmt = stmt.order_by(func.lower(t.SavedLook.name), newest)
     else:
         stmt = stmt.order_by(newest)
-    for term in (q or "").lower().split()[:5]:  # every word must match the name (LIKE wildcards escaped)
+    for term in (q or "").lower().split()[:5]:  # every word must match the name or the note (LIKE wildcards escaped)
         like = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        stmt = stmt.where(func.lower(t.SavedLook.name).like(like, escape="\\"))
+        stmt = stmt.where(
+            or_(
+                func.lower(t.SavedLook.name).like(like, escape="\\"),
+                func.lower(func.coalesce(t.SavedLook.note, "")).like(like, escape="\\"),
+            )
+        )
     if occasion:
         stmt = stmt.where(t.SavedLook.occasion == occasion)
     if favourite:
