@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     body_tolerance: float = 0.03  # max relative change of any silhouette ratio
     # Body shape fitter (TNC-24): "basic" (Pillow silhouette + measurements) or "smplx" (needs model files).
     body_fitter: Literal["basic", "smplx"] = "basic"
+    avatar_backend: Literal["parametric", "smplx"] = "parametric"  # TNC-37
     # Re-pose backend (TNC-25): "basic" (no model, render unchanged) or "generator" (pose-conditioned model).
     repose_backend: Literal["basic", "generator"] = "basic"
     # Hairstyle preview backend (TNC-32): "basic" (Pillow stand-in) or "generator" (hair-editing model).
