@@ -34,6 +34,7 @@ export const LooksSummary = z.object({
   total: z.number().int(),
   favourites: z.number().int(),
   bySeason: z.record(z.string(), z.number().int()),
+  byOccasion: z.record(z.string(), z.number().int()).optional(),
 });
 export type LooksSummary = z.infer<typeof LooksSummary>;
 
