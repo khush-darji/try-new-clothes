@@ -36,7 +36,7 @@ from app.models import (
     Usage,
     UsageReport,
 )
-from app.services import body_shape, ingest, normalize, stylist, tryon
+from app.services import body_shape, ingest, normalize, repose, stylist, tryon
 from app.services.uploads import MAX_UPLOAD_BYTES, PERSON_MIN_SIDE, UploadError, validate_image
 
 router = APIRouter()
@@ -341,6 +341,22 @@ async def _person_url(session: AsyncSession, user_id: uuid.UUID, settings: Setti
     return _photo_url(settings, str(row.id)) if row else None
 
 
+async def _repose(session: AsyncSession, user_id: uuid.UUID, settings: Settings, image_url: str, pose: str) -> str:
+    try:
+        row = await repo.fit_body_shape(session, user_id, body_shape.get_fitter(settings.body_fitter))
+        betas = list(row.shape_betas or [])
+    except body_shape.NothingToFit:
+        betas = [0.0] * body_shape.N_BETAS  # no photo or measurements yet: neutral shape, size is still checked later
+    except body_shape.FitterUnavailable as e:
+        raise HTTPException(503, "Body shape fitting is not available right now.") from e
+    try:
+        return await repose.repose(repose.get_reposer(settings.repose_backend), image_url, pose, betas)
+    except repose.ReposeUnavailable as e:
+        raise HTTPException(503, "Changing pose is not available right now. Try again with your own pose.") from e
+    except repose.ShapeLockViolation as e:
+        raise HTTPException(409, "This render changed your body shape, so it was discarded. Try again.") from e
+
+
 async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: Settings, req: TryOnRequest):  # type: ignore[no-untyped-def]
     """Shared by POST /try-on and look re-renders: consent, provider render, identity check, persist."""
     try:
@@ -359,6 +375,8 @@ async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: S
     await usage.check_limit(session, user_id, "try_on", settings)
     async with usage.track(session, user_id, "try_on", settings):
         image_url = await tryon.get_provider(settings).render(person_url, garments, req)
+        if repose.pose_params(req.pose) is not None:  # TNC-25: pose changes, the stored body shape never does
+            image_url = await _repose(session, user_id, settings, image_url, req.pose)
         composited = False
         if settings.effective_face_composite:  # TNC-21: the real face goes back onto every render
             fixed = await tryon.face_composite(person_url, image_url)
