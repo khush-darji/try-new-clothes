@@ -94,3 +94,8 @@ async def identity_score(source_url: str, render_url: str) -> float:
 async def face_composite(source_url: str, render_url: str) -> str | None:
     """Render with the source face composited back in (the one retry for a drifted face)."""
     return await face_identity.composite_face_url(source_url, render_url)
+
+
+async def light_makeup(image_url: str) -> str | None:
+    """Render with subtle skin evening, lip tint and brow definition (face geometry unchanged)."""
+    return await face_identity.light_makeup_url(image_url)

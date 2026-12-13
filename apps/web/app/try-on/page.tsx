@@ -12,6 +12,7 @@ export default function TryOnPage() {
   const api = useApi();
   const [productUrl, setProductUrl] = useState("");
   const [pose, setPose] = useState<Pose>("original");
+  const [lightMakeup, setLightMakeup] = useState(false);
   // TNC-22: up to 2 extra pieces; the API layers them bottom -> top -> outerwear.
   const [extraUrls, setExtraUrls] = useState<string[]>([]);
   const [garments, setGarments] = useState<Garment[]>([]);
@@ -46,7 +47,7 @@ export default function TryOnPage() {
       setGarments(ingested);
       setLookName(garment.title ? `Look with ${garment.title}` : "My new look");
       // TODO(TNC): replace with the signed-in user's selected photo.
-      const tryOn = await api.tryOn({ personPhotoId: "default", garmentIds: ingested.map((g) => g.id), pose, makeup: "none" });
+      const tryOn = await api.tryOn({ personPhotoId: "default", garmentIds: ingested.map((g) => g.id), pose, makeup: lightMakeup ? "light" : "none" });
       setResult(tryOn);
       setSuggestions(await api.suggest(garment.id));
     } catch (e) {
@@ -73,7 +74,7 @@ export default function TryOnPage() {
     setError(null);
     setSaved(null);
     try {
-      const res = await api.trySuggestion({ garmentIds: garments.map((g) => g.id), suggestion: item, pose });
+      const res = await api.trySuggestion({ garmentIds: garments.map((g) => g.id), suggestion: item, pose, makeup: lightMakeup ? "light" : "none" });
       setGarments([...garments, res.garment]);
       setResult(res.result);
       setNotice(`Added “${res.garment.title ?? item.title}” to your outfit (${garments.length + 1} pieces).`);
@@ -152,6 +153,11 @@ export default function TryOnPage() {
           }}
         />
         <PosePicker value={pose} onChange={setPose} />
+        <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "8px 0" }}>
+          <input type="checkbox" data-testid="makeup-toggle" checked={lightMakeup} onChange={(e) => setLightMakeup(e.target.checked)} />
+          <span>Light makeup (subtle skin evening, lip tint, brows)</span>
+        </label>
+        <p className="muted" style={{ fontSize: 13 }}>Your face is always kept as it is. Makeup only changes colour, never the shape of your face.</p>
         <button className="btn" onClick={run} disabled={busy || !productUrl}>
           {busy ? "Working…" : "Try it on"}
         </button>

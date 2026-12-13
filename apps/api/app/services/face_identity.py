@@ -20,7 +20,7 @@ import math
 from typing import Protocol
 
 import httpx
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 # Face region of a portrait photo as fractions of width/height (left, top, right, bottom).
 FACE_BOX = (0.30, 0.04, 0.70, 0.30)
@@ -135,19 +135,98 @@ async def score(kind: str, source_url: str, render_url: str) -> float:
         return 0.0
 
 
-def composite_face(source: bytes, render: bytes) -> bytes:
-    """Paste the source face region onto the render; returns PNG bytes.
+def _feather_mask(size: tuple[int, int], *, ellipse: bool = False) -> Image.Image:
+    """Mask that is 255 over the face region and fades to 0 over a thin band at the border."""
+    w, h = size
+    band = max(1, int(min(w, h) * 0.06))
+    mask = Image.new("L", size, 0)
+    d = ImageDraw.Draw(mask)
+    box = (band, band, w - 1 - band, h - 1 - band)
+    d.ellipse(box, fill=255) if ellipse else d.rectangle(box, fill=255)
+    return mask.filter(ImageFilter.GaussianBlur(band / 2))
 
-    Only the face box is replaced, so clothes, pose and body of the render are untouched.
+
+def _padded_box(img: Image.Image, pad: float = 0.03) -> tuple[int, int, int, int]:
+    """FACE_BOX grown by ``pad`` (fraction of the image) on every side, clamped to the image."""
+    w, h = img.size
+    return (
+        max(0, int((FACE_BOX[0] - pad) * w)),
+        max(0, int((FACE_BOX[1] - pad) * h)),
+        min(w, int((FACE_BOX[2] + pad) * w)),
+        min(h, int((FACE_BOX[3] + pad) * h)),
+    )
+
+
+def composite_face(source: bytes, render: bytes) -> bytes:
+    """Blend the source face onto the render; the face box is fully replaced, the edge feathered outward.
+
+    Only the face region (plus a thin blend band around it) is replaced, so clothes, pose and body
+    of the render are untouched. Geometry is never warped: the patch is the source crop resized to
+    the render's box. (A face-parsing model would give a tighter mask; the box is the no-model fallback.)
     """
     src, out = _open(source), _open(render)
-    patch = _crop(src).resize(_crop(out).size, Image.Resampling.LANCZOS)
-    w, h = out.size
-    left, top = int(FACE_BOX[0] * w), int(FACE_BOX[1] * h)
-    out.paste(patch, (left, top))
+    box = _padded_box(out)
+    size = (box[2] - box[0], box[3] - box[1])
+    patch = src.crop(_padded_box(src)).resize(size, Image.Resampling.LANCZOS)
+    band = max(2, int(min(size) * 0.12))
+    mask = Image.new("L", size, 0)
+    ImageDraw.Draw(mask).rectangle((band // 2, band // 2, size[0] - 1 - band // 2, size[1] - 1 - band // 2), fill=255)
+    out.paste(patch, box[:2], mask.filter(ImageFilter.GaussianBlur(band / 4)))
+    return _png(out)
+
+
+def _png(img: Image.Image) -> bytes:
     buf = io.BytesIO()
-    out.save(buf, "PNG")
+    img.save(buf, "PNG")
     return buf.getvalue()
+
+
+def _blend(base: Image.Image, top: Image.Image, mask: Image.Image, strength: float) -> Image.Image:
+    return Image.composite(top, base, mask.point(lambda v: int(v * strength)))
+
+
+def apply_light_makeup(image: bytes) -> bytes:
+    """Subtle skin evening, lip tint and brow definition inside the face box; returns PNG bytes.
+
+    Colour/tone changes only (blur-blend, tint, darken) with soft masks: no pixel is moved, so the
+    facial geometry is unchanged. Regions are fixed fractions of the face box (no landmark model).
+    """
+    img = _open(image)
+    w, h = img.size
+    fx0, fy0, fx1, fy1 = int(FACE_BOX[0] * w), int(FACE_BOX[1] * h), int(FACE_BOX[2] * w), int(FACE_BOX[3] * h)
+    face = img.crop((fx0, fy0, fx1, fy1))
+    fw, fh = face.size
+    # Skin evening: blend 35% of a blurred copy over the whole face ellipse.
+    soft = face.filter(ImageFilter.GaussianBlur(max(1.0, fw * 0.02)))
+    face = _blend(face, soft, _feather_mask(face.size, ellipse=True), 0.35)
+    # Lip tint: warm rose over the mouth band, only on already-reddish pixels.
+    lip_box = (int(fw * 0.30), int(fh * 0.66), int(fw * 0.70), int(fh * 0.86))
+    lips = face.crop(lip_box)
+    lip_mask = Image.new("L", lips.size, 0)
+    ImageDraw.Draw(lip_mask).ellipse((0, 0, lips.size[0] - 1, lips.size[1] - 1), fill=255)
+    lip_mask = lip_mask.filter(ImageFilter.GaussianBlur(max(1.0, lips.size[1] * 0.2)))
+    r, g, _b = lips.split()
+    reddish = ImageChops.subtract(r, g).point(lambda v: 255 if v > 25 else 0)
+    lip_mask = ImageChops.multiply(lip_mask, reddish)
+    tint = Image.blend(lips, Image.new("RGB", lips.size, (190, 70, 90)), 0.5)
+    face.paste(_blend(lips, tint, lip_mask, 0.6), lip_box[:2])
+    # Brow definition: darken the dark pixels of the brow band.
+    brow_box = (int(fw * 0.12), int(fh * 0.28), int(fw * 0.88), int(fh * 0.42))
+    brows = face.crop(brow_box)
+    dark = brows.convert("L").point(lambda v: 255 if v < 110 else 0).filter(ImageFilter.GaussianBlur(1))
+    deeper = brows.point(lambda v: int(v * 0.8))
+    face.paste(_blend(brows, deeper, dark, 0.7), brow_box[:2])
+    img.paste(face, (fx0, fy0))
+    return _png(img)
+
+
+async def light_makeup_url(image_url: str) -> str | None:
+    """Data URL of the image with light makeup, or None when it can't be built (image is kept as is)."""
+    try:
+        data = apply_light_makeup(await load_image_bytes(image_url))
+    except Exception:  # noqa: BLE001 - never leak URLs or bytes
+        return None
+    return "data:image/png;base64," + base64.b64encode(data).decode()
 
 
 async def composite_face_url(source_url: str, render_url: str) -> str | None:

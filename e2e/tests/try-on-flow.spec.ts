@@ -42,6 +42,20 @@ test("add garment from a link, try on, get suggestions, save the look", async ({
   await shot(page, testInfo, "look-saved");
 });
 
+test("light makeup is off by default and is sent when switched on (TNC-21)", async ({ page }, testInfo) => {
+  await page.goto("/try-on");
+  const toggle = page.getByTestId("makeup-toggle");
+  await expect(toggle).not.toBeChecked();
+  await expect(page.getByText(/Your face is always kept as it is/)).toBeVisible();
+  await toggle.check();
+  await page.getByLabel("Product link").fill(PRODUCT_URL);
+  const req = page.waitForRequest((r) => r.url().endsWith("/try-on") && r.method() === "POST");
+  await page.getByRole("button", { name: "Try it on" }).click();
+  expect((await req).postDataJSON().makeup).toBe("light");
+  await expect(page.getByRole("img", { name: "You wearing the selected garment" })).toBeVisible();
+  await shot(page, testInfo, "try-on-light-makeup");
+});
+
 test("a product page without an image shows a helpful error", async ({ page }) => {
   await page.goto("/try-on");
   await page.getByLabel("Product link").fill(PRODUCT_URL.replace("white-tee.html", "no-image.html"));
