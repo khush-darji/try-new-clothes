@@ -81,7 +81,7 @@ env:
     visible: "Saved “Look with Classic White Tee”"
     timeout: 30000
 - tapOn: "View saved looks"
-# the list loads asynchronously after the screen opens
+# The saved-looks list loads from the API; assertVisible only waits a few seconds, which flaked on CI.
 - extendedWaitUntil:
     visible: "Look with Classic White Tee"
     timeout: 30000

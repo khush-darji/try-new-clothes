@@ -240,6 +240,22 @@ class Usage(BaseModel):
     suggestions: UsageKind
 
 
+class UsageDay(BaseModel):
+    date: str
+    kind: Literal["try_on", "suggestions"]
+    calls: int
+    failures: int
+    failureRate: float
+    avgLatencyMs: int
+    costUsd: float
+
+
+class UsageReport(BaseModel):
+    """Operator dashboard: all users' try-on and stylist calls per day (TNC-42)."""
+
+    days: list[UsageDay]
+
+
 # ---------- body profile (TNC-13) ----------
 # Ranges are sanity limits for human measurements in centimetres.
 
