@@ -1,0 +1,44 @@
+# TNC-72: search my saved looks by name.
+appId: com.khushdarji.trynewclothes
+---
+- runScript: scripts/seed-look.js
+- runFlow: subflows/open-app.yaml
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "Saved looks"
+      - assertVisible: "Maestro gallery look"
+# TNC-78: the summary line counts my looks.
+- assertVisible:
+    id: "looks-summary"
+- tapOn:
+    id: "looks-search"
+- inputText: "zzznomatch"
+- extendedWaitUntil:
+    visible: "No saved looks match."
+    timeout: 20000
+# TNC-81: the result count shows while a filter is active.
+- assertVisible:
+    id: "looks-result-count"
+# TNC-80: one tap clears the filters and brings every look back.
+- tapOn:
+    id: "looks-clear-filters"
+- extendedWaitUntil:
+    visible: "Maestro gallery look"
+    timeout: 20000
+- tapOn:
+    id: "looks-search"
+- inputText: "gallery"
+- extendedWaitUntil:
+    visible: "Maestro gallery look"
+    timeout: 20000
+- takeScreenshot: app-android-looks-search
+# TNC-73: sort chips re-query without losing the look.
+- tapOn:
+    id: "look-sort-name"
+- extendedWaitUntil:
+    visible: "Maestro gallery look"
+    timeout: 20000
+- tapOn:
+    id: "look-sort-newest"
+- assertVisible: "Maestro gallery look"

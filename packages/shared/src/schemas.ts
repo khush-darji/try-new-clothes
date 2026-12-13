@@ -27,6 +27,19 @@ export const GarmentCategory = z.enum([
 export const Season = z.enum(["summer", "winter", "spring", "autumn", "all"]);
 /** Seasons a garment is detected/corrected into (TNC-18). */
 export const GarmentSeason = z.enum(["summer", "winter", "all"]);
+/** TNC-70: wardrobe list order (query parameter of GET /garments). */
+/** TNC-73: saved-looks list order (query parameter of GET /looks). */
+/** TNC-78: saved-looks totals (GET /looks/summary). */
+export const LooksSummary = z.object({
+  total: z.number().int(),
+  favourites: z.number().int(),
+  bySeason: z.record(z.string(), z.number().int()),
+  byOccasion: z.record(z.string(), z.number().int()).optional(),
+});
+export type LooksSummary = z.infer<typeof LooksSummary>;
+
+export const LookSort = z.enum(["newest", "oldest", "name"]);
+export const GarmentSort = z.enum(["newest", "oldest", "name", "brand"]);
 
 export const Garment = z.object({
   id: z.string(),
@@ -43,6 +56,14 @@ export const Garment = z.object({
   /** TNC-68: starred by the user. */
   favourite: z.boolean().default(false),
 });
+
+/** TNC-71: wardrobe totals (GET /garments/summary). */
+export const WardrobeSummary = z.object({
+  total: z.number().int(),
+  favourites: z.number().int(),
+  byCategory: z.record(z.string(), z.number().int()),
+});
+export type WardrobeSummary = z.infer<typeof WardrobeSummary>;
 
 /**
  * Body profile captured once per user. Measurements and shape are LOCKED:
@@ -174,10 +195,14 @@ export const SavedLook = z.object({
   /** Latest render (gallery thumbnail) and the season the outfit suits, derived by the API. */
   thumbnailUrl: z.string().nullable(),
   season: GarmentSeason,
+  /** TNC-75: starred by the user. */
+  favourite: z.boolean().default(false),
+  /** TNC-76: private note, never shown on the shared link. */
+  note: z.string().nullable().default(null),
 });
 
 /** Body for POST /looks (suggestions and export are optional when saving). */
-export const SavedLookInput = SavedLook.omit({ id: true, createdAt: true, thumbnailUrl: true, season: true }).extend({
+export const SavedLookInput = SavedLook.omit({ id: true, createdAt: true, thumbnailUrl: true, season: true, favourite: true, note: true }).extend({
   occasion: Occasion.nullable().optional(),
   suggestions: z.array(SuggestionItem).default([]),
   export: LookExport.partial({ glbUrl: true, usdzUrl: true }).nullable().optional(),
@@ -186,6 +211,7 @@ export const SavedLookInput = SavedLook.omit({ id: true, createdAt: true, thumbn
 /** Body for PATCH /garments/{id}: correct detected values; only provided fields change. */
 export const GarmentUpdate = z.object({
   favourite: z.boolean().nullable().optional(),
+  brand: z.string().min(1).max(120).nullable().optional(),
   title: z.string().min(1).max(200).nullable().optional(),
   category: GarmentCategory.nullable().optional(),
   season: GarmentSeason.nullable().optional(),
@@ -196,6 +222,8 @@ export const GarmentUpdate = z.object({
 export const LookUpdate = z.object({
   name: z.string().min(1).max(200).nullable().optional(),
   occasion: Occasion.nullable().optional(),
+  favourite: z.boolean().nullable().optional(),
+  note: z.string().max(500).nullable().optional(),
 });
 
 /** POST /looks/{id}/render: render the look again with a new pose. */
@@ -295,6 +323,8 @@ export type Garment = z.infer<typeof Garment>;
 export type UsageKind = z.infer<typeof UsageKind>;
 export type Usage = z.infer<typeof Usage>;
 export type GarmentSeason = z.infer<typeof GarmentSeason>;
+export type LookSort = z.infer<typeof LookSort>;
+export type GarmentSort = z.infer<typeof GarmentSort>;
 export type GarmentUpdate = z.infer<typeof GarmentUpdate>;
 export type BodyShape = z.infer<typeof BodyShape>;
 export type BodyProfile = z.infer<typeof BodyProfile>;
