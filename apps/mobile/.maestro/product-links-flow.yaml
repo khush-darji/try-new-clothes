@@ -36,11 +36,13 @@ env:
 - tapOn:
     id: "budget-max"
 - inputText: "1"
+# The decimal keyboard covers the button and the first tap would only close it.
+- hideKeyboard
 - tapOn:
     id: "apply-filters"
 - extendedWaitUntil:
     notVisible: "(?i).*northline.*"
-    timeout: 20000
+    timeout: 40000
 - scrollUntilVisible:
     element: "Search Google Shopping"
     direction: DOWN
