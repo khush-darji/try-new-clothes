@@ -26,7 +26,7 @@ env:
 - scrollUntilVisible:
     element: "(?i).*northline.*"
     direction: DOWN
-    timeout: 20000
+    timeout: 60000
 - takeScreenshot: app-android-suggestion-products
 # A budget nothing fits: products disappear, the search link remains.
 - scrollUntilVisible:

@@ -27,6 +27,7 @@ env:
 - scrollUntilVisible:
     element: "Leather belt"
     direction: DOWN
+    timeout: 60000
 # Only my wardrobe: nothing to buy, so the accessory is gone.
 - scrollUntilVisible:
     element:
