@@ -441,6 +441,23 @@ async def add_look(session: AsyncSession, user_id: uuid.UUID, body: models.Saved
     return await _reload_look(session, look.id)
 
 
+async def duplicate_look(session: AsyncSession, user_id: uuid.UUID, look_id: str) -> t.SavedLook:
+    """TNC-74: copy a look (garments, renders, occasion, suggestions). Not shared, no exports."""
+    src = await get_look(session, user_id, look_id)
+    suffix = " (copy)"
+    copy = t.SavedLook(
+        user_id=user_id,
+        name=src.name[: 200 - len(suffix)] + suffix,
+        occasion=src.occasion,
+        suggestions=list(src.suggestions),
+        garments=[t.SavedLookGarment(garment_id=g.garment_id, position=g.position) for g in src.garments],
+        try_ons=[t.SavedLookTryOn(try_on_result_id=r.try_on_result_id) for r in src.try_ons],
+    )
+    session.add(copy)
+    await session.commit()
+    return await _reload_look(session, copy.id)
+
+
 # ---------- body profile ----------
 
 def _num(v: Decimal | None) -> float | None:

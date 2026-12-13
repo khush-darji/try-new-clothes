@@ -80,6 +80,19 @@ function Look() {
     }
   }
 
+  // TNC-74: copy this look (private, no exports) and open the copy.
+  async function duplicate() {
+    setBusy(true);
+    try {
+      const copy = await api.duplicateLook(id);
+      router.replace(`/look/${copy.id}`);
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function confirmDelete() {
     Alert.alert("Delete this look?", "Its renders and AR/VR exports are deleted too.", [
       { text: "Cancel", style: "cancel" },
@@ -158,6 +171,9 @@ function Look() {
         </>
       )}
 
+      <View style={{ marginTop: 16 }}>
+        <Button title="Duplicate look" disabled={busy} onPress={duplicate} testID="duplicate-look" />
+      </View>
       <View style={{ marginTop: 16 }}>
         <Button title="Delete look" color="#9b1c1c" onPress={confirmDelete} />
       </View>

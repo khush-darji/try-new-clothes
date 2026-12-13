@@ -2730,6 +2730,46 @@
         "summary": "Get Look Avatar"
       }
     },
+    "/looks/{look_id}/duplicate": {
+      "post": {
+        "description": "Copy one of my looks as \"<name> (copy)\". The copy is private (not shared) and has no exports.",
+        "operationId": "duplicate_look_looks__look_id__duplicate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "look_id",
+            "required": true,
+            "schema": {
+              "title": "Look Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedLook"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Duplicate Look"
+      }
+    },
     "/looks/{look_id}/export": {
       "get": {
         "operationId": "list_look_exports_looks__look_id__export_get",

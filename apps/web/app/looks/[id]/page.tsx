@@ -36,6 +36,20 @@ export default function LookPage() {
     api.listExports(id).then(setExports).catch(() => undefined);
   }, [api, id]);
 
+  // TNC-74: copy this look (private, no exports) and open the copy.
+  async function duplicate() {
+    setBusy(true);
+    setError(null);
+    try {
+      const copy = await api.duplicateLook(id);
+      router.push(`/looks/${copy.id}`);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   // TNC-39: queue an export, then poll until it is ready or failed.
   async function startExport() {
     setBusy(true);
@@ -181,6 +195,9 @@ export default function LookPage() {
               onClick={() => toggleShare(false)}>Turn off link</button>
           </>
         )}
+
+        <h2>Duplicate</h2>
+        <button className="btn" disabled={busy} onClick={duplicate}>Duplicate look</button>
 
         <h2>Delete</h2>
         {!confirmDelete ? (
