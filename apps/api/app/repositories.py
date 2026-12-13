@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import any_, select, update
+from sqlalchemy import any_, func, select, update
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -339,6 +339,43 @@ async def delete_look(session: AsyncSession, user_id: uuid.UUID, look_id: str) -
             await session.execute(
                 sa_delete(t.TryOnResult).where(t.TryOnResult.id.in_(orphaned), t.TryOnResult.user_id == user_id)
             )
+    await session.commit()
+
+
+def export_out(e: t.LookExport) -> models.ExportVersion:
+    """Export state without links; signed links are added by the router."""
+    return models.ExportVersion(version=e.version, status=e.status, error=e.error)  # type: ignore[arg-type]
+
+
+async def start_export(session: AsyncSession, user_id: uuid.UUID, look_id: str) -> t.LookExport:
+    """Queue a new export version (pending) of one of my looks. Versions are never overwritten."""
+    look = await get_look(session, user_id, look_id)
+    await session.execute(select(t.SavedLook.id).where(t.SavedLook.id == look.id).with_for_update())
+    top = await session.scalar(select(func.max(t.LookExport.version)).where(t.LookExport.saved_look_id == look.id))
+    row = t.LookExport(saved_look_id=look.id, version=(top or 0) + 1, status="pending")
+    session.add(row)
+    await session.commit()
+    return row
+
+
+async def get_export(session: AsyncSession, user_id: uuid.UUID, look_id: str, version: int) -> t.LookExport:
+    look = await get_look(session, user_id, look_id)
+    row = await session.scalar(
+        select(t.LookExport).where(t.LookExport.saved_look_id == look.id, t.LookExport.version == version)
+    )
+    if row is None:
+        raise NotFoundError("Export not found")
+    return row
+
+
+async def finish_export(
+    session: AsyncSession, export_id: uuid.UUID, glb: bytes | None, usdz: bytes | None, error: str | None
+) -> None:
+    row = await session.get(t.LookExport, export_id)
+    if row is None:  # the look was deleted while the job ran
+        return
+    row.glb_data, row.usdz_data, row.error = glb, usdz, error
+    row.status = "ready" if error is None else "failed"
     await session.commit()
 
 

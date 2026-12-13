@@ -1,19 +1,24 @@
+import secrets
+import time
 import uuid
 from typing import Literal
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import account, usage
 from app import repositories as repo
 from app.config import Settings, get_settings
-from app.db.session import get_session
+from app.db import tables as t
+from app.db.session import get_session, get_sessionmaker
 from app.deps import current_user_id, get_user
 from app.models import (
     BodyProfile,
     BodyProfileIn,
+    ExportVersion,
     Garment,
     GarmentSource,
     GarmentSourceUpload,
@@ -46,6 +51,7 @@ from app.services import (
     garment_mesh,
     hairstyle,
     ingest,
+    look_export,
     normalize,
     repose,
     stylist,
@@ -579,6 +585,12 @@ async def get_look_avatar(
         look = await repo.get_look(session, user_id, look_id)
     except repo.NotFoundError as e:
         raise HTTPException(404, str(e)) from e
+    glb = await _look_glb(session, user_id, settings, look)
+    return Response(glb, media_type="model/gltf-binary", headers={"Cache-Control": "private, no-store"})
+
+
+async def _look_glb(session: AsyncSession, user_id: uuid.UUID, settings: Settings, look: "t.SavedLook") -> bytes:
+    """GLB of the user's avatar wearing the look; raises HTTPException with a user-facing reason."""
     if (await get_user(session, user_id)).photo_consent_at is None:
         raise HTTPException(403, "Please review and accept how your photos are processed before building your avatar.")
     try:
@@ -601,7 +613,7 @@ async def get_look_avatar(
         glb = await run_in_threadpool(avatar.make_avatar, settings.avatar_backend, betas, photo.data if photo else None, meshes)
     except avatar.AvatarUnavailable as e:
         raise HTTPException(503, "Your avatar is not available right now.") from e
-    return Response(glb, media_type="model/gltf-binary", headers={"Cache-Control": "private, no-store"})
+    return glb
 
 
 async def _own_image_bytes(settings: Settings, url: str) -> bytes | None:
@@ -612,6 +624,116 @@ async def _own_image_bytes(settings: Settings, url: str) -> bytes | None:
         return await face_identity.load_image_bytes(url)
     except (httpx.HTTPError, ValueError):
         return None
+
+
+_FALLBACK_SIGNING_KEY = secrets.token_hex(32)  # per process; set EXPORT_SIGNING_KEY in production
+
+
+def _signing_key(settings: Settings) -> str:
+    return settings.export_signing_key or _FALLBACK_SIGNING_KEY
+
+
+def _export_with_links(settings: Settings, look_id: str, e: "t.LookExport") -> ExportVersion:
+    out = repo.export_out(e)
+    if e.status == "ready":
+        exp = int(time.time()) + settings.export_url_ttl_seconds
+        base = settings.public_api_url.rstrip("/") + f"/looks/{look_id}/export/v{e.version}"
+        key = _signing_key(settings)
+        out.glbUrl = f"{base}.glb?exp={exp}&sig={look_export.sign(key, look_id, e.version, 'glb', exp)}"
+        out.usdzUrl = f"{base}.usdz?exp={exp}&sig={look_export.sign(key, look_id, e.version, 'usdz', exp)}"
+        out.expiresAt = exp
+    return out
+
+
+async def _run_export(user_id: uuid.UUID, look_id: str, export_id: uuid.UUID, settings: Settings) -> None:
+    """Background job: build the GLB, derive the USDZ, store both on the export row."""
+    glb = usdz = None
+    error: str | None = None
+    async with get_sessionmaker()() as session:
+        try:
+            look = await repo.get_look(session, user_id, look_id)
+            glb = await _look_glb(session, user_id, settings, look)
+            usdz = await run_in_threadpool(look_export.glb_to_usdz, glb)
+        except HTTPException as e:
+            glb = usdz = None
+            error = str(e.detail)
+        except Exception:  # noqa: BLE001 - never leak internals (they could hold image data) into the row
+            glb = usdz = None
+            error = "The export could not be built."
+        await repo.finish_export(session, export_id, glb, usdz, error)
+
+
+@router.post("/looks/{look_id}/export", response_model=ExportVersion, status_code=202)
+async def start_look_export(
+    look_id: str,
+    background: BackgroundTasks,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> ExportVersion:
+    """Queue an AR/VR export (GLB + USDZ) as a new version. Poll ``GET /looks/{id}/export/v{n}``."""
+    try:
+        row = await repo.start_export(session, user_id, look_id)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+    background.add_task(_run_export, user_id, look_id, row.id, settings)
+    return repo.export_out(row)
+
+
+@router.get("/looks/{look_id}/export", response_model=list[ExportVersion])
+async def list_look_exports(
+    look_id: str,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> list[ExportVersion]:
+    try:
+        look = await repo.get_look(session, user_id, look_id)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+    return [_export_with_links(settings, look_id, e) for e in look.exports]
+
+
+@router.get("/looks/{look_id}/export/v{version}.{fmt}", response_class=Response)
+async def download_look_export(
+    look_id: str,
+    version: int,
+    fmt: Literal["glb", "usdz"],
+    exp: int,
+    sig: str,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Signed, short-lived download. The signature is the only credential (so AR viewers can fetch it)."""
+    if not look_export.verify(_signing_key(settings), look_id, version, fmt, exp, sig):
+        raise HTTPException(403, "This link has expired or is not valid.")
+    try:
+        lid = uuid.UUID(look_id)
+    except ValueError as e:
+        raise HTTPException(404, "Export not found") from e
+    row = await session.scalar(
+        select(t.LookExport).where(t.LookExport.saved_look_id == lid, t.LookExport.version == version)
+    )
+    data = None if row is None else (row.glb_data if fmt == "glb" else row.usdz_data)
+    if data is None:
+        raise HTTPException(404, "Export not found")
+    media = "model/gltf-binary" if fmt == "glb" else "model/vnd.usdz+zip"
+    return Response(data, media_type=media, headers={"Cache-Control": "private, no-store"})
+
+
+@router.get("/looks/{look_id}/export/v{version}", response_model=ExportVersion)
+async def get_look_export(
+    look_id: str,
+    version: int,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> ExportVersion:
+    try:
+        row = await repo.get_export(session, user_id, look_id, version)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+    return _export_with_links(settings, look_id, row)
 
 
 @router.get("/looks/{look_id}", response_model=LookDetail)

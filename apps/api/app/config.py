@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     # Body shape fitter (TNC-24): "basic" (Pillow silhouette + measurements) or "smplx" (needs model files).
     body_fitter: Literal["basic", "smplx"] = "basic"
     avatar_backend: Literal["parametric", "smplx"] = "parametric"  # TNC-37
+    # AR/VR export (TNC-39): HMAC key for signed download links (set in production) and their lifetime.
+    export_signing_key: str | None = None
+    export_url_ttl_seconds: int = 600
     # Re-pose backend (TNC-25): "basic" (no model, render unchanged) or "generator" (pose-conditioned model).
     repose_backend: Literal["basic", "generator"] = "basic"
     # Hairstyle preview backend (TNC-32): "basic" (Pillow stand-in) or "generator" (hair-editing model).

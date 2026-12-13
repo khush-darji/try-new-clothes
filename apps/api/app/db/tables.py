@@ -282,6 +282,10 @@ class LookExport(Base):
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="pending")
     glb_url: Mapped[str | None] = mapped_column(Text)
     usdz_url: Mapped[str | None] = mapped_column(Text)
+    # TNC-39: the export bytes live here (private, never a public URL) and go with the look / the account.
+    glb_data: Mapped[bytes | None] = mapped_column(LargeBinary)
+    usdz_data: Mapped[bytes | None] = mapped_column(LargeBinary)
+    error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _created()
 
 

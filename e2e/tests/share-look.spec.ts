@@ -33,3 +33,22 @@ test("create, open and revoke a private look link", async ({ page, request, brow
   await visitor.reload();
   await expect(visitor.getByRole("heading", { name: "This link is not available" })).toBeVisible();
 });
+
+/** TNC-39: export a look for AR/VR: versioned, signed links, never overwritten. */
+test("export a look as GLB and USDZ", async ({ page, request }, testInfo) => {
+  await request.post(`${API_URL}/me/photo-consent`);
+  const name = `Export look ${testInfo.project.name} ${Date.now()}`;
+  const garment = await (await request.post(`${API_URL}/garments`, { data: { kind: "link", productUrl: PRODUCT_URL } })).json();
+  const render = await (await request.post(`${API_URL}/try-on`, { data: { personPhotoId: "p", garmentIds: [garment.id] } })).json();
+  const look = await (await request.post(`${API_URL}/looks`, { data: { name, garmentIds: [garment.id], tryOnResultIds: [render.id] } })).json();
+
+  await page.goto(`/looks/${look.id}`);
+  await page.getByRole("button", { name: "Export for AR / VR" }).click();
+  const exports = page.getByRole("list", { name: "Exports" });
+  await expect(exports.getByText(/Version 1: (ready|failed)/)).toBeVisible({ timeout: 30_000 });
+  await shot(page, testInfo, "look-export");
+  // Whatever the dev body fitter allows, a second export is a new version, not an overwrite.
+  await page.getByRole("button", { name: "Export for AR / VR" }).click();
+  await expect(exports.getByText(/Version 2:/)).toBeVisible({ timeout: 30_000 });
+  await expect(exports.getByText(/Version 1:/)).toBeVisible();
+});
