@@ -18,15 +18,16 @@ export default function LooksPage() {
   const [occasion, setOccasion] = useState<Occasion | "">("");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<LookSort>("newest");
+  const [favouritesOnly, setFavouritesOnly] = useState(false);
   const [looks, setLooks] = useState<SavedLook[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     api
-      .listLooks({ season: season || undefined, occasion: occasion || undefined, q: search.trim() || undefined, sort })
+      .listLooks({ season: season || undefined, occasion: occasion || undefined, q: search.trim() || undefined, favourite: favouritesOnly || undefined, sort })
       .then(setLooks)
       .catch((e: unknown) => setError(String(e)));
-  }, [api, season, occasion, search, sort]);
+  }, [api, season, occasion, search, favouritesOnly, sort]);
 
   return (
     <>
@@ -52,6 +53,10 @@ export default function LooksPage() {
             {OCCASIONS.map((o) => <option key={o} value={o}>{o}</option>)}
           </select>
         </div>
+        <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <input type="checkbox" checked={favouritesOnly} onChange={(e) => setFavouritesOnly(e.target.checked)} />
+          Favourites only
+        </label>
         <div>
           <label htmlFor="f-look-sort">Sort</label>
           <select id="f-look-sort" value={sort} onChange={(e) => setSort(e.target.value as LookSort)}>
@@ -72,7 +77,7 @@ export default function LooksPage() {
                 No render yet
               </div>
             )}
-            <h3 style={{ margin: "10px 0 4px" }}>{look.name}</h3>
+            <h3 style={{ margin: "10px 0 4px" }}>{look.favourite ? "★ " : ""}{look.name}</h3>
             <p className="muted" style={{ margin: 0 }}>
               {look.garmentIds.length} {look.garmentIds.length === 1 ? "item" : "items"} ·{" "}
               {look.season === "all" ? "all seasons" : look.season}

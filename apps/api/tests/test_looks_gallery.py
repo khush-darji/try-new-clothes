@@ -125,6 +125,26 @@ def test_duplicate_look(client: TestClient) -> None:
     assert client.post("/looks/not-a-look/duplicate").status_code == 404
 
 
+def test_favourite_look(client: TestClient) -> None:
+    """TNC-75: star a look, filter the gallery to favourites; a copy starts unstarred."""
+    gid = garment(client)
+    a = look(client, "Office", [gid])
+    b = look(client, "Beach", [gid])
+    assert a["favourite"] is False
+    r = client.patch(f"/looks/{a['id']}", json={"favourite": True})
+    assert r.status_code == 200 and r.json()["look"]["favourite"] is True
+    # Renaming without the flag keeps it.
+    assert client.patch(f"/looks/{a['id']}", json={"name": "Office 2"}).json()["look"]["favourite"] is True
+    favs = client.get("/looks?favourite=true").json()
+    assert [x["id"] for x in favs] == [a["id"]]
+    assert {x["id"] for x in client.get("/looks").json()} == {a["id"], b["id"]}
+    assert {x["id"] for x in client.get("/looks?favourite=false").json()} == {a["id"], b["id"]}
+    assert client.post(f"/looks/{a['id']}/duplicate").json()["favourite"] is False
+    assert client.patch(f"/looks/{a['id']}", json={"favourite": False}).json()["look"]["favourite"] is False
+    assert client.get("/looks?favourite=true").json() == []
+    assert client.patch("/looks/not-a-look", json={"favourite": True}).status_code == 404
+
+
 def test_duplicate_look_name_stays_within_limit(client: TestClient) -> None:
     a = look(client, "x" * 200, [garment(client)], render=False)
     c = client.post(f"/looks/{a['id']}/duplicate").json()

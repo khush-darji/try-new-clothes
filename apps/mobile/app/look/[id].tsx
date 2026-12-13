@@ -152,6 +152,10 @@ function Look() {
       <Text style={styles.muted}>{POSE_BODY_NOTE}</Text>
       <Button title="Re-render" disabled={busy} onPress={() => act(() => api.rerenderLook(id, pose), "New render added")} />
 
+      <Button title={detail.look.favourite ? "★ Favourite" : "☆ Favourite"} disabled={busy} testID="favourite-look"
+        accessibilityLabel={detail.look.favourite ? "Unfavourite look" : "Favourite look"}
+        onPress={() => act(() => api.updateLook(id, { favourite: !detail.look.favourite }), detail.look.favourite ? "Removed from favourites" : "Added to favourites")} />
+
       <Text style={styles.section}>3D and AR</Text>
       <Text style={styles.muted}>See this look as a 3D model of you, placed in your room. Links are private and expire.</Text>
       <Button title="View in AR" disabled={busy} onPress={viewInAr} testID="view-in-ar" />

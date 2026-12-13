@@ -595,11 +595,12 @@ async def list_looks(
     occasion: Literal["casual", "work", "party", "sport", "formal", "travel"] | None = None,
     q: str | None = Query(default=None, max_length=60),
     sort: Literal["newest", "oldest", "name"] = "newest",
+    favourite: bool | None = None,
     session: AsyncSession = Depends(get_session),
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> list[SavedLook]:
     """`q` is a case-insensitive search: every word must match the look name. `sort`: newest (default), oldest or name A-Z."""
-    looks = await repo.list_looks(session, user_id, season=season, occasion=occasion, q=q, sort=sort)
+    looks = await repo.list_looks(session, user_id, season=season, occasion=occasion, q=q, sort=sort, favourite=favourite)
     return [repo.look_out(look) for look in looks]
 
 

@@ -108,6 +108,10 @@ export default function LookPage() {
       <section className="card">
         <p><Link href="/looks">← All looks</Link></p>
         <h1 style={{ marginTop: 0 }}>{look.name}</h1>
+        <button className="btn" style={{ background: "var(--muted)" }} disabled={busy} aria-pressed={look.favourite}
+          onClick={() => act(() => api.updateLook(id, { favourite: !look.favourite }), look.favourite ? "Removed from favourites" : "Added to favourites")}>
+          {look.favourite ? "★ Favourite" : "☆ Favourite"}
+        </button>
         <p className="muted">
           {look.season === "all" ? "all seasons" : look.season}
           {look.occasion ? ` · ${look.occasion}` : ""} · AR/VR export: {look.export?.status ?? "not started"}

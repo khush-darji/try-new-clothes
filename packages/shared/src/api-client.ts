@@ -130,8 +130,8 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     /** TNC-31: render a suggested piece together with the current outfit (max 2 existing pieces). */
     trySuggestion: (req: SuggestionTryOnRequest) =>
       call<SuggestionTryOnResult>("/suggestions/try-on", { method: "POST", body: JSON.stringify(req) }),
-    listLooks: (filters: { season?: GarmentSeason; occasion?: Occasion; q?: string; sort?: LookSort } = {}) => {
-      const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as Array<[string, string]>);
+    listLooks: (filters: { season?: GarmentSeason; occasion?: Occasion; q?: string; favourite?: boolean; sort?: LookSort } = {}) => {
+      const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v).map(([k, v]) => [k, String(v)]));
       return call<SavedLook[]>(`/looks${query(q)}`);
     },
     getLook: (id: string) => call<LookDetail>(`/looks/${encodeURIComponent(id)}`),
