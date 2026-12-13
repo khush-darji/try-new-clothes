@@ -34,6 +34,7 @@ test("walkthrough", { tag: "@video" }, async ({ page }, testInfo) => {
   await pause();
 
   await page.getByRole("link", { name: "View saved looks" }).click();
+  await expect(page.getByTestId("looks-summary")).toContainText(/\d+ looks? · \d+ favourites?/); // TNC-78
   await expect(page.getByRole("heading", { name })).toBeVisible();
   await pause();
 

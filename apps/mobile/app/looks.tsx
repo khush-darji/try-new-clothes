@@ -1,4 +1,4 @@
-import type { LookSort, SavedLook } from "@tnc/shared";
+import type { LookSort, LooksSummary, SavedLook } from "@tnc/shared";
 import { Link, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { FlatList, Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -18,10 +18,12 @@ function Looks() {
   const [favOnly, setFavOnly] = useState(false);
   const [looks, setLooks] = useState<SavedLook[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<LooksSummary | null>(null);
 
   // Refresh when coming back from a look (renamed, deleted, re-rendered).
   useFocusEffect(
     useCallback(() => {
+      api.looksSummary().then(setSummary).catch(() => setSummary(null));
       api.listLooks({ q: search.trim() || undefined, favourite: favOnly || undefined, sort }).then(setLooks).catch((e: unknown) => setError(String(e)));
     }, [api, search, favOnly, sort]),
   );
@@ -31,6 +33,11 @@ function Looks() {
       contentContainerStyle={{ padding: 16, gap: 12 }}
       ListHeaderComponent={
         <View style={{ gap: 8 }}>
+        {summary && (
+          <Text testID="looks-summary" style={{ color: "#666" }}>
+            {summary.total} {summary.total === 1 ? "look" : "looks"} · {summary.favourites} {summary.favourites === 1 ? "favourite" : "favourites"}
+          </Text>
+        )}
         <TextInput
           style={styles.search}
           value={search}

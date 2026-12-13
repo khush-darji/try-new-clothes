@@ -29,6 +29,14 @@ export const Season = z.enum(["summer", "winter", "spring", "autumn", "all"]);
 export const GarmentSeason = z.enum(["summer", "winter", "all"]);
 /** TNC-70: wardrobe list order (query parameter of GET /garments). */
 /** TNC-73: saved-looks list order (query parameter of GET /looks). */
+/** TNC-78: saved-looks totals (GET /looks/summary). */
+export const LooksSummary = z.object({
+  total: z.number().int(),
+  favourites: z.number().int(),
+  bySeason: z.record(z.string(), z.number().int()),
+});
+export type LooksSummary = z.infer<typeof LooksSummary>;
+
 export const LookSort = z.enum(["newest", "oldest", "name"]);
 export const GarmentSort = z.enum(["newest", "oldest", "name", "brand"]);
 
