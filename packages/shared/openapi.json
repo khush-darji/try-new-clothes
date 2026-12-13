@@ -2056,7 +2056,7 @@
     },
     "/garments": {
       "get": {
-        "description": "My wardrobe, newest first. `season=summer` also includes all-season garments.\n\n`q` is a case-insensitive search: every word must match the title, brand, category or a colour.",
+        "description": "My wardrobe, newest first by default (`sort`: newest, oldest, name or brand A-Z, blanks last). `season=summer` also includes all-season garments.\n\n`q` is a case-insensitive search: every word must match the title, brand, category or a colour.",
         "operationId": "list_garments_garments_get",
         "parameters": [
           {
@@ -2152,6 +2152,22 @@
                 }
               ],
               "title": "Favourite"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "newest",
+              "enum": [
+                "newest",
+                "oldest",
+                "name",
+                "brand"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           }
         ],

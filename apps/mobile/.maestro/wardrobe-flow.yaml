@@ -89,6 +89,20 @@ appId: com.khushdarji.trynewclothes
 - takeScreenshot: app-android-wardrobe-favourites
 - tapOn:
     id: "filter-favourites"
+# TNC-70: sort chips re-query without losing the garment.
+- scrollUntilVisible:
+    element:
+      id: "sort-name"
+    direction: UP
+    timeout: 20000
+- tapOn:
+    id: "sort-name"
+- extendedWaitUntil:
+    visible: "Classic White Tee"
+    timeout: 15000
+- takeScreenshot: app-android-wardrobe-sorted
+- tapOn:
+    id: "sort-newest"
 # TNC-69: rename the garment and set its brand (the Correct details panel is still open).
 # The fields sit below the row: scroll to them, and submit with Enter (the keyboard would cover Save).
 - scrollUntilVisible:

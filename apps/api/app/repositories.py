@@ -525,6 +525,7 @@ async def list_garments(
     color: str | None,
     q: str | None = None,
     favourite: bool | None = None,
+    sort: str = "newest",
 ) -> list[t.Garment]:
     stmt = select(t.Garment).where(t.Garment.user_id == user_id)
     if favourite:
@@ -548,7 +549,16 @@ async def list_garments(
         stmt = stmt.where(t.Garment.season.in_([season, "all"]) if season != "all" else t.Garment.season == "all")
     if color:
         stmt = stmt.where(color == any_(t.Garment.colors))
-    return list((await session.scalars(stmt.order_by(t.Garment.created_at.desc()))).all())
+    newest = t.Garment.created_at.desc()
+    if sort == "oldest":
+        order = [t.Garment.created_at.asc()]
+    elif sort in ("name", "brand"):
+        col = t.Garment.title if sort == "name" else t.Garment.brand
+        # Case-insensitive A-Z; garments without a value go last, ties newest first.
+        order = [col.is_(None), func.lower(col), newest]
+    else:
+        order = [newest]
+    return list((await session.scalars(stmt.order_by(*order))).all())
 
 
 async def delete_garment(session: AsyncSession, user_id: uuid.UUID, garment_id: str) -> None:

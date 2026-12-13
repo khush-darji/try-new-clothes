@@ -132,6 +132,21 @@ def test_favourite_garments_toggle_and_filter(client: TestClient, monkeypatch: p
     assert client.get("/garments?favourite=true").json() == []
 
 
+def test_sort_wardrobe(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    a = add(client, monkeypatch, "banana Tee", png((245, 245, 245)))
+    b = add(client, monkeypatch, "Apple Chinos", png((20, 30, 80)))
+    c = add(client, monkeypatch, "cherry Coat", png((120, 30, 30)))
+    for g, brand in ((a, "Zed"), (b, "alpha")):
+        client.patch(f"/garments/{g['id']}", json={"brand": brand})
+    ids = lambda qs="": [g["id"] for g in client.get(f"/garments{qs}").json()]
+    assert ids() == ids("?sort=newest") == [c["id"], b["id"], a["id"]]
+    assert ids("?sort=oldest") == [a["id"], b["id"], c["id"]]
+    assert ids("?sort=name") == [b["id"], a["id"], c["id"]]  # case-insensitive
+    assert ids("?sort=brand") == [b["id"], a["id"], c["id"]]  # alpha < Zed, no brand last
+    assert ids("?sort=name&q=tee") == [a["id"]]  # composes with filters
+    assert client.get("/garments?sort=bogus").status_code == 422
+
+
 def test_rename_garment_and_set_brand(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     g = add(client, monkeypatch, "Classic White Tee", png((245, 245, 245)))
     r = client.patch(f"/garments/{g['id']}", json={"title": "  Linen Shirt ", "brand": "Northline"})

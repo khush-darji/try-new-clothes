@@ -4,6 +4,7 @@ import type {
   Garment,
   GarmentCategory,
   GarmentSeason,
+  GarmentSort,
   GarmentSource,
   GarmentUpdate,
   PersonPhoto,
@@ -98,7 +99,7 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     saveBodyProfile: (input: BodyProfileInput) =>
       call<BodyProfile>("/me/body-profile", { method: "PUT", body: JSON.stringify(input) }),
     fitBodyShape: () => call<BodyProfile>("/me/body-profile/fit", { method: "POST" }),
-    listGarments: (filters: { category?: GarmentCategory; season?: GarmentSeason; color?: string; q?: string; favourite?: boolean } = {}) => {
+    listGarments: (filters: { category?: GarmentCategory; season?: GarmentSeason; color?: string; q?: string; favourite?: boolean; sort?: GarmentSort } = {}) => {
       const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v).map(([k, v]) => [k, String(v)]));
       return call<Garment[]>(`/garments${query(q)}`);
     },

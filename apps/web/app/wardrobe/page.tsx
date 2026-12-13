@@ -1,10 +1,16 @@
 "use client";
 
-import type { Garment, GarmentCategory, GarmentSeason, GarmentUpdate } from "@tnc/shared";
+import type { Garment, GarmentCategory, GarmentSeason, GarmentSort, GarmentUpdate } from "@tnc/shared";
 import { useCallback, useEffect, useState } from "react";
 import { useApi } from "@/lib/api";
 
 const CATEGORIES: GarmentCategory[] = ["top", "bottom", "dress", "outerwear", "shoes", "accessory"];
+const SORTS: { value: GarmentSort; label: string }[] = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "name", label: "Name A–Z" },
+  { value: "brand", label: "Brand A–Z" },
+];
 const SEASONS: GarmentSeason[] = ["summer", "winter", "all"];
 const COLORS = ["black", "white", "grey", "navy", "blue", "light blue", "red", "pink", "green", "olive", "yellow",
   "orange", "brown", "beige", "purple"];
@@ -179,15 +185,16 @@ export default function WardrobePage() {
   const [color, setColor] = useState("");
   const [search, setSearch] = useState("");
   const [favouritesOnly, setFavouritesOnly] = useState(false);
+  const [sort, setSort] = useState<GarmentSort>("newest");
   const [garments, setGarments] = useState<Garment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     api
-      .listGarments({ category: category || undefined, season: season || undefined, color: color || undefined, q: search.trim() || undefined, favourite: favouritesOnly || undefined })
+      .listGarments({ category: category || undefined, season: season || undefined, color: color || undefined, q: search.trim() || undefined, favourite: favouritesOnly || undefined, sort })
       .then(setGarments)
       .catch((e: unknown) => setError(String(e)));
-  }, [api, category, season, color, search, favouritesOnly]);
+  }, [api, category, season, color, search, favouritesOnly, sort]);
   useEffect(load, [load]);
 
   return (
@@ -225,6 +232,12 @@ export default function WardrobePage() {
           <select id="f-color" value={color} onChange={(e) => setColor(e.target.value)}>
             <option value="">Any colour</option>
             {COLORS.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="f-sort">Sort</label>
+          <select id="f-sort" value={sort} onChange={(e) => setSort(e.target.value as GarmentSort)}>
+            {SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </div>
       </div>
