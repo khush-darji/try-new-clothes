@@ -286,6 +286,15 @@ async def list_looks(
     return looks
 
 
+async def looks_summary(session: AsyncSession, user_id: uuid.UUID) -> dict[str, object]:
+    looks = list((await session.scalars(select(t.SavedLook).where(t.SavedLook.user_id == user_id))).all())
+    by_season: dict[str, int] = {}
+    for lk in looks:
+        season = _look_season(lk)
+        by_season[season] = by_season.get(season, 0) + 1
+    return {"total": len(looks), "favourites": sum(1 for lk in looks if lk.favourite), "bySeason": by_season}
+
+
 async def get_look(session: AsyncSession, user_id: uuid.UUID, look_id: str) -> t.SavedLook:
     (lid,) = parse_ids([look_id])
     look = await session.scalar(select(t.SavedLook).where(t.SavedLook.id == lid, t.SavedLook.user_id == user_id))

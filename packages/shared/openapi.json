@@ -813,6 +813,33 @@
         "title": "LookUpdate",
         "type": "object"
       },
+      "LooksSummary": {
+        "description": "TNC-78: how big my saved-looks collection is.",
+        "properties": {
+          "bySeason": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Byseason",
+            "type": "object"
+          },
+          "favourites": {
+            "title": "Favourites",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "favourites",
+          "bySeason"
+        ],
+        "title": "LooksSummary",
+        "type": "object"
+      },
       "Me": {
         "properties": {
           "authMode": {
@@ -2635,6 +2662,25 @@
           }
         },
         "summary": "Save Look"
+      }
+    },
+    "/looks/summary": {
+      "get": {
+        "description": "TNC-78: total saved looks, favourites and a count per season (only seasons I have looks for).",
+        "operationId": "looks_summary_looks_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LooksSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Looks Summary"
       }
     },
     "/looks/{look_id}": {

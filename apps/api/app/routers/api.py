@@ -26,6 +26,7 @@ from app.models import (
     HairstylePreview,
     HairstylePreviewRequest,
     LookDetail,
+    LooksSummary,
     LookUpdate,
     Me,
     OutfitSuggestions,
@@ -602,6 +603,15 @@ async def list_looks(
     """`q` is a case-insensitive search: every word must match the look name or private note. `sort`: newest (default), oldest or name A-Z."""
     looks = await repo.list_looks(session, user_id, season=season, occasion=occasion, q=q, sort=sort, favourite=favourite)
     return [repo.look_out(look) for look in looks]
+
+
+@router.get("/looks/summary", response_model=LooksSummary)
+async def looks_summary(
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> LooksSummary:
+    """TNC-78: total saved looks, favourites and a count per season (only seasons I have looks for)."""
+    return LooksSummary(**await repo.looks_summary(session, user_id))
 
 
 @router.get("/looks/{look_id}/avatar.glb", response_class=Response)

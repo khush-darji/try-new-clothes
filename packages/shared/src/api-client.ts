@@ -7,6 +7,7 @@ import type {
   GarmentSort,
   LookSort,
   WardrobeSummary,
+  LooksSummary,
   GarmentSource,
   GarmentUpdate,
   PersonPhoto,
@@ -134,6 +135,8 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
       const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v).map(([k, v]) => [k, String(v)]));
       return call<SavedLook[]>(`/looks${query(q)}`);
     },
+    /** TNC-78: total saved looks, favourites and count per season. */
+    looksSummary: () => call<LooksSummary>("/looks/summary"),
     getLook: (id: string) => call<LookDetail>(`/looks/${encodeURIComponent(id)}`),
     updateLook: (id: string, update: LookUpdate) =>
       call<LookDetail>(`/looks/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(update) }),

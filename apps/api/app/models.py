@@ -226,6 +226,14 @@ class SavedLook(SavedLookIn):
     note: str | None = None  # private note (TNC-76)
 
 
+class LooksSummary(BaseModel):
+    """TNC-78: how big my saved-looks collection is."""
+
+    total: int
+    favourites: int
+    bySeason: dict[str, int]
+
+
 class LookUpdate(BaseModel):
     """Rename a look or set its occasion. Only provided fields change."""
 

@@ -1,6 +1,6 @@
 "use client";
 
-import type { GarmentSeason, LookSort, Occasion, SavedLook } from "@tnc/shared";
+import type { GarmentSeason, LookSort, LooksSummary, Occasion, SavedLook } from "@tnc/shared";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useApi } from "@/lib/api";
@@ -21,8 +21,10 @@ export default function LooksPage() {
   const [favouritesOnly, setFavouritesOnly] = useState(false);
   const [looks, setLooks] = useState<SavedLook[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<LooksSummary | null>(null);
 
   useEffect(() => {
+    api.looksSummary().then(setSummary).catch(() => setSummary(null));
     api
       .listLooks({ season: season || undefined, occasion: occasion || undefined, q: search.trim() || undefined, favourite: favouritesOnly || undefined, sort })
       .then(setLooks)
@@ -32,6 +34,16 @@ export default function LooksPage() {
   return (
     <>
       <h1>Saved looks</h1>
+      {summary && (
+        <p data-testid="looks-summary">
+          {summary.total} {summary.total === 1 ? "look" : "looks"} · {summary.favourites} {summary.favourites === 1 ? "favourite" : "favourites"}
+          {summary.total > 0 && (
+            <span className="muted">
+              {" "}({(["summer", "winter", "all"] as const).filter((s) => summary.bySeason[s]).map((s) => `${summary.bySeason[s]} ${s === "all" ? "all-season" : s}`).join(", ")})
+            </span>
+          )}
+        </p>
+      )}
       <div style={{ marginBottom: 16 }}>
         <label htmlFor="f-look-search">Search looks</label>
         <input id="f-look-search" type="search" maxLength={60} placeholder="Name or note…" value={search}

@@ -8,6 +8,9 @@ appId: com.khushdarji.trynewclothes
     commands:
       - tapOn: "Saved looks"
       - assertVisible: "Maestro gallery look"
+# TNC-78: the summary line counts my looks.
+- assertVisible:
+    id: "looks-summary"
 - tapOn:
     id: "looks-search"
 - inputText: "zzznomatch"

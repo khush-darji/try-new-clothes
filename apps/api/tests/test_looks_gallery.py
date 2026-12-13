@@ -182,3 +182,18 @@ def test_look_note(client: TestClient) -> None:
     assert "sneakers" not in client.get(f"/shared/{token}").text
     assert client.patch(f"/looks/{a['id']}", json={"note": ""}).json()["look"]["note"] is None
     assert client.patch("/looks/not-a-look", json={"note": "x"}).status_code == 404
+
+
+def test_looks_summary(client: TestClient) -> None:
+    assert client.get("/looks/summary").json() == {"total": 0, "favourites": 0, "bySeason": {}}
+    a = look(client, "Winter walk", [garment(client, "winter", "Coat")])
+    look(client, "Beach day", [garment(client, "summer", "Shorts")])
+    look(client, "Office", [garment(client, "all", "Shirt")], render=False)
+    client.patch(f"/looks/{a['id']}", json={"favourite": True})
+    assert client.get("/looks/summary").json() == {
+        "total": 3,
+        "favourites": 1,
+        "bySeason": {"winter": 1, "summer": 1, "all": 1},
+    }
+    client.delete(f"/looks/{a['id']}")
+    assert client.get("/looks/summary").json() == {"total": 2, "favourites": 0, "bySeason": {"summer": 1, "all": 1}}
