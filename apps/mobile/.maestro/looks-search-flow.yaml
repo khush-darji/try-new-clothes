@@ -17,7 +17,14 @@ appId: com.khushdarji.trynewclothes
 - extendedWaitUntil:
     visible: "No saved looks match."
     timeout: 20000
-- eraseText: 20
+# TNC-80: one tap clears the filters and brings every look back.
+- tapOn:
+    id: "looks-clear-filters"
+- extendedWaitUntil:
+    visible: "Maestro gallery look"
+    timeout: 20000
+- tapOn:
+    id: "looks-search"
 - inputText: "gallery"
 - extendedWaitUntil:
     visible: "Maestro gallery look"

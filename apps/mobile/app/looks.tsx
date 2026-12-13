@@ -67,11 +67,17 @@ function Looks() {
             <Text style={favOnly ? styles.chipTextActive : undefined}>★ Favourites</Text>
           </Pressable>
         </View>
+        {(search.trim() !== "" || favOnly) && (
+          <Pressable onPress={() => { setSearch(""); setFavOnly(false); }} testID="looks-clear-filters" accessibilityRole="button"
+            accessibilityLabel="Clear filters" style={styles.chip}>
+            <Text>Clear filters</Text>
+          </Pressable>
+        )}
         </View>
       }
       data={looks}
       keyExtractor={(l) => l.id}
-      ListEmptyComponent={<Text style={styles.muted}>{error ?? (search.trim() ? "No saved looks match." : "No saved looks yet.")}</Text>}
+      ListEmptyComponent={<Text style={styles.muted}>{error ?? (search.trim() || favOnly ? "No saved looks match." : "No saved looks yet.")}</Text>}
       renderItem={({ item }) => (
         <Link href={{ pathname: "/look/[id]", params: { id: item.id } }} asChild>
           <Pressable style={styles.card} accessibilityRole="button" accessibilityLabel={item.name}>
