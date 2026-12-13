@@ -1,4 +1,6 @@
-import { isClerkAPIResponseError, useSignIn, useSignInWithApple, useSignUp, useSSO } from "@clerk/clerk-expo";
+import { isClerkAPIResponseError, useSSO } from "@clerk/expo";
+import { useSignInWithApple } from "@clerk/expo/apple";
+import { useSignIn, useSignUp } from "@clerk/expo/legacy";
 import * as AuthSession from "expo-auth-session";
 import { Redirect, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
