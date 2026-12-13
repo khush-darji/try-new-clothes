@@ -69,6 +69,7 @@ def look_out(look: t.SavedLook) -> models.SavedLook:
     return models.SavedLook(
         occasion=look.occasion,
         favourite=look.favourite,
+        note=look.note,
         season=_look_season(look),
         thumbnailUrl=renders[0].image_url if renders else None,
         id=str(look.id),
@@ -339,6 +340,8 @@ async def update_look(session: AsyncSession, user_id: uuid.UUID, look_id: str, b
         look.name = changes["name"]
     if "occasion" in changes:
         look.occasion = changes["occasion"]
+    if changes.get("note") is not None:
+        look.note = changes["note"].strip() or None
     if changes.get("favourite") is not None:
         look.favourite = changes["favourite"]
     await session.commit()
@@ -455,6 +458,7 @@ async def duplicate_look(session: AsyncSession, user_id: uuid.UUID, look_id: str
         user_id=user_id,
         name=src.name[: 200 - len(suffix)] + suffix,
         occasion=src.occasion,
+        note=src.note,
         suggestions=list(src.suggestions),
         garments=[t.SavedLookGarment(garment_id=g.garment_id, position=g.position) for g in src.garments],
         try_ons=[t.SavedLookTryOn(try_on_result_id=r.try_on_result_id) for r in src.try_ons],

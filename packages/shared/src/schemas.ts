@@ -188,10 +188,12 @@ export const SavedLook = z.object({
   season: GarmentSeason,
   /** TNC-75: starred by the user. */
   favourite: z.boolean().default(false),
+  /** TNC-76: private note, never shown on the shared link. */
+  note: z.string().nullable().default(null),
 });
 
 /** Body for POST /looks (suggestions and export are optional when saving). */
-export const SavedLookInput = SavedLook.omit({ id: true, createdAt: true, thumbnailUrl: true, season: true, favourite: true }).extend({
+export const SavedLookInput = SavedLook.omit({ id: true, createdAt: true, thumbnailUrl: true, season: true, favourite: true, note: true }).extend({
   occasion: Occasion.nullable().optional(),
   suggestions: z.array(SuggestionItem).default([]),
   export: LookExport.partial({ glbUrl: true, usdzUrl: true }).nullable().optional(),
@@ -212,6 +214,7 @@ export const LookUpdate = z.object({
   name: z.string().min(1).max(200).nullable().optional(),
   occasion: Occasion.nullable().optional(),
   favourite: z.boolean().nullable().optional(),
+  note: z.string().max(500).nullable().optional(),
 });
 
 /** POST /looks/{id}/render: render the look again with a new pose. */

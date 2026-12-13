@@ -1,0 +1,29 @@
+# TNC-76: write a private note on a saved look.
+appId: com.khushdarji.trynewclothes
+---
+- runScript: scripts/seed-look.js
+- runFlow: subflows/open-app.yaml
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "Saved looks"
+      - assertVisible: "Maestro gallery look"
+- tapOn: "Maestro gallery look"
+- scrollUntilVisible:
+    element:
+      id: "look-note"
+    timeout: 60000
+- tapOn:
+    id: "look-note"
+- inputText: "wear with white sneakers"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "save-look-note"
+    timeout: 30000
+- tapOn:
+    id: "save-look-note"
+- extendedWaitUntil:
+    visible: "Note saved"
+    timeout: 30000
+- takeScreenshot: app-android-look-note

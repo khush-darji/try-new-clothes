@@ -223,6 +223,7 @@ class SavedLook(SavedLookIn):
     thumbnailUrl: str | None = None
     season: Literal["summer", "winter", "all"] = "all"
     favourite: bool = False  # starred by the user (TNC-75)
+    note: str | None = None  # private note (TNC-76)
 
 
 class LookUpdate(BaseModel):
@@ -231,6 +232,7 @@ class LookUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     occasion: Occasion | None = None
     favourite: bool | None = None
+    note: str | None = Field(default=None, max_length=500)  # "" clears it (TNC-76)
 
 
 class ShareState(BaseModel):

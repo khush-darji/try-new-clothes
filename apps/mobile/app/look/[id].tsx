@@ -15,6 +15,7 @@ function Look() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [detail, setDetail] = useState<LookDetail | null>(null);
   const [name, setName] = useState("");
+  const [note, setNote] = useState("");
   const [pose, setPose] = useState<Pose>("original");
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,6 +25,7 @@ function Look() {
   const show = (d: LookDetail) => {
     setDetail(d);
     setName(d.look.name);
+    setNote(d.look.note ?? "");
   };
   useEffect(() => {
     api.getLook(id).then(show).catch((e: unknown) => setStatus(String(e)));
@@ -137,6 +139,11 @@ function Look() {
       <Text style={styles.section}>Rename</Text>
       <TextInput style={styles.input} value={name} onChangeText={setName} testID="look-rename" />
       <Button title="Save name" disabled={busy} onPress={() => act(() => api.updateLook(id, { name }), "Saved")} />
+
+      <Text style={styles.section}>My note</Text>
+      <Text style={styles.muted}>Only you can see this. It is never on the shared link.</Text>
+      <TextInput style={styles.input} value={note} onChangeText={setNote} multiline maxLength={500} testID="look-note" accessibilityLabel="Look note" />
+      <Button title="Save note" disabled={busy} testID="save-look-note" onPress={() => act(() => api.updateLook(id, { note }), "Note saved")} />
 
       <Text style={styles.section}>Re-render with a new pose</Text>
       <View style={styles.chips}>

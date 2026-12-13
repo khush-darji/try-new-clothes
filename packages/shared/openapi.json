@@ -778,6 +778,18 @@
             ],
             "title": "Name"
           },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "occasion": {
             "anyOf": [
               {
@@ -1089,6 +1101,17 @@
             "title": "Name",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "occasion": {
             "anyOf": [
               {
@@ -1156,7 +1179,8 @@
           "createdAt",
           "thumbnailUrl",
           "season",
-          "favourite"
+          "favourite",
+          "note"
         ],
         "title": "SavedLook",
         "type": "object"

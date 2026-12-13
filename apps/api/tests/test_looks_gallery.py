@@ -149,3 +149,20 @@ def test_duplicate_look_name_stays_within_limit(client: TestClient) -> None:
     a = look(client, "x" * 200, [garment(client)], render=False)
     c = client.post(f"/looks/{a['id']}/duplicate").json()
     assert len(c["name"]) == 200 and c["name"].endswith(" (copy)")
+
+
+def test_look_note(client: TestClient) -> None:
+    """TNC-76: private note: set, keep on rename, copy on duplicate, clear, validate, never shared."""
+    a = look(client, "Office", [garment(client)])
+    assert a["note"] is None
+    r = client.patch(f"/looks/{a['id']}", json={"note": "  wear with white sneakers  "})
+    assert r.status_code == 200 and r.json()["look"]["note"] == "wear with white sneakers"
+    assert client.patch(f"/looks/{a['id']}", json={"name": "Office 2"}).json()["look"]["note"] == "wear with white sneakers"
+    assert client.get("/looks").json()[0]["note"] == "wear with white sneakers"
+    assert client.post(f"/looks/{a['id']}/duplicate").json()["note"] == "wear with white sneakers"
+    assert client.patch(f"/looks/{a['id']}", json={"note": "x" * 501}).status_code == 422
+    token = client.post(f"/looks/{a['id']}/share").json()["token"]
+    assert "note" not in client.get(f"/shared/{token}").json()
+    assert "sneakers" not in client.get(f"/shared/{token}").text
+    assert client.patch(f"/looks/{a['id']}", json={"note": ""}).json()["look"]["note"] is None
+    assert client.patch("/looks/not-a-look", json={"note": "x"}).status_code == 404
