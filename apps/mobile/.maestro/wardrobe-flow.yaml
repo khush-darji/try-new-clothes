@@ -97,6 +97,11 @@ appId: com.khushdarji.trynewclothes
     id: "wardrobe-clear-filters"
 - assertNotVisible:
     id: "wardrobe-result-count"
+# Clearing shortens the header, so the row can end up off-screen: scroll to it.
+- scrollUntilVisible:
+    element: "Classic White Tee"
+    direction: DOWN
+    timeout: 20000
 # TNC-70: sort chips re-query without losing the garment.
 - scrollUntilVisible:
     element:
