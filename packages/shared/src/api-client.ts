@@ -138,6 +138,8 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     updateLook: (id: string, update: LookUpdate) =>
       call<LookDetail>(`/looks/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(update) }),
     deleteLook: (id: string) => call<void>(`/looks/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    /** TNC-74: copy a look as "<name> (copy)"; the copy is private and has no exports. */
+    duplicateLook: (id: string) => call<SavedLook>(`/looks/${encodeURIComponent(id)}/duplicate`, { method: "POST" }),
     rerenderLook: (id: string, pose: Pose) =>
       call<LookDetail>(`/looks/${encodeURIComponent(id)}/render`, { method: "POST", body: JSON.stringify({ pose }) }),
     /** TNC-36: private link. Off by default; revoke any time. */

@@ -1,0 +1,21 @@
+# TNC-74: duplicate a saved look and open the copy.
+appId: com.khushdarji.trynewclothes
+---
+- runScript: scripts/seed-look.js
+- runFlow: subflows/open-app.yaml
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "Saved looks"
+      - assertVisible: "Maestro gallery look"
+- tapOn: "Maestro gallery look"
+- scrollUntilVisible:
+    element:
+      id: "duplicate-look"
+    timeout: 60000
+- tapOn:
+    id: "duplicate-look"
+- extendedWaitUntil:
+    visible: "Maestro gallery look \\(copy\\)"
+    timeout: 30000
+- takeScreenshot: app-android-look-duplicate

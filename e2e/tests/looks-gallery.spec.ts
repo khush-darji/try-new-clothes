@@ -60,7 +60,18 @@ test("browse, open, rename, re-render and delete a look", async ({ page, request
   await expect(page.getByRole("img", { name: "Render, pose original" })).toBeVisible();
   await shot(page, testInfo, "look-detail");
 
-  // Delete.
+  // TNC-74: duplicate opens a private copy; deleting the copy leaves the original.
+  await page.getByRole("button", { name: "Duplicate look" }).click();
+  await expect(page.getByRole("heading", { name: `${renamed} (copy)`, level: 1 })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Render, pose original" })).toBeVisible();
+  await shot(page, testInfo, "look-duplicated");
+  await page.getByRole("button", { name: "Delete look" }).click();
+  await page.getByRole("button", { name: "Yes, delete look" }).click();
+  await expect(page).toHaveURL(/\/looks$/);
+  await expect(page.getByRole("link", { name: renamed, exact: true })).toBeVisible();
+
+  // Delete the original.
+  await page.getByRole("link", { name: renamed, exact: true }).click();
   await page.getByRole("button", { name: "Delete look" }).click();
   await page.getByRole("button", { name: "Yes, delete look" }).click();
   await expect(page).toHaveURL(/\/looks$/);

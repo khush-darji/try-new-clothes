@@ -835,6 +835,17 @@ async def save_look(
     return repo.look_out(look)
 
 
+@router.post("/looks/{look_id}/duplicate", response_model=SavedLook, status_code=201)
+async def duplicate_look(
+    look_id: str, session: AsyncSession = Depends(get_session), user_id: uuid.UUID = Depends(current_user_id)
+) -> SavedLook:
+    """Copy one of my looks as "<name> (copy)". The copy is private (not shared) and has no exports."""
+    try:
+        return repo.look_out(await repo.duplicate_look(session, user_id, look_id))
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+
+
 # ---------- sharing a look (TNC-36) ----------
 
 

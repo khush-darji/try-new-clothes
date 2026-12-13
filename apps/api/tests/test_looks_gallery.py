@@ -102,3 +102,30 @@ def test_sort_looks(client: TestClient) -> None:
     assert names("?sort=name&occasion=travel") == ["Apple walk", "banana day"]  # composes with filters
     assert names("?sort=oldest&q=a") == ["banana day", "Apple walk"]
     assert client.get("/looks?sort=bogus").status_code == 422
+
+
+def test_duplicate_look(client: TestClient) -> None:
+    gid = garment(client)
+    a = look(client, "Office", [gid], occasion="work")
+    client.post(f"/looks/{a['id']}/share")
+    sql(f"INSERT INTO look_exports (saved_look_id, version, status) VALUES ('{a['id']}', 1, 'ready')")
+
+    r = client.post(f"/looks/{a['id']}/duplicate")
+    assert r.status_code == 201, r.text
+    c = r.json()
+    assert c["id"] != a["id"] and c["name"] == "Office (copy)" and c["occasion"] == "work"
+    assert c["garmentIds"] == a["garmentIds"] and c["tryOnResultIds"] == a["tryOnResultIds"]
+    assert client.get(f"/looks/{c['id']}/share").json()["enabled"] is False  # copy is private
+    assert sql(f"SELECT count(*) FROM look_exports WHERE saved_look_id = '{c['id']}'") == [(0,)]
+    assert client.get(f"/looks/{a['id']}/share").json()["enabled"] is True  # original untouched
+
+    # Deleting the copy keeps the renders the original still uses.
+    assert client.delete(f"/looks/{c['id']}").status_code == 204
+    assert client.get(f"/looks/{a['id']}").json()["tryOns"]
+    assert client.post("/looks/not-a-look/duplicate").status_code == 404
+
+
+def test_duplicate_look_name_stays_within_limit(client: TestClient) -> None:
+    a = look(client, "x" * 200, [garment(client)], render=False)
+    c = client.post(f"/looks/{a['id']}/duplicate").json()
+    assert len(c["name"]) == 200 and c["name"].endswith(" (copy)")
