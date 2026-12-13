@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { canTrySuggestion, groupSuggestions } from "@tnc/shared";
 import type { Garment, OutfitSuggestions, Pose, SavedLook, SuggestionItem, SuggestMode, TryOnResult } from "@tnc/shared";
 import { PhotoConsent } from "@/components/PhotoConsent";
 import { PosePicker } from "@/components/PosePicker";
-import { useApi } from "@/lib/api";
+import { safeImg, useApi } from "@/lib/api";
 
 export default function TryOnPage() {
   const api = useApi();
@@ -26,7 +26,7 @@ export default function TryOnPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // TNC-23: the "before" photo is previewed locally only (never uploaded) to compare with the render.
-  const [beforeUrl, setBeforeUrl] = useState<string | null>(null);
+  const [beforeFile, setBeforeFile] = useState<File | null>(null);
   const [split, setSplit] = useState(50);
 
   async function run() {
@@ -145,10 +145,7 @@ export default function TryOnPage() {
           accept="image/*"
           onChange={(e) => {
             const f = e.target.files?.[0];
-            setBeforeUrl((old) => {
-              if (old) URL.revokeObjectURL(old);
-              return f ? URL.createObjectURL(f) : null;
-            });
+            setBeforeFile(f ?? null);
           }}
         />
         <PosePicker value={pose} onChange={setPose} />
@@ -164,18 +161,13 @@ export default function TryOnPage() {
         {result ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={result.imageUrl} alt="You wearing the selected garment" style={{ width: "100%", borderRadius: 8 }} />
-            {beforeUrl && (
+            <img src={safeImg(result.imageUrl)} alt="You wearing the selected garment" style={{ width: "100%", borderRadius: 8 }} />
+            {beforeFile && (
               <div style={{ marginTop: 8 }}>
                 <div style={{ position: "relative" }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={result.imageUrl} alt="After" style={{ width: "100%", borderRadius: 8, display: "block" }} />
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={beforeUrl}
-                    alt="Before"
-                    style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", borderRadius: 8, clipPath: `inset(0 ${100 - split}% 0 0)` }}
-                  />
+                  <img src={safeImg(result.imageUrl)} alt="After" style={{ width: "100%", borderRadius: 8, display: "block" }} />
+                  <BeforeCanvas file={beforeFile} clip={100 - split} />
                 </div>
                 <label htmlFor="compare">Before / after</label>
                 <input id="compare" type="range" min={0} max={100} value={split} onChange={(e) => setSplit(Number(e.target.value))} />
@@ -278,5 +270,38 @@ export default function TryOnPage() {
         </section>
       )}
     </div>
+  );
+}
+
+/**
+ * TNC-61: draws the local "before" photo onto a canvas instead of putting a URL into an <img src>.
+ * The file never leaves the browser and no URL is built from it (so nothing can be reinterpreted as HTML).
+ */
+function BeforeCanvas({ file, clip }: { file: File; clip: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let cancelled = false;
+    createImageBitmap(file)
+      .then((bmp) => {
+        const canvas = ref.current;
+        const ctx = canvas?.getContext("2d");
+        if (cancelled || !canvas || !ctx) return;
+        canvas.width = bmp.width;
+        canvas.height = bmp.height;
+        ctx.drawImage(bmp, 0, 0);
+        bmp.close();
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [file]);
+  return (
+    <canvas
+      ref={ref}
+      role="img"
+      aria-label="Before"
+      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", borderRadius: 8, clipPath: `inset(0 ${clip}% 0 0)` }}
+    />
   );
 }
