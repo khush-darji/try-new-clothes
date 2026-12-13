@@ -37,7 +37,7 @@ from app.models import (
     Usage,
     UsageReport,
 )
-from app.services import ingest, normalize, stylist, tryon
+from app.services import body_shape, ingest, normalize, repose, stylist, tryon
 from app.services.uploads import MAX_UPLOAD_BYTES, PERSON_MIN_SIDE, UploadError, validate_image
 
 router = APIRouter()
@@ -113,7 +113,7 @@ async def delete_me(
 async def get_body_profile(
     session: AsyncSession = Depends(get_session), user_id: uuid.UUID = Depends(current_user_id)
 ) -> BodyProfile:
-    return repo.body_profile_out(await repo.get_body_profile(session, user_id))
+    return await repo.body_profile_for(session, user_id)
 
 
 @router.put("/me/body-profile", response_model=BodyProfile)
@@ -123,7 +123,29 @@ async def put_body_profile(
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> BodyProfile:
     """Only the signed-in user can change their own measurements (scoped by current_user_id)."""
-    return repo.body_profile_out(await repo.save_body_profile(session, user_id, body))
+    await repo.save_body_profile(session, user_id, body)
+    return await repo.body_profile_for(session, user_id)
+
+
+@router.post("/me/body-profile/fit", response_model=BodyProfile)
+async def fit_body_shape(
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> BodyProfile:
+    """Estimate my body shape (SMPL-X betas) from my default photo and measurements.
+
+    Reuses the stored fit unless the default photo or measurements changed. Needs photo consent.
+    """
+    if (await get_user(session, user_id)).photo_consent_at is None:
+        raise HTTPException(403, "Please review and accept how your photos are processed before fitting your body shape.")
+    try:
+        await repo.fit_body_shape(session, user_id, body_shape.get_fitter(settings.body_fitter))
+    except body_shape.NothingToFit as e:
+        raise HTTPException(422, "Add a photo of yourself or your measurements first.") from e
+    except body_shape.FitterUnavailable as e:
+        raise HTTPException(503, "Body shape fitting is not available right now.") from e
+    return await repo.body_profile_for(session, user_id)
 
 
 async def read_limited_body(request: Request) -> bytes:
@@ -329,6 +351,22 @@ async def _person_url(session: AsyncSession, user_id: uuid.UUID, settings: Setti
     return _photo_url(settings, str(row.id)) if row else None
 
 
+async def _repose(session: AsyncSession, user_id: uuid.UUID, settings: Settings, image_url: str, pose: str) -> str:
+    try:
+        row = await repo.fit_body_shape(session, user_id, body_shape.get_fitter(settings.body_fitter))
+        betas = list(row.shape_betas or [])
+    except body_shape.NothingToFit:
+        betas = [0.0] * body_shape.N_BETAS  # no photo or measurements yet: neutral shape, size is still checked later
+    except body_shape.FitterUnavailable as e:
+        raise HTTPException(503, "Body shape fitting is not available right now.") from e
+    try:
+        return await repose.repose(repose.get_reposer(settings.repose_backend), image_url, pose, betas)
+    except repose.ReposeUnavailable as e:
+        raise HTTPException(503, "Changing pose is not available right now. Try again with your own pose.") from e
+    except repose.ShapeLockViolation as e:
+        raise HTTPException(409, "This render changed your body shape, so it was discarded. Try again.") from e
+
+
 async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: Settings, req: TryOnRequest):  # type: ignore[no-untyped-def]
     """Shared by POST /try-on and look re-renders: consent, provider render, identity check, persist."""
     try:
@@ -350,6 +388,8 @@ async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: S
         try:
             image_url = await tryon.get_provider(settings).render(person_url, garments, req)
             tryon.latency.record(time.perf_counter() - started)
+            if repose.pose_params(req.pose) is not None:  # TNC-25: pose changes, the stored body shape never does
+                image_url = await _repose(session, user_id, settings, image_url, req.pose)
             composited = False
             if settings.effective_face_composite:  # TNC-21: the real face goes back onto every render
                 fixed = await tryon.face_composite(person_url, image_url)
@@ -366,6 +406,13 @@ async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: S
                     409,
                     "We couldn't keep your face unchanged in this render, so it was discarded. "
                     "Try again, or use a clearer, front-facing photo.",
+                )
+            dev = await tryon.body_deviation(person_url, image_url)  # TNC-26: pose may change, size may not
+            if dev is not None and dev > settings.body_tolerance:
+                raise HTTPException(
+                    409,
+                    "This render changed your body proportions, so it was discarded. "
+                    "Try again, or use a full-length, front-facing photo.",
                 )
             if req.makeup == "light":  # after compositing and the identity check; colour changes only
                 image_url = await tryon.light_makeup(image_url) or image_url

@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import repositories as repo
 from app.config import Settings, get_settings
 from app.models import Garment, TryOnRequest
-from app.services import face_identity
+from app.services import body_proportions, face_identity
 from app.services.ingest.fetch import fetch_image
 from app.services.uploads import UploadError, validate_image
 
@@ -191,6 +191,11 @@ class LatencyTracker:
 
 
 latency = LatencyTracker()
+
+
+async def body_deviation(source_url: str, render_url: str) -> float | None:
+    """Largest silhouette-ratio change between source and render, None when not checked (see body_proportions)."""
+    return await body_proportions.deviation(get_settings().effective_body_checker, source_url, render_url)
 
 
 async def identity_score(source_url: str, render_url: str) -> float:

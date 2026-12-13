@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     # Always composite the source face back onto every render (TNC-21). Default: on whenever the
     # identity checker is on (real providers); off with the mock provider, whose "render" is a catalogue image.
     face_composite: bool | None = None
+    # Body-proportion check (TNC-26): "off" (mock provider) or "basic" (Pillow silhouette ratios).
+    body_checker: Literal["off", "basic"] | None = None  # default: basic with vertex, off with mock
+    body_tolerance: float = 0.03  # max relative change of any silhouette ratio
+    # Body shape fitter (TNC-24): "basic" (Pillow silhouette + measurements) or "smplx" (needs model files).
+    body_fitter: Literal["basic", "smplx"] = "basic"
+    # Re-pose backend (TNC-25): "basic" (no model, render unchanged) or "generator" (pose-conditioned model).
+    repose_backend: Literal["basic", "generator"] = "basic"
     # Public base URL of this API; used to build links to uploaded garment photos (TNC-15).
     public_api_url: str = "http://localhost:8000"
     # Per-user rate limits per rolling hour and estimated cost per real provider call (TNC-42).
@@ -63,6 +70,10 @@ class Settings(BaseSettings):
     @property
     def effective_face_composite(self) -> bool:
         return self.face_composite if self.face_composite is not None else self.effective_identity_checker != "off"
+
+    @property
+    def effective_body_checker(self) -> str:
+        return self.body_checker or ("basic" if self.tryon_provider == "vertex" else "off")
 
     @property
     def effective_identity_checker(self) -> str:
