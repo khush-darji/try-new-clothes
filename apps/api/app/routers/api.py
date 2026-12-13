@@ -1,6 +1,7 @@
 import uuid
 from typing import Literal
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,7 +39,18 @@ from app.models import (
     Usage,
     UsageReport,
 )
-from app.services import avatar, body_shape, hairstyle, ingest, normalize, repose, stylist, tryon
+from app.services import (
+    avatar,
+    body_shape,
+    face_identity,
+    garment_mesh,
+    hairstyle,
+    ingest,
+    normalize,
+    repose,
+    stylist,
+    tryon,
+)
 from app.services.uploads import MAX_UPLOAD_BYTES, PERSON_MIN_SIDE, UploadError, validate_image
 
 router = APIRouter()
@@ -550,6 +562,56 @@ async def list_looks(
 ) -> list[SavedLook]:
     looks = await repo.list_looks(session, user_id, season=season, occasion=occasion)
     return [repo.look_out(look) for look in looks]
+
+
+@router.get("/looks/{look_id}/avatar.glb", response_class=Response)
+async def get_look_avatar(
+    look_id: str,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> Response:
+    """My avatar wearing this look (GLB): garment templates draped in layer order on my locked body shape.
+
+    Built on demand and never stored. Accessories have no 3D template yet and are left out.
+    """
+    try:
+        look = await repo.get_look(session, user_id, look_id)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+    if (await get_user(session, user_id)).photo_consent_at is None:
+        raise HTTPException(403, "Please review and accept how your photos are processed before building your avatar.")
+    try:
+        row = await repo.fit_body_shape(session, user_id, body_shape.get_fitter(settings.body_fitter))
+    except body_shape.NothingToFit as e:
+        raise HTTPException(422, "Add a photo or your height and measurements first.") from e
+    except body_shape.FitterUnavailable as e:
+        raise HTTPException(503, "Body shape fitting is not available right now.") from e
+    try:
+        garments = tryon.layer_order([g.garment for g in look.garments if g.garment.category != "accessory"])
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    photo = await repo.default_person_photo(session, user_id)
+    betas = list(row.shape_betas or [])
+    meshes = []
+    for g in garments:
+        image = await _own_image_bytes(settings, g.image_url)
+        meshes.append(garment_mesh.build_garment_mesh(g.category, g.title, betas, image, list(g.colors or [])))
+    try:
+        glb = await run_in_threadpool(avatar.make_avatar, settings.avatar_backend, betas, photo.data if photo else None, meshes)
+    except avatar.AvatarUnavailable as e:
+        raise HTTPException(503, "Your avatar is not available right now.") from e
+    return Response(glb, media_type="model/gltf-binary", headers={"Cache-Control": "private, no-store"})
+
+
+async def _own_image_bytes(settings: Settings, url: str) -> bytes | None:
+    """Texture bytes for a garment image, only from data: URLs or this API's own origin (never arbitrary hosts)."""
+    if not (url.startswith(("data:", settings.public_api_url.rstrip("/") + "/"))):
+        return None
+    try:
+        return await face_identity.load_image_bytes(url)
+    except (httpx.HTTPError, ValueError):
+        return None
 
 
 @router.get("/looks/{look_id}", response_model=LookDetail)

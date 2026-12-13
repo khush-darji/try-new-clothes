@@ -2436,6 +2436,39 @@
         "summary": "Update Look"
       }
     },
+    "/looks/{look_id}/avatar.glb": {
+      "get": {
+        "description": "My avatar wearing this look (GLB): garment templates draped in layer order on my locked body shape.\n\nBuilt on demand and never stored. Accessories have no 3D template yet and are left out.",
+        "operationId": "get_look_avatar_looks__look_id__avatar_glb_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "look_id",
+            "required": true,
+            "schema": {
+              "title": "Look Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Look Avatar"
+      }
+    },
     "/looks/{look_id}/render": {
       "post": {
         "description": "Render the look's garments again with a new pose and add it to the look.",
