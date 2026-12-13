@@ -1,3 +1,4 @@
+import time
 import uuid
 from typing import Literal
 
@@ -232,6 +233,15 @@ async def delete_photo(
     return Response(status_code=204)
 
 
+@router.get("/renders/{render_id}/image", include_in_schema=False)
+async def get_render_image(render_id: str, session: AsyncSession = Depends(get_session)) -> Response:
+    try:
+        row = await repo.get_render_image_by_link(session, render_id)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, "Unknown render") from e
+    return Response(row.data, media_type=row.content_type, headers={"Cache-Control": "private, max-age=3600"})
+
+
 @router.get("/photos/{photo_id}/image", include_in_schema=False)
 async def get_photo_image(photo_id: str, session: AsyncSession = Depends(get_session)) -> Response:
     try:
@@ -336,10 +346,18 @@ async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: S
     person_url = await _person_url(session, user_id, settings, req.personPhotoId) or garments[0].imageUrl
     await usage.check_limit(session, user_id, "try_on", settings)
     async with usage.track(session, user_id, "try_on", settings):
-        image_url = await tryon.get_provider(settings).render(person_url, garments, req)
-        score = await tryon.identity_score(person_url, image_url)
-        if score < settings.identity_threshold:
-            raise HTTPException(409, "Render changed the face too much; retrying with a stronger face lock is required")
+        started = time.perf_counter()
+        try:
+            image_url = await tryon.get_provider(settings).render(person_url, garments, req)
+            tryon.latency.record(time.perf_counter() - started)
+            score = await tryon.identity_score(person_url, image_url)
+            if score < settings.identity_threshold:
+                raise HTTPException(
+                    409, "Render changed the face too much; retrying with a stronger face lock is required"
+                )
+            image_url = await tryon.store_render(session, user_id, settings, image_url)
+        except tryon.TryOnProviderError as e:
+            raise HTTPException(e.status, str(e)) from e
     return await repo.add_try_on(session, user_id, req, rows, image_url, score)
 
 
