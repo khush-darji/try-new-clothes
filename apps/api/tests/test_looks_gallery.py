@@ -30,7 +30,9 @@ def test_gallery_has_thumbnails_season_and_occasion_filters(client: TestClient) 
     assert by["Winter walk"]["season"] == "winter" and by["Winter walk"]["thumbnailUrl"].endswith("Coat.jpg")
     assert by["Office"]["thumbnailUrl"] is None and by["Office"]["season"] == "all"
 
-    names = lambda q: [lk["name"] for lk in client.get(f"/looks{q}").json()]
+    def names(q: str) -> list[str]:
+        return [lk["name"] for lk in client.get(f"/looks{q}").json()]
+
     assert names("?season=winter") == ["Office", "Winter walk"]  # + all-season
     assert names("?occasion=travel") == ["Beach day"]
     assert client.get("/looks?occasion=wedding").status_code == 422

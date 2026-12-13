@@ -83,7 +83,10 @@ def measure(image: bytes) -> Proportions | None:
     if height < 0.5 * len(widths):  # not a full-length figure
         return None
     wd = _smooth(widths)
-    at = lambda f: int(top + f * height)
+
+    def at(f: float) -> int:
+        return int(top + f * height)
+
     head = sorted(wd[at(0.02) : at(0.12)] or [0.0])[len(wd[at(0.02) : at(0.12)] or [0.0]) // 2]
     # shoulders: first row below the head where the width clearly exceeds the head width
     sy = next((y for y in range(at(0.10), at(0.35)) if wd[y] > 1.5 * max(head, 1.0)), None)
@@ -127,7 +130,7 @@ async def deviation(kind: str, source_url: str, render_url: str) -> float | None
         return None
     try:
         dev = deviation_from_bytes(kind, await load_image_bytes(source_url), await load_image_bytes(render_url))
-    except Exception:  # noqa: BLE001 - never leak URLs or bytes
+    except Exception:
         return None
     log.info("body_proportion_deviation=%s", "n/a" if dev is None else f"{dev:.4f}")
     return dev

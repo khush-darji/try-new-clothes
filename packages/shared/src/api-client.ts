@@ -12,6 +12,7 @@ import type {
   LookUpdate,
   Me,
   Usage,
+  UsageReport,
   Occasion,
   Pose,
   OutfitSuggestions,
@@ -78,6 +79,8 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     health: () => call<{ status: string }>("/health"),
     me: () => call<Me>("/me"),
     usage: () => call<Usage>("/me/usage"),
+    /** Operator dashboard; 403 unless the user is listed in ADMIN_USER_IDS. */
+    adminUsage: (days = 14) => call<UsageReport>(`/admin/usage?days=${days}`),
     givePhotoConsent: () => call<Me>("/me/photo-consent", { method: "POST" }),
     withdrawPhotoConsent: () => call<Me>("/me/photo-consent", { method: "DELETE" }),
     /** Permanently deletes the account and all data. */

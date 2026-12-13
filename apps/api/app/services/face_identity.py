@@ -4,11 +4,11 @@ The product invariant: the user's face stays as it is. After a render we compare
 source photo with the face in the render and reject renders that drift too far.
 
 Backends (``IDENTITY_CHECKER``):
-  * ``off``     – always 1.0. Used with the mock provider, whose "render" is a catalogue image.
-  * ``basic``   – Pillow only, no model. Compares a normalised grayscale crop of the face region.
+  * ``off``     - always 1.0. Used with the mock provider, whose "render" is a catalogue image.
+  * ``basic``   - Pillow only, no model. Compares a normalised grayscale crop of the face region.
                   A coarse guard against gross changes (different head, heavy edits), not real
                   face recognition.
-  * ``insightface`` – ArcFace embeddings (needs ``pip install insightface onnxruntime`` and the
+  * ``insightface`` - ArcFace embeddings (needs ``pip install insightface onnxruntime`` and the
                   buffalo_l weights). Never installed or downloaded in CI.
 
 Photos are processed in memory only; nothing here logs image bytes or URLs.
@@ -131,7 +131,7 @@ async def score(kind: str, source_url: str, render_url: str) -> float:
         )
     except IdentityUnavailable:
         raise
-    except Exception:  # noqa: BLE001 - decoding/network errors must not leak URLs or bytes
+    except Exception:
         return 0.0
 
 
@@ -170,7 +170,9 @@ def composite_face(source: bytes, render: bytes) -> bytes:
     patch = src.crop(_padded_box(src)).resize(size, Image.Resampling.LANCZOS)
     band = max(2, int(min(size) * 0.12))
     mask = Image.new("L", size, 0)
-    ImageDraw.Draw(mask).rectangle((band // 2, band // 2, size[0] - 1 - band // 2, size[1] - 1 - band // 2), fill=255)
+    ImageDraw.Draw(mask).rectangle(
+        (band // 2, band // 2, size[0] - 1 - band // 2, size[1] - 1 - band // 2), fill=255
+    )
     out.paste(patch, box[:2], mask.filter(ImageFilter.GaussianBlur(band / 4)))
     return _png(out)
 
@@ -193,7 +195,12 @@ def apply_light_makeup(image: bytes) -> bytes:
     """
     img = _open(image)
     w, h = img.size
-    fx0, fy0, fx1, fy1 = int(FACE_BOX[0] * w), int(FACE_BOX[1] * h), int(FACE_BOX[2] * w), int(FACE_BOX[3] * h)
+    fx0, fy0, fx1, fy1 = (
+        int(FACE_BOX[0] * w),
+        int(FACE_BOX[1] * h),
+        int(FACE_BOX[2] * w),
+        int(FACE_BOX[3] * h),
+    )
     face = img.crop((fx0, fy0, fx1, fy1))
     fw, fh = face.size
     # Skin evening: blend 35% of a blurred copy over the whole face ellipse.
@@ -224,7 +231,7 @@ async def light_makeup_url(image_url: str) -> str | None:
     """Data URL of the image with light makeup, or None when it can't be built (image is kept as is)."""
     try:
         data = apply_light_makeup(await load_image_bytes(image_url))
-    except Exception:  # noqa: BLE001 - never leak URLs or bytes
+    except Exception:
         return None
     return "data:image/png;base64," + base64.b64encode(data).decode()
 
@@ -233,6 +240,6 @@ async def composite_face_url(source_url: str, render_url: str) -> str | None:
     """Data URL of the render with the source face composited in, or None when it can't be built."""
     try:
         data = composite_face(await load_image_bytes(source_url), await load_image_bytes(render_url))
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
     return "data:image/png;base64," + base64.b64encode(data).decode()
