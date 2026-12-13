@@ -60,7 +60,7 @@ def detect_category(title: str | None) -> str | None:
 
 def detect_season(title: str | None, category: str | None = None) -> str:
     text = _words(title or "")
-    winter = any(_has(text, w) for w in WINTER_WORDS) or category == "outerwear" and "light" not in text
+    winter = any(_has(text, w) for w in WINTER_WORDS) or (category == "outerwear" and "light" not in text)
     summer = any(_has(text, w) for w in SUMMER_WORDS)
     if winter and not summer:
         return "winter"
@@ -79,7 +79,7 @@ def detect_colors(image_bytes: bytes, max_colors: int = 3, min_share: float = 0.
         opened = Image.open(io.BytesIO(image_bytes))
         opened.draft("RGB", (160, 160))  # cheap downscale for JPEGs
         img = opened.convert("RGBA")
-    except Exception:  # noqa: BLE001 - unreadable/unsupported image: no colours rather than an error
+    except Exception:
         return []
     img.thumbnail((96, 96))
     w, h = img.size
