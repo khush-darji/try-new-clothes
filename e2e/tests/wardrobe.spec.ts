@@ -19,7 +19,13 @@ test("a new garment is classified, filterable and correctable", async ({ page },
   // Filters: it's a top, so the shoes filter hides it.
   await page.getByLabel("Category").first().selectOption("shoes");
   await expect(page.getByRole("article", { name: "Classic White Tee" })).toHaveCount(0);
-  await page.getByLabel("Category").first().selectOption("");
+  // TNC-82: while filtering the wardrobe says how many pieces match; Clear filters resets everything.
+  await expect(page.getByTestId("wardrobe-result-count")).toHaveText(/^Showing 0 of \d+ pieces?$/);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByLabel("Category").first()).toHaveValue("");
+  await expect(page.getByTestId("wardrobe-result-count")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
+  await expect(page.getByRole("article", { name: "Classic White Tee" }).first()).toBeVisible();
 
   // Search (TNC-66): matches the title, ignores case, and shows an empty state.
   await page.getByLabel("Search wardrobe").fill("white TEE");

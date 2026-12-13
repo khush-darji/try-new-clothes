@@ -90,8 +90,13 @@ appId: com.khushdarji.trynewclothes
     visible: "Classic White Tee"
     timeout: 15000
 - takeScreenshot: app-android-wardrobe-favourites
+# TNC-82: the count and Clear filters show while a filter is on, and clear everything.
+- assertVisible:
+    id: "wardrobe-result-count"
 - tapOn:
-    id: "filter-favourites"
+    id: "wardrobe-clear-filters"
+- assertNotVisible:
+    id: "wardrobe-result-count"
 # TNC-70: sort chips re-query without losing the garment.
 - scrollUntilVisible:
     element:
