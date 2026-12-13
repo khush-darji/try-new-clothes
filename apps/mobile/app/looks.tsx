@@ -35,7 +35,7 @@ function Looks() {
           style={styles.search}
           value={search}
           onChangeText={setSearch}
-          placeholder="Search looks"
+          placeholder="Search by name or note"
           accessibilityLabel="Search looks"
           testID="looks-search"
           maxLength={60}

@@ -89,6 +89,22 @@ def test_search_looks_by_name(client: TestClient) -> None:
     assert client.get("/looks?q=" + "x" * 61).status_code == 422
 
 
+def test_search_looks_by_note(client: TestClient) -> None:
+    """TNC-77: search also matches the private note; the note is never exposed on the shared link."""
+    g = [garment(client, title="Tee")]
+    a = look(client, "Office", g)
+    look(client, "Beach", g)
+    client.patch(f"/looks/{a['id']}", json={"note": "Wear with WHITE sneakers"})
+
+    names = lambda q: [lk["name"] for lk in client.get(f"/looks{q}").json()]
+    assert names("?q=sneakers") == ["Office"]
+    assert names("?q=office%20white") == ["Office"]  # name word + note word
+    assert names("?q=beach%20white") == []
+    assert names("?q=sneakers&favourite=true") == []
+    token = client.post(f"/looks/{a['id']}/share").json()["token"]
+    assert "sneakers" not in client.get(f"/shared/{token}").text
+
+
 def test_sort_looks(client: TestClient) -> None:
     g = [garment(client, title="Tee")]
     look(client, "banana day", g, occasion="travel")

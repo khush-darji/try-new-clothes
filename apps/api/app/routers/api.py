@@ -599,7 +599,7 @@ async def list_looks(
     session: AsyncSession = Depends(get_session),
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> list[SavedLook]:
-    """`q` is a case-insensitive search: every word must match the look name. `sort`: newest (default), oldest or name A-Z."""
+    """`q` is a case-insensitive search: every word must match the look name or private note. `sort`: newest (default), oldest or name A-Z."""
     looks = await repo.list_looks(session, user_id, season=season, occasion=occasion, q=q, sort=sort, favourite=favourite)
     return [repo.look_out(look) for look in looks]
 
