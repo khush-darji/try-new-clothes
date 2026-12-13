@@ -68,6 +68,11 @@ function Looks() {
             <Text style={favOnly ? styles.chipTextActive : undefined}>★ Favourites</Text>
           </Pressable>
         </View>
+        {(search.trim() !== "" || favOnly) && summary && (
+          <Text testID="looks-result-count" style={{ color: "#666" }}>
+            Showing {looks.length} of {summary.total} {summary.total === 1 ? "look" : "looks"}
+          </Text>
+        )}
         {(search.trim() !== "" || favOnly) && (
           <Pressable onPress={() => { setSearch(""); setFavOnly(false); }} testID="looks-clear-filters" accessibilityRole="button"
             accessibilityLabel="Clear filters" style={styles.chip}>

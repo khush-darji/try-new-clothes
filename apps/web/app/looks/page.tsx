@@ -93,6 +93,11 @@ export default function LooksPage() {
       {filtered && (
         <button type="button" className="secondary" onClick={clearFilters} style={{ marginBottom: 12 }}>Clear filters</button>
       )}
+      {filtered && looks && summary && (
+        <p className="muted" data-testid="looks-result-count" role="status">
+          Showing {looks.length} of {summary.total} {summary.total === 1 ? "look" : "looks"}
+        </p>
+      )}
       {looks?.length === 0 && <p className="muted">No saved looks match.</p>}
       <div className="grid">
         {looks?.map((look) => (
