@@ -16,5 +16,6 @@ executionOrder:
     - wardrobe-suggestions-flow
     - product-links-flow
     - share-look-flow
+    - view-in-ar-flow
     - garment-upload-flow
     - photos-flow

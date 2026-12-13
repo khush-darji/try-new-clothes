@@ -94,6 +94,21 @@ def test_wardrobe_lists_and_filters(client: TestClient, monkeypatch: pytest.Monk
     assert client.get("/garments?category=hats").status_code == 422
 
 
+def test_wardrobe_text_search(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    tee = add(client, monkeypatch, "Classic White Tee", png((245, 245, 245)))
+    coat = add(client, monkeypatch, "Wool Blend Overcoat", png((25, 35, 80)))
+    ids = lambda r: [g["id"] for g in r.json()]
+    assert ids(client.get("/garments?q=OVERCOAT")) == [coat["id"]]  # case-insensitive title
+    assert ids(client.get("/garments?q=navy")) == [coat["id"]]  # colour
+    assert ids(client.get("/garments?q=tee white")) == [tee["id"]]  # every word, any order
+    assert ids(client.get("/garments?q=outerwear")) == [coat["id"]]  # category
+    assert ids(client.get("/garments?q=tee&category=outerwear")) == []  # combines with filters
+    assert ids(client.get("/garments?q=zzz")) == []
+    assert len(client.get("/garments?q=%25").json()) == 0  # "%" is literal, not a wildcard
+    assert len(client.get("/garments?q=").json()) == 2
+    assert client.get("/garments?q=" + "a" * 61).status_code == 422
+
+
 def test_user_can_correct_detection(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     g = add(client, monkeypatch, "Classic White Tee", png((245, 245, 245)))
     r = client.patch(f"/garments/{g['id']}", json={"category": "outerwear", "season": "winter", "colors": ["Beige", " "]})
@@ -102,3 +117,33 @@ def test_user_can_correct_detection(client: TestClient, monkeypatch: pytest.Monk
     assert client.get("/garments?category=outerwear").json()[0]["id"] == g["id"]
     assert client.patch(f"/garments/{g['id']}", json={"season": "monsoon"}).status_code == 422
     assert client.patch("/garments/00000000-0000-4000-8000-00000000dead", json={"season": "all"}).status_code == 404
+
+
+def test_favourite_garments_toggle_and_filter(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    a = add(client, monkeypatch, "Classic White Tee", png((245, 245, 245)))
+    b = add(client, monkeypatch, "Navy Chinos", png((20, 30, 80)))
+    assert a["favourite"] is False
+    r = client.patch(f"/garments/{b['id']}", json={"favourite": True})
+    assert r.status_code == 200 and r.json()["favourite"] is True
+    assert [g["id"] for g in client.get("/garments?favourite=true").json()] == [b["id"]]
+    assert len(client.get("/garments").json()) == 2
+    assert client.patch(f"/garments/{b['id']}", json={"season": "winter"}).json()["favourite"] is True  # untouched
+    assert client.patch(f"/garments/{b['id']}", json={"favourite": False}).json()["favourite"] is False
+    assert client.get("/garments?favourite=true").json() == []
+
+
+def test_delete_garment_removes_it_and_its_upload_but_keeps_looks(client: TestClient) -> None:
+    from tests.conftest import sql
+
+    up = client.post("/uploads", content=png((200, 30, 30)), headers={"content-type": "image/png"}).json()
+    g = client.post("/garments", json={"kind": "upload", "uploadId": up["id"]}).json()
+    other = client.post("/garments", json={"kind": "upload", "imageUrl": "https://example.com/o.jpg"}).json()
+    tid = client.post("/try-on", json={"personPhotoId": "p", "garmentIds": [other["id"]]}).json()["id"]
+    look = client.post("/looks", json={"name": "L", "garmentIds": [other["id"]], "tryOnResultIds": [tid]}).json()
+
+    assert client.delete(f"/garments/{g['id']}").status_code == 204
+    assert g["id"] not in [x["id"] for x in client.get("/garments").json()]
+    assert client.delete(f"/garments/{g['id']}").status_code == 404
+    assert sql("select count(*) from uploads")[0][0] == 0  # image bytes removed with it
+    assert client.get(f"/looks/{look['id']}").status_code == 200  # looks are untouched
+    assert client.delete("/garments/not-a-uuid").status_code == 404

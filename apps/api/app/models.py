@@ -83,6 +83,7 @@ class Garment(BaseModel):
     brand: str | None = None
     price: Price | None = None
     colors: list[str] = []
+    favourite: bool = False  # starred by the user (TNC-68)
 
 
 class TryOnRequest(BaseModel):
@@ -90,6 +91,20 @@ class TryOnRequest(BaseModel):
     garmentIds: list[str] = Field(min_length=1, max_length=3)
     pose: Pose = "original"
     makeup: Literal["none", "light"] = "none"
+
+
+class HairstylePreviewRequest(BaseModel):
+    """TNC-32: preview a suggested hairstyle on my photo. Only the hair changes; the face stays."""
+
+    personPhotoId: str
+    hairstyle: str = Field(min_length=1, max_length=80)
+
+
+class HairstylePreview(BaseModel):
+    hairstyle: str
+    imageUrl: str  # the photo with the new hairstyle
+    originalImageUrl: str  # my unedited photo, for the original/new toggle
+    identityScore: float = Field(ge=0, le=1)
 
 
 class TryOnResult(BaseModel):
@@ -168,6 +183,17 @@ class LookExport(BaseModel):
     glbUrl: str | None = None
     usdzUrl: str | None = None
     status: Literal["pending", "ready", "failed"] = "pending"
+
+
+class ExportVersion(BaseModel):
+    """One AR/VR export of a look (TNC-39). The URLs are short-lived signed links, set once ready."""
+
+    version: int
+    status: Literal["pending", "ready", "failed"]
+    glbUrl: str | None = None
+    usdzUrl: str | None = None
+    expiresAt: int | None = None
+    error: str | None = None
 
 
 Occasion = Literal["casual", "work", "party", "sport", "formal", "travel"]
@@ -318,3 +344,4 @@ class GarmentUpdate(BaseModel):
     category: GarmentCategory | None = None
     season: GarmentSeason | None = None
     colors: list[str] | None = Field(default=None, max_length=3)
+    favourite: bool | None = None

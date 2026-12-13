@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import any_, select, update
+from sqlalchemy import any_, func, or_, select, update
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,6 +38,7 @@ def garment_out(g: t.Garment) -> models.Garment:
         id=str(g.id), category=g.category, season=g.season, title=g.title, imageUrl=g.image_url,
         originalImageUrl=g.original_image_url, productUrl=g.product_url,
         brand=g.brand, price=price, colors=list(g.colors),
+        favourite=g.favourite,
     )
 
 
@@ -342,6 +343,43 @@ async def delete_look(session: AsyncSession, user_id: uuid.UUID, look_id: str) -
     await session.commit()
 
 
+def export_out(e: t.LookExport) -> models.ExportVersion:
+    """Export state without links; signed links are added by the router."""
+    return models.ExportVersion(version=e.version, status=e.status, error=e.error)  # type: ignore[arg-type]
+
+
+async def start_export(session: AsyncSession, user_id: uuid.UUID, look_id: str) -> t.LookExport:
+    """Queue a new export version (pending) of one of my looks. Versions are never overwritten."""
+    look = await get_look(session, user_id, look_id)
+    await session.execute(select(t.SavedLook.id).where(t.SavedLook.id == look.id).with_for_update())
+    top = await session.scalar(select(func.max(t.LookExport.version)).where(t.LookExport.saved_look_id == look.id))
+    row = t.LookExport(saved_look_id=look.id, version=(top or 0) + 1, status="pending")
+    session.add(row)
+    await session.commit()
+    return row
+
+
+async def get_export(session: AsyncSession, user_id: uuid.UUID, look_id: str, version: int) -> t.LookExport:
+    look = await get_look(session, user_id, look_id)
+    row = await session.scalar(
+        select(t.LookExport).where(t.LookExport.saved_look_id == look.id, t.LookExport.version == version)
+    )
+    if row is None:
+        raise NotFoundError("Export not found")
+    return row
+
+
+async def finish_export(
+    session: AsyncSession, export_id: uuid.UUID, glb: bytes | None, usdz: bytes | None, error: str | None
+) -> None:
+    row = await session.get(t.LookExport, export_id)
+    if row is None:  # the look was deleted while the job ran
+        return
+    row.glb_data, row.usdz_data, row.error = glb, usdz, error
+    row.status = "ready" if error is None else "failed"
+    await session.commit()
+
+
 async def attach_render(session: AsyncSession, look: t.SavedLook, render: t.TryOnResult) -> t.SavedLook:
     session.add(t.SavedLookTryOn(saved_look_id=look.id, try_on_result_id=render.id))
     await session.commit()
@@ -479,9 +517,30 @@ async def save_body_profile(
 # ---------- wardrobe (TNC-18) ----------
 
 async def list_garments(
-    session: AsyncSession, user_id: uuid.UUID, *, category: str | None, season: str | None, color: str | None
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    category: str | None,
+    season: str | None,
+    color: str | None,
+    q: str | None = None,
+    favourite: bool | None = None,
 ) -> list[t.Garment]:
     stmt = select(t.Garment).where(t.Garment.user_id == user_id)
+    if favourite:
+        stmt = stmt.where(t.Garment.favourite.is_(True))
+    terms = (q or "").lower().split()[:5]
+    for term in terms:
+        # Every word must match the title, brand, category or a colour (LIKE wildcards escaped).
+        like = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        stmt = stmt.where(
+            or_(
+                func.lower(func.coalesce(t.Garment.title, "")).like(like, escape="\\"),
+                func.lower(func.coalesce(t.Garment.brand, "")).like(like, escape="\\"),
+                t.Garment.category.like(like, escape="\\"),
+                func.lower(func.array_to_string(t.Garment.colors, " ")).like(like, escape="\\"),
+            )
+        )
     if category:
         stmt = stmt.where(t.Garment.category == category)
     if season:
@@ -492,6 +551,33 @@ async def list_garments(
     return list((await session.scalars(stmt.order_by(t.Garment.created_at.desc()))).all())
 
 
+async def delete_garment(session: AsyncSession, user_id: uuid.UUID, garment_id: str) -> None:
+    """Remove a garment and its stored image files. Saved looks and try-on results keep working: the
+    join rows cascade away (FK), the looks themselves stay."""
+    (row,) = await get_garments(session, user_id, [garment_id])
+    links = {u for u in (row.image_url, row.original_image_url) if u}
+    await session.delete(row)
+    await session.flush()
+    for link in links:
+        marker_at = link.rfind("/uploads/")
+        if marker_at < 0:
+            continue
+        try:
+            key = uuid.UUID(link[marker_at + len("/uploads/") :])
+        except ValueError:
+            continue
+        still_used = await session.scalar(
+            select(t.Garment.id)
+            .where(t.Garment.user_id == user_id, (t.Garment.image_url == link) | (t.Garment.original_image_url == link))
+            .limit(1)
+        )
+        if still_used is None:
+            upload = await session.scalar(select(t.Upload).where(t.Upload.id == key, t.Upload.user_id == user_id))
+            if upload is not None:
+                await session.delete(upload)
+    await session.commit()
+
+
 async def update_garment(
     session: AsyncSession, user_id: uuid.UUID, garment_id: str, body: models.GarmentUpdate
 ) -> t.Garment:
@@ -500,6 +586,8 @@ async def update_garment(
     for field, column in (("title", "title"), ("category", "category"), ("season", "season")):
         if changes.get(field) is not None:
             setattr(row, column, changes[field])
+    if changes.get("favourite") is not None:
+        row.favourite = changes["favourite"]
     if "colors" in changes and changes["colors"] is not None:
         row.colors = [c.strip().lower() for c in changes["colors"] if c.strip()][:3]
     await session.commit()

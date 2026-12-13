@@ -2,8 +2,8 @@ import { Link, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import { ActivityIndicator, Button, Image, Linking, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { canTrySuggestion, groupSuggestions } from "@tnc/shared";
-import type { Garment, Pose, OutfitSuggestions, SavedLook, SuggestionItem, SuggestMode, TryOnResult } from "@tnc/shared";
+import { canPreviewHairstyle, canTrySuggestion, groupSuggestions } from "@tnc/shared";
+import type { Garment, HairstylePreview, Pose, OutfitSuggestions, SavedLook, SuggestionItem, SuggestMode, TryOnResult } from "@tnc/shared";
 import { PosePicker } from "@/components/PosePicker";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
@@ -37,6 +37,29 @@ function TryOn() {
   const scrollRef = useRef<ScrollView>(null);
   const [suggestionsY, setSuggestionsY] = useState(0);
   const [showBefore, setShowBefore] = useState(false);
+
+  // TNC-32: hairstyle preview on my photo, with an original/new toggle (hair only, face unchanged).
+  const [hair, setHair] = useState<HairstylePreview | null>(null);
+  const [hairOriginal, setHairOriginal] = useState(false);
+  const [hairBusy, setHairBusy] = useState(false);
+  const [hairError, setHairError] = useState<string | null>(null);
+
+  async function previewHairstyle(item: SuggestionItem) {
+    if (!(await api.me()).photoConsentAt) {
+      setAskConsent(true);
+      return;
+    }
+    setHairBusy(true);
+    setHairError(null);
+    try {
+      setHair(await api.hairstylePreview({ personPhotoId: "default", hairstyle: item.title }));
+      setHairOriginal(false);
+    } catch (e) {
+      setHairError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setHairBusy(false);
+    }
+  }
 
   async function pickPhoto() {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.9 });
@@ -294,6 +317,31 @@ function TryOn() {
                     {l.label}
                   </Text>
                 ))}
+                {canPreviewHairstyle(item) && (
+                  <View style={{ gap: 8 }}>
+                    <Button
+                      title={hairBusy ? "Previewing…" : "Preview on my photo"}
+                      onPress={() => previewHairstyle(item)}
+                      disabled={hairBusy}
+                      testID="preview-hairstyle"
+                    />
+                    {hairError ? <Text style={styles.error} testID="hairstyle-error">{hairError}</Text> : null}
+                    {hair && hair.hairstyle === item.title ? (
+                      <View style={{ gap: 8 }} testID="hairstyle-preview">
+                        <View style={{ flexDirection: "row", gap: 8 }}>
+                          <Button title="Original" onPress={() => setHairOriginal(true)} testID="hairstyle-show-original" />
+                          <Button title="New hairstyle" onPress={() => setHairOriginal(false)} testID="hairstyle-show-new" />
+                        </View>
+                        <Image
+                          source={{ uri: hairOriginal ? hair.originalImageUrl : hair.imageUrl }}
+                          style={styles.preview}
+                          accessibilityLabel={hairOriginal ? "Your original photo" : `You with ${item.title}`}
+                        />
+                        <Text style={styles.muted}>Only your hair changed. Your face is kept as it is.</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                )}
                 {canTrySuggestion(item) && (
                   <Button
                     title="Try this with my outfit"

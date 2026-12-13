@@ -1,0 +1,24 @@
+# TNC-40: the look detail page offers "View in AR" (opens Scene Viewer on Android).
+appId: com.khushdarji.trynewclothes
+---
+- runScript: scripts/seed-look.js
+- runFlow: subflows/open-app.yaml
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "Saved looks"
+      - assertVisible: "Maestro gallery look"
+- tapOn: "Maestro gallery look"
+- extendedWaitUntil:
+    visible:
+      id: "render-count"
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: "view-in-ar"
+    visibilityPercentage: 100
+    centerElement: true
+- assertVisible: "(?i)3D and AR"
+- assertVisible:
+    id: "view-in-ar"
+- takeScreenshot: app-android-view-in-ar

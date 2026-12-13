@@ -40,6 +40,8 @@ export const Garment = z.object({
   brand: z.string().nullable(),
   price: z.object({ amount: z.number(), currency: z.string() }).nullable(),
   colors: z.array(z.string()).default([]),
+  /** TNC-68: starred by the user. */
+  favourite: z.boolean().default(false),
 });
 
 /**
@@ -83,6 +85,21 @@ export const TryOnRequest = z.object({
   /** Identity is always preserved; only a light makeup touch is allowed. */
   makeup: z.enum(["none", "light"]).default("none"),
 });
+
+/** TNC-32: preview a hairstyle on my photo. Only the hair changes; the face composite and identity check apply. */
+export const HairstylePreviewRequest = z.object({
+  personPhotoId: z.string(),
+  hairstyle: z.string().min(1).max(80),
+});
+export type HairstylePreviewRequest = z.infer<typeof HairstylePreviewRequest>;
+
+export const HairstylePreview = z.object({
+  hairstyle: z.string(),
+  imageUrl: z.string(),
+  originalImageUrl: z.string(),
+  identityScore: z.number().min(0).max(1),
+});
+export type HairstylePreview = z.infer<typeof HairstylePreview>;
 
 export const TryOnResult = z.object({
   id: z.string(),
@@ -168,6 +185,7 @@ export const SavedLookInput = SavedLook.omit({ id: true, createdAt: true, thumbn
 
 /** Body for PATCH /garments/{id}: correct detected values; only provided fields change. */
 export const GarmentUpdate = z.object({
+  favourite: z.boolean().nullable().optional(),
   title: z.string().min(1).max(200).nullable().optional(),
   category: GarmentCategory.nullable().optional(),
   season: GarmentSeason.nullable().optional(),
@@ -188,6 +206,16 @@ export const LookDetail = z.object({
   look: SavedLook,
   garments: z.array(Garment),
   tryOns: z.array(TryOnResult),
+});
+
+/** TNC-39: one AR/VR export version of a look. Links are short-lived signed URLs, set once `status` is ready. */
+export const ExportVersion = z.object({
+  version: z.number().int(),
+  status: z.enum(["pending", "ready", "failed"]),
+  glbUrl: z.string().nullable(),
+  usdzUrl: z.string().nullable(),
+  expiresAt: z.number().int().nullable(),
+  error: z.string().nullable(),
 });
 
 /** TNC-36: a look's private link. Off by default; `path` is appended to the web origin. */
@@ -281,6 +309,7 @@ export type SavedLook = z.infer<typeof SavedLook>;
 export type Occasion = z.infer<typeof Occasion>;
 export type LookUpdate = z.infer<typeof LookUpdate>;
 export type LookDetail = z.infer<typeof LookDetail>;
+export type ExportVersion = z.infer<typeof ExportVersion>;
 export type ShareState = z.infer<typeof ShareState>;
 export type SharedLook = z.infer<typeof SharedLook>;
 export type SavedLookInput = z.input<typeof SavedLookInput>;

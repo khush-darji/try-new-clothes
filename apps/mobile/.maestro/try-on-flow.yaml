@@ -68,6 +68,16 @@ env:
     element: "Textured crop"
     direction: DOWN
 - takeScreenshot: app-android-suggestion-sections
+# TNC-32: the hairstyle card offers a preview on my own photo. (The system photo picker can't be
+# driven on CI emulators, so no photo exists here and the flow only checks the button is offered.
+# The edit, the add-a-photo message and the original/new toggle are covered by pytest and the web
+# Playwright spec.)
+- scrollUntilVisible:
+    element:
+      id: "preview-hairstyle"
+    direction: DOWN
+- assertVisible: "(?i)preview on my photo"
+- takeScreenshot: app-android-hairstyle-preview
 
 # TNC-31: try a suggested bottom together with the tee.
 - scrollUntilVisible:

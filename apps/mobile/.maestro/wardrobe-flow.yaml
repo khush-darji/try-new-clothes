@@ -36,6 +36,37 @@ appId: com.khushdarji.trynewclothes
     timeout: 30000
 - assertVisible: "top · all seasons"
 - takeScreenshot: app-android-wardrobe
+# TNC-66: search narrows the list, an unknown term shows the empty state.
+# Submit with Enter (blurOnSubmit closes the keyboard) rather than hideKeyboard: on Android that is
+# the Back key, which can leave the screen if the keyboard is already closed.
+- scrollUntilVisible:
+    element:
+      id: "wardrobe-search"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "wardrobe-search"
+- inputText: "zzzunknown"
+- takeScreenshot: app-android-wardrobe-search-typed
+- pressKey: Enter
+- takeScreenshot: app-android-wardrobe-search-submitted
+# The empty-state text sits below the add-photo card, search and chips: scroll to it.
+- scrollUntilVisible:
+    element: "No garments match your search."
+    direction: DOWN
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "wardrobe-search"
+    direction: UP
+    timeout: 20000
+- tapOn:
+    id: "wardrobe-search"
+- eraseText: 10
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Classic White Tee"
+    timeout: 15000
 - tapOn: "Correct details"
 - tapOn:
     id: "set-category-outerwear"
@@ -44,3 +75,28 @@ appId: com.khushdarji.trynewclothes
 - extendedWaitUntil:
     visible: "outerwear · all seasons"
     timeout: 15000
+# TNC-68: star a garment, then filter to favourites.
+- tapOn:
+    id: "favourite-garment"
+- extendedWaitUntil:
+    visible: "★ Favourite"
+    timeout: 15000
+- tapOn:
+    id: "filter-favourites"
+- extendedWaitUntil:
+    visible: "Classic White Tee"
+    timeout: 15000
+- takeScreenshot: app-android-wardrobe-favourites
+- tapOn:
+    id: "filter-favourites"
+# TNC-67: removing a garment asks first, then it disappears from the wardrobe.
+- tapOn:
+    id: "remove-garment"
+- assertVisible: "Yes, remove"
+- takeScreenshot: app-android-wardrobe-remove-confirm
+- tapOn:
+    id: "confirm-remove-garment"
+- extendedWaitUntil:
+    notVisible: "Classic White Tee"
+    timeout: 15000
+- takeScreenshot: app-android-wardrobe-removed
