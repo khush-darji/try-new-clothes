@@ -140,11 +140,6 @@ function Look() {
       <TextInput style={styles.input} value={name} onChangeText={setName} testID="look-rename" />
       <Button title="Save name" disabled={busy} onPress={() => act(() => api.updateLook(id, { name }), "Saved")} />
 
-      <Text style={styles.section}>My note</Text>
-      <Text style={styles.muted}>Only you can see this. It is never on the shared link.</Text>
-      <TextInput style={styles.input} value={note} onChangeText={setNote} multiline maxLength={500} testID="look-note" accessibilityLabel="Look note" />
-      <Button title="Save note" disabled={busy} testID="save-look-note" onPress={() => act(() => api.updateLook(id, { note }), "Note saved")} />
-
       <Text style={styles.section}>Re-render with a new pose</Text>
       <View style={styles.chips}>
         {POSE_OPTIONS.map((o) => (
@@ -162,6 +157,11 @@ function Look() {
       <Button title={detail.look.favourite ? "★ Favourite" : "☆ Favourite"} disabled={busy} testID="favourite-look"
         accessibilityLabel={detail.look.favourite ? "Unfavourite look" : "Favourite look"}
         onPress={() => act(() => api.updateLook(id, { favourite: !detail.look.favourite }), detail.look.favourite ? "Removed from favourites" : "Added to favourites")} />
+
+      <Text style={styles.section}>My note</Text>
+      <Text style={styles.muted}>Only you can see this. It is never on the shared link.</Text>
+      <TextInput style={styles.input} value={note} onChangeText={setNote} multiline maxLength={500} testID="look-note" accessibilityLabel="Look note" />
+      <Button title="Save note" disabled={busy} testID="save-look-note" onPress={() => act(() => api.updateLook(id, { note }), "Note saved")} />
 
       <Text style={styles.section}>3D and AR</Text>
       <Text style={styles.muted}>See this look as a 3D model of you, placed in your room. Links are private and expire.</Text>
