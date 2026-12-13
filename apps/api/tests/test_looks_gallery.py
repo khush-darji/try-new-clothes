@@ -72,3 +72,18 @@ def test_delete_removes_look_renders_and_exports_but_keeps_shared_renders(client
     assert sql(f"SELECT count(*) FROM try_on_results WHERE id = '{shared}'") == [(1,)]  # still used by B
     assert client.get(f"/looks/{b['id']}").status_code == 200
     assert client.delete(f"/looks/{a['id']}").status_code == 404
+
+
+def test_search_looks_by_name(client: TestClient) -> None:
+    g = [garment(client, title="Tee")]
+    look(client, "Beach day", g, occasion="travel")
+    look(client, "Beach party", g, occasion="party")
+    look(client, "100%_wild", g)
+
+    names = lambda q: [lk["name"] for lk in client.get(f"/looks{q}").json()]
+    assert names("?q=BEACH") == ["Beach party", "Beach day"]
+    assert names("?q=beach%20party") == ["Beach party"]  # every word must match
+    assert names("?q=beach&occasion=travel") == ["Beach day"]  # combines with filters
+    assert names("?q=%25") == ["100%_wild"]  # LIKE wildcards are literal
+    assert names("?q=nothing") == []
+    assert client.get("/looks?q=" + "x" * 61).status_code == 422

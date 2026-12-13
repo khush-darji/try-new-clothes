@@ -593,10 +593,12 @@ async def try_suggestion(
 async def list_looks(
     season: Literal["summer", "winter", "all"] | None = None,
     occasion: Literal["casual", "work", "party", "sport", "formal", "travel"] | None = None,
+    q: str | None = Query(default=None, max_length=60),
     session: AsyncSession = Depends(get_session),
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> list[SavedLook]:
-    looks = await repo.list_looks(session, user_id, season=season, occasion=occasion)
+    """`q` is a case-insensitive search: every word must match the look name."""
+    looks = await repo.list_looks(session, user_id, season=season, occasion=occasion, q=q)
     return [repo.look_out(look) for look in looks]
 
 

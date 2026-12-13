@@ -18,6 +18,14 @@ test("browse, open, rename, re-render and delete a look", async ({ page, request
   await page.getByLabel("Occasion").selectOption("party");
   await shot(page, testInfo, "looks-gallery");
 
+  // TNC-72: search by name (case-insensitive, combines with filters).
+  await page.getByLabel("Search looks").fill(name.toUpperCase());
+  await expect(page.getByRole("link", { name })).toBeVisible();
+  await page.getByLabel("Search looks").fill("no such look");
+  await expect(page.getByText("No saved looks match.")).toBeVisible();
+  await page.getByLabel("Search looks").fill("");
+  await expect(page.getByRole("link", { name })).toBeVisible();
+
   // Detail: renders and items with a shop link.
   await page.getByRole("link", { name }).click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
