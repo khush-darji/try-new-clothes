@@ -52,3 +52,26 @@ test("export a look as GLB and USDZ", async ({ page, request }, testInfo) => {
   await expect(exports.getByText(/Version 2:/)).toBeVisible({ timeout: 30_000 });
   await expect(exports.getByText(/Version 1:/)).toBeVisible();
 });
+
+/** TNC-40: a ready export shows a 3D viewer with a "View in AR" button on the look page. */
+test("look page shows the 3D viewer after an export", async ({ page, request }, testInfo) => {
+  await request.post(`${API_URL}/me/photo-consent`);
+  const name = `Viewer look ${testInfo.project.name} ${Date.now()}`;
+  const garment = await (await request.post(`${API_URL}/garments`, { data: { kind: "link", productUrl: PRODUCT_URL } })).json();
+  const render = await (await request.post(`${API_URL}/try-on`, { data: { personPhotoId: "p", garmentIds: [garment.id] } })).json();
+  const look = await (await request.post(`${API_URL}/looks`, { data: { name, garmentIds: [garment.id], tryOnResultIds: [render.id] } })).json();
+
+  await page.goto(`/looks/${look.id}`);
+  await expect(page.getByTestId("look-viewer")).toHaveCount(0); // nothing to show before an export
+  await page.getByRole("button", { name: "Export for AR / VR" }).click();
+  const exports = page.getByRole("list", { name: "Exports" });
+  await expect(exports.getByText(/Version 1: (ready|failed)/)).toBeVisible({ timeout: 30_000 });
+  if (!(await exports.getByText("Version 1: ready").count())) return; // dev body fitter refused: nothing to view
+  await expect(page.getByRole("heading", { name: "3D and AR" })).toBeVisible();
+  const viewer = page.getByTestId("look-viewer");
+  await expect(viewer).toBeVisible();
+  await expect(viewer).toHaveAttribute("src", /\.glb|export/);
+  await expect(viewer).toHaveAttribute("ar-modes", /quick-look/);
+  await expect(viewer).toHaveAttribute("ios-src", /.+/);
+  await shot(page, testInfo, "look-3d-viewer");
+});

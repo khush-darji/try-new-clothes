@@ -4,6 +4,7 @@ import type { ExportVersion, LookDetail, Occasion, Pose, ShareState } from "@tnc
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { LookViewer } from "@/components/LookViewer";
 import { PosePicker } from "@/components/PosePicker";
 import { useApi } from "@/lib/api";
 
@@ -86,6 +87,7 @@ export default function LookPage() {
   if (error && !detail) return <p className="muted">{error}</p>;
   if (!detail) return <p className="muted">Loading…</p>;
   const { look, garments, tryOns } = detail;
+  const latestReady = exports.find((e) => e.status === "ready" && e.glbUrl);
 
   return (
     <div className="grid" style={{ gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)" }}>
@@ -108,6 +110,12 @@ export default function LookPage() {
             </figure>
           ))}
         </div>
+        {latestReady && (
+          <>
+            <h2>3D and AR</h2>
+            <LookViewer exp={latestReady} name={look.name} />
+          </>
+        )}
         <h2>Items</h2>
         <ul>
           {garments.map((g) => (
