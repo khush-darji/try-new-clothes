@@ -229,12 +229,26 @@ export const UsageKind = z.object({
 });
 export const Usage = z.object({ tryOn: UsageKind, suggestions: UsageKind });
 
+/** GET /admin/usage: operator dashboard rows, one per day and kind (TNC-42). */
+export const UsageDay = z.object({
+  date: z.string(),
+  kind: z.enum(["try_on", "suggestions"]),
+  calls: z.number().int(),
+  failures: z.number().int(),
+  failureRate: z.number(),
+  avgLatencyMs: z.number().int(),
+  costUsd: z.number(),
+});
+export const UsageReport = z.object({ days: z.array(UsageDay) });
+
 export type GarmentSource = z.infer<typeof GarmentSource>;
 export type GarmentCategory = z.infer<typeof GarmentCategory>;
 export type Season = z.infer<typeof Season>;
 export type Garment = z.infer<typeof Garment>;
 export type UsageKind = z.infer<typeof UsageKind>;
 export type Usage = z.infer<typeof Usage>;
+export type UsageDay = z.infer<typeof UsageDay>;
+export type UsageReport = z.infer<typeof UsageReport>;
 export type GarmentSeason = z.infer<typeof GarmentSeason>;
 export type GarmentUpdate = z.infer<typeof GarmentUpdate>;
 export type BodyProfile = z.infer<typeof BodyProfile>;

@@ -60,7 +60,7 @@ def detect_category(title: str | None) -> str | None:
 
 def detect_season(title: str | None, category: str | None = None) -> str:
     text = _words(title or "")
-    winter = any(_has(text, w) for w in WINTER_WORDS) or category == "outerwear" and "light" not in text
+    winter = any(_has(text, w) for w in WINTER_WORDS) or (category == "outerwear" and "light" not in text)
     summer = any(_has(text, w) for w in SUMMER_WORDS)
     if winter and not summer:
         return "winter"
@@ -79,7 +79,7 @@ def detect_colors(image_bytes: bytes, max_colors: int = 3, min_share: float = 0.
         img = Image.open(io.BytesIO(image_bytes))
         img.draft("RGB", (160, 160))  # cheap downscale for JPEGs
         img = img.convert("RGBA")
-    except Exception:  # noqa: BLE001 - unreadable/unsupported image: no colours rather than an error
+    except Exception:
         return []
     img.thumbnail((96, 96))
     w, h = img.size
@@ -96,7 +96,9 @@ def detect_colors(image_bytes: bytes, max_colors: int = 3, min_share: float = 0.
     garment = pixels
     if border:
         bg = tuple(sum(p[i] for p in border) // len(border) for i in range(3))
-        near_bg = lambda p: sum((p[i] - bg[i]) ** 2 for i in range(3)) < 20**2
+        def near_bg(p: tuple[int, ...]) -> bool:
+            return sum((p[i] - bg[i]) ** 2 for i in range(3)) < 20**2
+
         garment = [p for p in pixels if not near_bg(p)] or pixels
 
     counts = Counter(_nearest(p[:3]) for p in garment)
