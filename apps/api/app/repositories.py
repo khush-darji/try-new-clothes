@@ -561,6 +561,21 @@ async def list_garments(
     return list((await session.scalars(stmt.order_by(*order))).all())
 
 
+async def wardrobe_summary(session: AsyncSession, user_id: uuid.UUID) -> dict[str, object]:
+    rows = (
+        await session.execute(
+            select(t.Garment.category, func.count(), func.count().filter(t.Garment.favourite.is_(True)))
+            .where(t.Garment.user_id == user_id)
+            .group_by(t.Garment.category)
+        )
+    ).all()
+    return {
+        "total": sum(n for _, n, _ in rows),
+        "favourites": sum(f for _, _, f in rows),
+        "byCategory": {c: n for c, n, _ in rows},
+    }
+
+
 async def delete_garment(session: AsyncSession, user_id: uuid.UUID, garment_id: str) -> None:
     """Remove a garment and its stored image files. Saved looks and try-on results keep working: the
     join rows cascade away (FK), the looks themselves stay."""

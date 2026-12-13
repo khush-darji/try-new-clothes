@@ -132,6 +132,17 @@ def test_favourite_garments_toggle_and_filter(client: TestClient, monkeypatch: p
     assert client.get("/garments?favourite=true").json() == []
 
 
+def test_wardrobe_summary(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert client.get("/garments/summary").json() == {"total": 0, "favourites": 0, "byCategory": {}}
+    add(client, monkeypatch, "Classic White Tee", png((245, 245, 245)))
+    b = add(client, monkeypatch, "Slim Fit Jeans", png((20, 30, 80)))
+    add(client, monkeypatch, "Plain Tee", png((120, 30, 30)))
+    client.patch(f"/garments/{b['id']}", json={"favourite": True})
+    assert client.get("/garments/summary").json() == {"total": 3, "favourites": 1, "byCategory": {"top": 2, "bottom": 1}}
+    client.delete(f"/garments/{b['id']}")
+    assert client.get("/garments/summary").json() == {"total": 2, "favourites": 0, "byCategory": {"top": 2}}
+
+
 def test_sort_wardrobe(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     a = add(client, monkeypatch, "banana Tee", png((245, 245, 245)))
     b = add(client, monkeypatch, "Apple Chinos", png((20, 30, 80)))

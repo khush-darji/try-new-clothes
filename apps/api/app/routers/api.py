@@ -43,6 +43,7 @@ from app.models import (
     UploadResult,
     Usage,
     UsageReport,
+    WardrobeSummary,
 )
 from app.services import (
     avatar,
@@ -360,6 +361,15 @@ async def list_garments(
     """
     rows = await repo.list_garments(session, user_id, category=category, season=season, color=color, q=q, favourite=favourite, sort=sort)
     return [repo.garment_out(r) for r in rows]
+
+
+@router.get("/garments/summary", response_model=WardrobeSummary)
+async def wardrobe_summary(
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> WardrobeSummary:
+    """TNC-71: total pieces, favourites and a count per category (only categories I own)."""
+    return WardrobeSummary(**await repo.wardrobe_summary(session, user_id))
 
 
 @router.patch("/garments/{garment_id}", response_model=Garment)

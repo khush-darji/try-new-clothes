@@ -1,4 +1,4 @@
-import type { Garment, GarmentCategory, GarmentSeason, GarmentSort, GarmentUpdate } from "@tnc/shared";
+import type { Garment, GarmentCategory, GarmentSeason, GarmentSort, GarmentUpdate, WardrobeSummary } from "@tnc/shared";
 import { useCallback, useEffect, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
 import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -183,7 +183,9 @@ function Wardrobe() {
   const [sort, setSort] = useState<GarmentSort>("newest");
   const [garments, setGarments] = useState<Garment[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<WardrobeSummary | null>(null);
   const load = useCallback(() => {
+    api.wardrobeSummary().then(setSummary).catch(() => setSummary(null));
     api.listGarments({ category: category ?? undefined, q: search.trim() || undefined, favourite: favouritesOnly || undefined, sort }).then(setGarments).catch((e: unknown) => setError(String(e)));
   }, [api, category, search, favouritesOnly, sort]);
   useEffect(load, [load]);
@@ -195,6 +197,11 @@ function Wardrobe() {
       keyExtractor={(g) => g.id}
       ListHeaderComponent={
         <View>
+          {summary && (
+            <Text testID="wardrobe-summary" style={styles.muted}>
+              {summary.total} {summary.total === 1 ? "piece" : "pieces"} · {summary.favourites} {summary.favourites === 1 ? "favourite" : "favourites"}
+            </Text>
+          )}
           <AddGarmentPhoto onAdded={load} />
           <TextInput
             style={styles.search}

@@ -72,6 +72,14 @@ class Price(BaseModel):
 GarmentSeason = Literal["summer", "winter", "all"]
 
 
+class WardrobeSummary(BaseModel):
+    """TNC-71: how big my wardrobe is."""
+
+    total: int
+    favourites: int
+    byCategory: dict[str, int]
+
+
 class Garment(BaseModel):
     id: str = Field(default_factory=_id)
     category: GarmentCategory = "top"

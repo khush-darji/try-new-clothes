@@ -1,6 +1,6 @@
 "use client";
 
-import type { Garment, GarmentCategory, GarmentSeason, GarmentSort, GarmentUpdate } from "@tnc/shared";
+import type { Garment, GarmentCategory, GarmentSeason, GarmentSort, GarmentUpdate, WardrobeSummary } from "@tnc/shared";
 import { useCallback, useEffect, useState } from "react";
 import { useApi } from "@/lib/api";
 
@@ -188,8 +188,10 @@ export default function WardrobePage() {
   const [sort, setSort] = useState<GarmentSort>("newest");
   const [garments, setGarments] = useState<Garment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<WardrobeSummary | null>(null);
 
   const load = useCallback(() => {
+    api.wardrobeSummary().then(setSummary).catch(() => setSummary(null));
     api
       .listGarments({ category: category || undefined, season: season || undefined, color: color || undefined, q: search.trim() || undefined, favourite: favouritesOnly || undefined, sort })
       .then(setGarments)
@@ -201,6 +203,16 @@ export default function WardrobePage() {
     <>
       <h1>My wardrobe</h1>
       <p className="muted">Category, season and colours are detected automatically. Correct them anytime.</p>
+      {summary && (
+        <p data-testid="wardrobe-summary">
+          {summary.total} {summary.total === 1 ? "piece" : "pieces"} · {summary.favourites} {summary.favourites === 1 ? "favourite" : "favourites"}
+          {summary.total > 0 && (
+            <span className="muted">
+              {" "}({CATEGORIES.filter((c) => summary.byCategory[c]).map((c) => `${summary.byCategory[c]} ${c}`).join(", ")})
+            </span>
+          )}
+        </p>
+      )}
       <AddGarmentPhoto onAdded={load} />
       <div style={{ marginBottom: 16 }}>
         <label htmlFor="f-search">Search wardrobe</label>
