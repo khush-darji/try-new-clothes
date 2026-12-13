@@ -23,7 +23,8 @@ appId: com.khushdarji.trynewclothes
     timeout: 30000
 - tapOn:
     id: "save-look-note"
-- extendedWaitUntil:
-    visible: "Note saved"
-    timeout: 30000
+# The status line sits at the bottom of the screen: scroll down to it.
+- scrollUntilVisible:
+    element: "Note saved"
+    timeout: 60000
 - takeScreenshot: app-android-look-note
