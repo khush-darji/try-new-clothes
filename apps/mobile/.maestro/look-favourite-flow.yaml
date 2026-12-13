@@ -16,9 +16,12 @@ appId: com.khushdarji.trynewclothes
 - tapOn:
     id: "favourite-look"
 - extendedWaitUntil:
-    visible: "Added to favourites"
+    visible: "★ Favourite"
     timeout: 30000
 - openLink: trynewclothes://looks
+- extendedWaitUntil:
+    visible: "Maestro gallery look"
+    timeout: 30000
 - tapOn:
     id: "looks-favourites-only"
 - extendedWaitUntil:
