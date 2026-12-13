@@ -18,6 +18,8 @@ test("browse, open, rename, re-render and delete a look", async ({ page, request
   await page.getByLabel("Occasion").selectOption("party");
   // TNC-78: the summary line counts my looks.
   await expect(page.getByTestId("looks-summary")).toContainText(/\d+ looks? · \d+ favourites?/);
+  // TNC-79: ...and shows how many are for each occasion.
+  await expect(page.getByTestId("looks-summary-occasions")).toContainText(/\d+ party/);
   await shot(page, testInfo, "looks-gallery");
 
   // TNC-72: search by name (case-insensitive, combines with filters).

@@ -38,6 +38,11 @@ function Looks() {
             {summary.total} {summary.total === 1 ? "look" : "looks"} · {summary.favourites} {summary.favourites === 1 ? "favourite" : "favourites"}
           </Text>
         )}
+        {summary?.byOccasion && Object.keys(summary.byOccasion).length > 0 && (
+          <Text testID="looks-summary-occasions" style={{ color: "#666" }}>
+            {Object.entries(summary.byOccasion).map(([o, n]) => `${n} ${o}`).join(" · ")}
+          </Text>
+        )}
         <TextInput
           style={styles.search}
           value={search}

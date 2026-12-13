@@ -42,6 +42,11 @@ export default function LooksPage() {
               {" "}({(["summer", "winter", "all"] as const).filter((s) => summary.bySeason[s]).map((s) => `${summary.bySeason[s]} ${s === "all" ? "all-season" : s}`).join(", ")})
             </span>
           )}
+          {summary.byOccasion && Object.keys(summary.byOccasion).length > 0 && (
+            <span className="muted" data-testid="looks-summary-occasions">
+              {" "}· {Object.entries(summary.byOccasion).map(([o, n]) => `${n} ${o}`).join(", ")}
+            </span>
+          )}
         </p>
       )}
       <div style={{ marginBottom: 16 }}>

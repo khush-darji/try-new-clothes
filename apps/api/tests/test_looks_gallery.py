@@ -185,7 +185,7 @@ def test_look_note(client: TestClient) -> None:
 
 
 def test_looks_summary(client: TestClient) -> None:
-    assert client.get("/looks/summary").json() == {"total": 0, "favourites": 0, "bySeason": {}}
+    assert client.get("/looks/summary").json() == {"total": 0, "favourites": 0, "bySeason": {}, "byOccasion": {}}
     a = look(client, "Winter walk", [garment(client, "winter", "Coat")])
     look(client, "Beach day", [garment(client, "summer", "Shorts")])
     look(client, "Office", [garment(client, "all", "Shirt")], render=False)
@@ -194,6 +194,19 @@ def test_looks_summary(client: TestClient) -> None:
         "total": 3,
         "favourites": 1,
         "bySeason": {"winter": 1, "summer": 1, "all": 1},
+        "byOccasion": {},
     }
     client.delete(f"/looks/{a['id']}")
-    assert client.get("/looks/summary").json() == {"total": 2, "favourites": 0, "bySeason": {"summer": 1, "all": 1}}
+    assert client.get("/looks/summary").json() == {"total": 2, "favourites": 0, "bySeason": {"summer": 1, "all": 1}, "byOccasion": {}}
+
+
+def test_looks_summary_by_occasion(client: TestClient) -> None:
+    """TNC-79: per-occasion counts; looks without an occasion are not counted."""
+    a = look(client, "Desk", [garment(client, "all", "Shirt")], occasion="work")
+    look(client, "Meeting", [garment(client, "all", "Blazer")], occasion="work")
+    look(client, "Gig", [garment(client, "all", "Jacket")], occasion="party")
+    look(client, "Plain", [garment(client, "all", "Tee")])
+    s = client.get("/looks/summary").json()
+    assert s["total"] == 4 and s["byOccasion"] == {"work": 2, "party": 1}
+    client.delete(f"/looks/{a['id']}")
+    assert client.get("/looks/summary").json()["byOccasion"] == {"work": 1, "party": 1}

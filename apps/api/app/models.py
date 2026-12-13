@@ -232,6 +232,7 @@ class LooksSummary(BaseModel):
     total: int
     favourites: int
     bySeason: dict[str, int]
+    byOccasion: dict[str, int] = {}  # TNC-79: only occasions I have looks for
 
 
 class LookUpdate(BaseModel):

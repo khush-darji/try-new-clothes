@@ -816,6 +816,14 @@
       "LooksSummary": {
         "description": "TNC-78: how big my saved-looks collection is.",
         "properties": {
+          "byOccasion": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Byoccasion",
+            "type": "object"
+          },
           "bySeason": {
             "additionalProperties": {
               "type": "integer"
@@ -835,7 +843,8 @@
         "required": [
           "total",
           "favourites",
-          "bySeason"
+          "bySeason",
+          "byOccasion"
         ],
         "title": "LooksSummary",
         "type": "object"
