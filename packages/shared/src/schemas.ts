@@ -58,9 +58,19 @@ export const BodyProfileInput = z.object({
   measurements: BodyMeasurements,
 });
 
+/** Fitted SMPL-X shape (TNC-24). Read-only: every pipeline step reads it, none writes it. */
+export const BodyShape = z.object({
+  betas: z.array(z.number()),
+  method: z.string(),
+  fittedAt: z.string(),
+  /** Photo or measurements changed since the fit; call fitBodyShape to refit. */
+  stale: z.boolean(),
+});
+
 export const BodyProfile = BodyProfileInput.extend({
   /** Fitted parametric body model (SMPL-X) computed from photos; system-owned, never user-editable. */
   shapeModelUrl: z.string().url().nullable(),
+  shape: BodyShape.nullable(),
   updatedAt: z.string().nullable(),
 });
 
@@ -93,6 +103,16 @@ export const SuggestionKind = z.enum([
   "full-outfit",
 ]);
 
+/** TNC-29: a real product found for a suggestion. */
+export const Product = z.object({
+  title: z.string(),
+  imageUrl: z.string().nullable().default(null),
+  price: z.number().nullable().default(null),
+  currency: z.string(),
+  url: z.string().url(),
+  retailer: z.string().nullable().default(null),
+});
+
 export const SuggestionItem = z.object({
   kind: SuggestionKind,
   title: z.string(),
@@ -101,6 +121,8 @@ export const SuggestionItem = z.object({
   colors: z.array(z.string()),
   /** Shopping links (search or product); hairstyles link to reference photos. */
   links: z.array(z.object({ label: z.string(), url: z.string().url() })),
+  /** TNC-29: 0-3 real products; the search link in `links` stays as the fallback when empty. */
+  products: z.array(Product).default([]),
   /** Reference image for hairstyle cards (TNC-30). */
   referenceImageUrl: z.string().nullable().default(null),
   /** TNC-33: set when the piece is already in the user's wardrobe ("You own this"). */
@@ -194,13 +216,22 @@ export const SharedLook = z.object({
 
 /** Body for POST /suggestions. */
 export const SuggestMode = z.enum(["shop", "mixed", "wardrobe"]);
-export const SuggestRequest = z.object({ garmentId: z.string(), mode: SuggestMode.default("shop") });
+export const SuggestRequest = z.object({
+  garmentId: z.string(),
+  mode: SuggestMode.default("shop"),
+  /** TNC-29: product filters (ISO country, ISO 4217 currency, budget in that currency). */
+  region: z.string().length(2).nullable().default(null),
+  currency: z.string().length(3).nullable().default(null),
+  budgetMin: z.number().min(0).nullable().default(null),
+  budgetMax: z.number().min(0).nullable().default(null),
+});
 
 /** Body for POST /suggestions/try-on (TNC-31): the current outfit plus one suggested piece. */
 export const SuggestionTryOnRequest = z.object({
   garmentIds: z.array(z.string()).min(1).max(2),
   suggestion: SuggestionItem,
   pose: Pose.default("original"),
+  makeup: z.enum(["none", "light"]).default("none"),
 });
 
 /** Response of POST /suggestions/try-on: the new wardrobe garment and the combined render. */
@@ -251,6 +282,7 @@ export type UsageDay = z.infer<typeof UsageDay>;
 export type UsageReport = z.infer<typeof UsageReport>;
 export type GarmentSeason = z.infer<typeof GarmentSeason>;
 export type GarmentUpdate = z.infer<typeof GarmentUpdate>;
+export type BodyShape = z.infer<typeof BodyShape>;
 export type BodyProfile = z.infer<typeof BodyProfile>;
 export type BodyProfileInput = z.infer<typeof BodyProfileInput>;
 export type Pose = z.infer<typeof Pose>;

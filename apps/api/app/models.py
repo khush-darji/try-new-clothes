@@ -105,6 +105,17 @@ class Link(BaseModel):
     url: str
 
 
+class Product(BaseModel):
+    """A real product found for a suggestion (TNC-29)."""
+
+    title: str
+    imageUrl: str | None = None
+    price: float | None = None
+    currency: str
+    url: str
+    retailer: str | None = None
+
+
 class SuggestionItem(BaseModel):
     kind: SuggestionKind
     title: str
@@ -112,6 +123,8 @@ class SuggestionItem(BaseModel):
     season: Season
     colors: list[str]
     links: list[Link]
+    # TNC-29: 0-3 real products; the search link in `links` stays as the fallback when empty.
+    products: list[Product] = []
     # Hairstyle cards show a reference image (TNC-30).
     referenceImageUrl: str | None = None
     # TNC-33: set when the piece is already in the user's wardrobe ("You own this").
@@ -130,6 +143,11 @@ class SuggestRequest(BaseModel):
     garmentId: str
     # TNC-33: "shop" = new items only (default), "mixed" = wardrobe pieces first, "wardrobe" = only what I own.
     mode: SuggestMode = "shop"
+    # TNC-29: product filters. Region (ISO country) picks the shop market/currency; budget is in that currency.
+    region: str | None = Field(default=None, max_length=2)
+    currency: str | None = Field(default=None, min_length=3, max_length=3)
+    budgetMin: float | None = Field(default=None, ge=0)
+    budgetMax: float | None = Field(default=None, ge=0)
 
 
 class SuggestionTryOnRequest(BaseModel):
@@ -138,6 +156,7 @@ class SuggestionTryOnRequest(BaseModel):
     garmentIds: list[str] = Field(min_length=1, max_length=2)
     suggestion: SuggestionItem
     pose: Pose = "original"
+    makeup: Literal["none", "light"] = "none"
 
 
 class SuggestionTryOnResult(BaseModel):
@@ -274,11 +293,22 @@ class BodyProfileIn(BaseModel):
     measurements: BodyMeasurements = Field(default_factory=BodyMeasurements)
 
 
+class BodyShape(BaseModel):
+    """Fitted SMPL-X shape (TNC-24). Read-only for users and for every later pipeline step."""
+
+    betas: list[float]
+    method: str
+    fittedAt: str
+    # True when the default photo or measurements changed since the fit; call POST /me/body-profile/fit.
+    stale: bool = False
+
+
 class BodyProfile(BodyProfileIn):
     """Locked body data used by try-on and AR: pose may change, these values never do."""
 
     # Set by the system from the user's photos (SMPL-X fit, TNC-24); never editable by the user.
     shapeModelUrl: str | None = None
+    shape: BodyShape | None = None
     updatedAt: str | None = None
 
 

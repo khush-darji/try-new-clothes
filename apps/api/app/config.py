@@ -39,8 +39,25 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     stylist_model: str = "claude-opus-5-5"
 
+    # Product search for suggestions (TNC-29): "fake" (deterministic catalogue), "serpapi" (needs SERPAPI_API_KEY)
+    # or "auto" (serpapi when the key is set, else fake).
+    product_search_provider: Literal["auto", "fake", "serpapi"] = "auto"
+    serpapi_api_key: str | None = None
+
     # Minimum face-identity similarity a render must keep vs. the source photo.
     identity_threshold: float = 0.85
+    # How faces are compared (TNC-20): "off" (mock provider), "basic" (Pillow, no model) or "insightface".
+    identity_checker: Literal["off", "basic", "insightface"] | None = None  # default: basic with vertex, off with mock
+    # Always composite the source face back onto every render (TNC-21). Default: on whenever the
+    # identity checker is on (real providers); off with the mock provider, whose "render" is a catalogue image.
+    face_composite: bool | None = None
+    # Body-proportion check (TNC-26): "off" (mock provider) or "basic" (Pillow silhouette ratios).
+    body_checker: Literal["off", "basic"] | None = None  # default: basic with vertex, off with mock
+    body_tolerance: float = 0.03  # max relative change of any silhouette ratio
+    # Body shape fitter (TNC-24): "basic" (Pillow silhouette + measurements) or "smplx" (needs model files).
+    body_fitter: Literal["basic", "smplx"] = "basic"
+    # Re-pose backend (TNC-25): "basic" (no model, render unchanged) or "generator" (pose-conditioned model).
+    repose_backend: Literal["basic", "generator"] = "basic"
     # Public base URL of this API; used to build links to uploaded garment photos (TNC-15).
     public_api_url: str = "http://localhost:8000"
     # Per-user rate limits per rolling hour and estimated cost per real provider call (TNC-42).
@@ -54,6 +71,18 @@ class Settings(BaseSettings):
     sentry_dsn: str | None = None
     sentry_environment: str = "development"
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:8081"]
+
+    @property
+    def effective_face_composite(self) -> bool:
+        return self.face_composite if self.face_composite is not None else self.effective_identity_checker != "off"
+
+    @property
+    def effective_body_checker(self) -> str:
+        return self.body_checker or ("basic" if self.tryon_provider == "vertex" else "off")
+
+    @property
+    def effective_identity_checker(self) -> str:
+        return self.identity_checker or ("basic" if self.tryon_provider == "vertex" else "off")
 
 
 @lru_cache
