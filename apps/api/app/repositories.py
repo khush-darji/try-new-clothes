@@ -68,6 +68,7 @@ def look_out(look: t.SavedLook) -> models.SavedLook:
     renders = _renders(look)
     return models.SavedLook(
         occasion=look.occasion,
+        favourite=look.favourite,
         season=_look_season(look),
         thumbnailUrl=renders[0].image_url if renders else None,
         id=str(look.id),
@@ -256,6 +257,7 @@ async def list_looks(
     occasion: str | None = None,
     q: str | None = None,
     sort: str = "newest",
+    favourite: bool | None = None,
 ) -> list[t.SavedLook]:
     stmt = select(t.SavedLook).where(t.SavedLook.user_id == user_id)
     newest = t.SavedLook.created_at.desc()
@@ -270,6 +272,8 @@ async def list_looks(
         stmt = stmt.where(func.lower(t.SavedLook.name).like(like, escape="\\"))
     if occasion:
         stmt = stmt.where(t.SavedLook.occasion == occasion)
+    if favourite:
+        stmt = stmt.where(t.SavedLook.favourite.is_(True))
     looks = list((await session.scalars(stmt)).all())
     if season and season != "all":  # summer/winter also include all-season looks
         looks = [lk for lk in looks if _look_season(lk) in (season, "all")]
@@ -335,6 +339,8 @@ async def update_look(session: AsyncSession, user_id: uuid.UUID, look_id: str, b
         look.name = changes["name"]
     if "occasion" in changes:
         look.occasion = changes["occasion"]
+    if changes.get("favourite") is not None:
+        look.favourite = changes["favourite"]
     await session.commit()
     return await _reload_look(session, look.id)
 

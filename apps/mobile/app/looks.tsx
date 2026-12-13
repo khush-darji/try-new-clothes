@@ -15,14 +15,15 @@ function Looks() {
   const api = useApi();
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<LookSort>("newest");
+  const [favOnly, setFavOnly] = useState(false);
   const [looks, setLooks] = useState<SavedLook[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   // Refresh when coming back from a look (renamed, deleted, re-rendered).
   useFocusEffect(
     useCallback(() => {
-      api.listLooks({ q: search.trim() || undefined, sort }).then(setLooks).catch((e: unknown) => setError(String(e)));
-    }, [api, search, sort]),
+      api.listLooks({ q: search.trim() || undefined, favourite: favOnly || undefined, sort }).then(setLooks).catch((e: unknown) => setError(String(e)));
+    }, [api, search, favOnly, sort]),
   );
 
   return (
@@ -49,6 +50,10 @@ function Looks() {
               <Text style={sort === o.value ? styles.chipTextActive : undefined}>{o.label}</Text>
             </Pressable>
           ))}
+          <Pressable onPress={() => setFavOnly((v) => !v)} testID="looks-favourites-only" accessibilityRole="button"
+            accessibilityLabel="Favourites only" accessibilityState={{ selected: favOnly }} style={[styles.chip, favOnly && styles.chipActive]}>
+            <Text style={favOnly ? styles.chipTextActive : undefined}>★ Favourites</Text>
+          </Pressable>
         </View>
         </View>
       }
@@ -65,6 +70,7 @@ function Looks() {
             )}
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={styles.title}>{item.name}</Text>
+              {item.favourite && <Text style={styles.muted}>★ Favourite</Text>}
               <Text style={styles.muted}>
                 {item.season === "all" ? "all seasons" : item.season}
                 {item.occasion ? ` · ${item.occasion}` : ""}

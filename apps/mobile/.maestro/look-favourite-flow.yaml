@@ -1,0 +1,27 @@
+# TNC-75: star a saved look and filter the gallery to favourites.
+appId: com.khushdarji.trynewclothes
+---
+- runScript: scripts/seed-look.js
+- runFlow: subflows/open-app.yaml
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "Saved looks"
+      - assertVisible: "Maestro gallery look"
+- tapOn: "Maestro gallery look"
+- scrollUntilVisible:
+    element:
+      id: "favourite-look"
+    timeout: 60000
+- tapOn:
+    id: "favourite-look"
+- extendedWaitUntil:
+    visible: "Added to favourites"
+    timeout: 30000
+- openLink: trynewclothes://looks
+- tapOn:
+    id: "looks-favourites-only"
+- extendedWaitUntil:
+    visible: "★ Favourite"
+    timeout: 30000
+- takeScreenshot: app-android-look-favourite

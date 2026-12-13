@@ -60,6 +60,16 @@ test("browse, open, rename, re-render and delete a look", async ({ page, request
   await expect(page.getByRole("img", { name: "Render, pose original" })).toBeVisible();
   await shot(page, testInfo, "look-detail");
 
+  // TNC-75: star the look, then filter the gallery to favourites.
+  await page.getByRole("button", { name: "☆ Favourite" }).click();
+  await expect(page.getByRole("button", { name: "★ Favourite" })).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/looks");
+  await page.getByLabel("Favourites only").check();
+  await expect(page.getByRole("link", { name: renamed })).toBeVisible();
+  await shot(page, testInfo, "looks-favourites");
+  await page.getByLabel("Favourites only").uncheck();
+  await page.getByRole("link", { name: renamed }).first().click();
+
   // TNC-74: duplicate opens a private copy; deleting the copy leaves the original.
   await page.getByRole("button", { name: "Duplicate look" }).click();
   await expect(page.getByRole("heading", { name: `${renamed} (copy)`, level: 1 })).toBeVisible();

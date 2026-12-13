@@ -222,6 +222,7 @@ class SavedLook(SavedLookIn):
     # Derived for the gallery (TNC-35): latest render, and the season the outfit suits.
     thumbnailUrl: str | None = None
     season: Literal["summer", "winter", "all"] = "all"
+    favourite: bool = False  # starred by the user (TNC-75)
 
 
 class LookUpdate(BaseModel):
@@ -229,6 +230,7 @@ class LookUpdate(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
     occasion: Occasion | None = None
+    favourite: bool | None = None
 
 
 class ShareState(BaseModel):

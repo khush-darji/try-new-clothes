@@ -754,6 +754,17 @@
       "LookUpdate": {
         "description": "Rename a look or set its occasion. Only provided fields change.",
         "properties": {
+          "favourite": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favourite"
+          },
           "name": {
             "anyOf": [
               {
@@ -1056,6 +1067,11 @@
               }
             ]
           },
+          "favourite": {
+            "default": false,
+            "title": "Favourite",
+            "type": "boolean"
+          },
           "garmentIds": {
             "items": {
               "type": "string"
@@ -1139,7 +1155,8 @@
           "id",
           "createdAt",
           "thumbnailUrl",
-          "season"
+          "season",
+          "favourite"
         ],
         "title": "SavedLook",
         "type": "object"
@@ -2512,6 +2529,22 @@
               ],
               "title": "Sort",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "favourite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Favourite"
             }
           }
         ],
