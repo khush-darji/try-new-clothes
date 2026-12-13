@@ -354,6 +354,13 @@ async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: S
                 "We couldn't keep your face unchanged in this render, so it was discarded. "
                 "Try again, or use a clearer, front-facing photo.",
             )
+        dev = await tryon.body_deviation(person_url, image_url)  # TNC-26: pose may change, size may not
+        if dev is not None and dev > settings.body_tolerance:
+            raise HTTPException(
+                409,
+                "This render changed your body proportions, so it was discarded. "
+                "Try again, or use a full-length, front-facing photo.",
+            )
         if req.makeup == "light":  # after compositing and the identity check; colour changes only
             image_url = await tryon.light_makeup(image_url) or image_url
     return await repo.add_try_on(session, user_id, req, rows, image_url, score)
