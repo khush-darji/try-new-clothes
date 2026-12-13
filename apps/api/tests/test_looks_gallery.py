@@ -87,3 +87,18 @@ def test_search_looks_by_name(client: TestClient) -> None:
     assert names("?q=%25") == ["100%_wild"]  # LIKE wildcards are literal
     assert names("?q=nothing") == []
     assert client.get("/looks?q=" + "x" * 61).status_code == 422
+
+
+def test_sort_looks(client: TestClient) -> None:
+    g = [garment(client, title="Tee")]
+    look(client, "banana day", g, occasion="travel")
+    look(client, "Apple walk", g, occasion="travel")
+    look(client, "Cherry", g)
+
+    names = lambda q: [lk["name"] for lk in client.get(f"/looks{q}").json()]
+    assert names("") == names("?sort=newest") == ["Cherry", "Apple walk", "banana day"]
+    assert names("?sort=oldest") == ["banana day", "Apple walk", "Cherry"]
+    assert names("?sort=name") == ["Apple walk", "banana day", "Cherry"]  # case-insensitive
+    assert names("?sort=name&occasion=travel") == ["Apple walk", "banana day"]  # composes with filters
+    assert names("?sort=oldest&q=a") == ["banana day", "Apple walk"]
+    assert client.get("/looks?sort=bogus").status_code == 422

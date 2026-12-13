@@ -28,6 +28,8 @@ export const Season = z.enum(["summer", "winter", "spring", "autumn", "all"]);
 /** Seasons a garment is detected/corrected into (TNC-18). */
 export const GarmentSeason = z.enum(["summer", "winter", "all"]);
 /** TNC-70: wardrobe list order (query parameter of GET /garments). */
+/** TNC-73: saved-looks list order (query parameter of GET /looks). */
+export const LookSort = z.enum(["newest", "oldest", "name"]);
 export const GarmentSort = z.enum(["newest", "oldest", "name", "brand"]);
 
 export const Garment = z.object({
@@ -306,6 +308,7 @@ export type Garment = z.infer<typeof Garment>;
 export type UsageKind = z.infer<typeof UsageKind>;
 export type Usage = z.infer<typeof Usage>;
 export type GarmentSeason = z.infer<typeof GarmentSeason>;
+export type LookSort = z.infer<typeof LookSort>;
 export type GarmentSort = z.infer<typeof GarmentSort>;
 export type GarmentUpdate = z.infer<typeof GarmentUpdate>;
 export type BodyShape = z.infer<typeof BodyShape>;

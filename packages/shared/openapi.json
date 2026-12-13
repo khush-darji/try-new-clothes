@@ -2434,7 +2434,7 @@
     },
     "/looks": {
       "get": {
-        "description": "`q` is a case-insensitive search: every word must match the look name.",
+        "description": "`q` is a case-insensitive search: every word must match the look name. `sort`: newest (default), oldest or name A-Z.",
         "operationId": "list_looks_looks_get",
         "parameters": [
           {
@@ -2497,6 +2497,21 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "newest",
+              "enum": [
+                "newest",
+                "oldest",
+                "name"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           }
         ],

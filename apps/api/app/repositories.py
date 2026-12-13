@@ -255,8 +255,16 @@ async def list_looks(
     season: str | None = None,
     occasion: str | None = None,
     q: str | None = None,
+    sort: str = "newest",
 ) -> list[t.SavedLook]:
-    stmt = select(t.SavedLook).where(t.SavedLook.user_id == user_id).order_by(t.SavedLook.created_at.desc())
+    stmt = select(t.SavedLook).where(t.SavedLook.user_id == user_id)
+    newest = t.SavedLook.created_at.desc()
+    if sort == "oldest":
+        stmt = stmt.order_by(t.SavedLook.created_at.asc())
+    elif sort == "name":  # case-insensitive A-Z, ties newest first
+        stmt = stmt.order_by(func.lower(t.SavedLook.name), newest)
+    else:
+        stmt = stmt.order_by(newest)
     for term in (q or "").lower().split()[:5]:  # every word must match the name (LIKE wildcards escaped)
         like = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         stmt = stmt.where(func.lower(t.SavedLook.name).like(like, escape="\\"))
