@@ -266,6 +266,7 @@ class UsageDay(BaseModel):
     failures: int
     failureRate: float
     avgLatencyMs: int
+    p95LatencyMs: int
     costUsd: float
 
 

@@ -1741,6 +1741,10 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "p95LatencyMs": {
+            "title": "P95Latencyms",
+            "type": "integer"
           }
         },
         "required": [
@@ -1750,6 +1754,7 @@
           "failures",
           "failureRate",
           "avgLatencyMs",
+          "p95LatencyMs",
           "costUsd"
         ],
         "title": "UsageDay",
