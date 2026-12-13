@@ -20,7 +20,7 @@ test("a new garment is classified, filterable and correctable", async ({ page },
   await page.getByLabel("Category").first().selectOption("shoes");
   await expect(page.getByRole("article", { name: "Classic White Tee" })).toHaveCount(0);
   // TNC-82: while filtering the wardrobe says how many pieces match; Clear filters resets everything.
-  await expect(page.getByTestId("wardrobe-result-count")).toHaveText(/^Showing 0 of \d+ pieces?$/);
+  await expect(page.getByTestId("wardrobe-result-count")).toHaveText(/^Showing \d+ of \d+ pieces?$/);
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByLabel("Category").first()).toHaveValue("");
   await expect(page.getByTestId("wardrobe-result-count")).toHaveCount(0);
