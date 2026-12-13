@@ -17,6 +17,9 @@ appId: com.khushdarji.trynewclothes
 - extendedWaitUntil:
     visible: "No saved looks match."
     timeout: 20000
+# TNC-81: the result count shows while a filter is active.
+- assertVisible:
+    id: "looks-result-count"
 # TNC-80: one tap clears the filters and brings every look back.
 - tapOn:
     id: "looks-clear-filters"
