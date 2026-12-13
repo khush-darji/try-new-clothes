@@ -125,6 +125,6 @@ def normalise(image_bytes: bytes, segmenter: str = "basic") -> bytes | None:
         out = io.BytesIO()
         _to_canvas(cut).save(out, "PNG", optimize=True)
         return out.getvalue()
-    except Exception:  # noqa: BLE001 - normalisation is best-effort; the original photo still works
+    except Exception:
         log.warning("garment normalisation failed", exc_info=False)
         return None

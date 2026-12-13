@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/node-deps
       - run: npm run typecheck
+      - run: npm run lint
       - name: Contract check (zod schemas vs API OpenAPI snapshot)
         run: npm run contract
       - run: npm run build -w @tnc/web
