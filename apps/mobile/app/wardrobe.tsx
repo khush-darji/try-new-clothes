@@ -189,6 +189,7 @@ function Wardrobe() {
     api.listGarments({ category: category ?? undefined, q: search.trim() || undefined, favourite: favouritesOnly || undefined, sort }).then(setGarments).catch((e: unknown) => setError(String(e)));
   }, [api, category, search, favouritesOnly, sort]);
   useEffect(load, [load]);
+  const filtered = category !== null || search.trim() !== "" || favouritesOnly;
 
   return (
     <FlatList
@@ -222,6 +223,17 @@ function Wardrobe() {
               <Chip key={c} label={c} active={category === c} onPress={() => setCategory(c)} testID={`filter-${c}`} />
             ))}
           </ScrollView>
+          {filtered && summary && (
+            <Text testID="wardrobe-result-count" style={styles.muted}>
+              Showing {garments.length} of {summary.total} {summary.total === 1 ? "piece" : "pieces"}
+            </Text>
+          )}
+          {filtered && (
+            <Pressable onPress={() => { setCategory(null); setSearch(""); setFavouritesOnly(false); }} testID="wardrobe-clear-filters"
+              accessibilityRole="button" accessibilityLabel="Clear filters" style={[styles.chip, { alignSelf: "flex-start" }]}>
+              <Text>Clear filters</Text>
+            </Pressable>
+          )}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel="Sort wardrobe">
             {SORTS.map((o) => (
               <Chip key={o.value} label={o.label} active={sort === o.value} onPress={() => setSort(o.value)} testID={`sort-${o.value}`} />
@@ -229,7 +241,7 @@ function Wardrobe() {
           </ScrollView>
         </View>
       }
-      ListEmptyComponent={<Text style={styles.muted}>{error ?? (search.trim() ? "No garments match your search." : "No garments yet. Add a photo above, or a product link on Try on.")}</Text>}
+      ListEmptyComponent={<Text style={styles.muted}>{error ?? (search.trim() || category !== null || favouritesOnly ? "No garments match your search." : "No garments yet. Add a photo above, or a product link on Try on.")}</Text>}
       renderItem={({ item }) => <GarmentRow garment={item} onChanged={load} />}
     />
   );

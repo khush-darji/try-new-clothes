@@ -199,6 +199,15 @@ export default function WardrobePage() {
   }, [api, category, season, color, search, favouritesOnly, sort]);
   useEffect(load, [load]);
 
+  const filtered = Boolean(category || season || color || search.trim() || favouritesOnly);
+  const clearFilters = () => {
+    setCategory("");
+    setSeason("");
+    setColor("");
+    setSearch("");
+    setFavouritesOnly(false);
+  };
+
   return (
     <>
       <h1>My wardrobe</h1>
@@ -254,6 +263,14 @@ export default function WardrobePage() {
         </div>
       </div>
       {error && <p className="muted">Could not load your wardrobe: {error}</p>}
+      {filtered && (
+        <button type="button" className="btn" onClick={clearFilters} style={{ marginBottom: 12 }}>Clear filters</button>
+      )}
+      {filtered && garments && summary && (
+        <p className="muted" data-testid="wardrobe-result-count" role="status">
+          Showing {garments.length} of {summary.total} {summary.total === 1 ? "piece" : "pieces"}
+        </p>
+      )}
       {garments?.length === 0 && <p className="muted">No garments match. Add a photo above, or a product link on the Try on page.</p>}
       <div className="grid">
         {garments?.map((g) => (
