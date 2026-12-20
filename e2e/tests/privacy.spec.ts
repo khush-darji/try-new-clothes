@@ -30,6 +30,20 @@ test("privacy policy explains who processes photos", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Who processes your photos" })).toBeVisible();
   await expect(page.getByText(/scrubbed from our logs/)).toBeVisible();
+  // TNC-42: error reporting is listed, and says what is scrubbed.
+  await expect(page.getByRole("listitem").filter({ hasText: "Sentry" })).toContainText("no photos");
+});
+
+/** TNC-42: without a DSN the website never contacts Sentry. */
+test("no error-report traffic when Sentry is not configured", async ({ page }) => {
+  const sentry: string[] = [];
+  page.on("request", (r) => {
+    if (/sentry\.io|ingest\./.test(r.url())) sentry.push(r.url());
+  });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Privacy" }).click();
+  await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
+  expect(sentry).toEqual([]);
 });
 
 test("delete my account removes all my data", async ({ page, request }, testInfo) => {

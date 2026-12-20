@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/node-deps
       - run: npm run typecheck
+      - name: Shared unit tests (error-report scrubbing, TNC-42)
+        run: npm test -w @tnc/shared
       - run: npm run lint
       - name: Contract check (zod schemas vs API OpenAPI snapshot)
         run: npm run contract
