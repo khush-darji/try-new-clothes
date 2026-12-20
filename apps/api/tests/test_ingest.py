@@ -119,7 +119,8 @@ async def test_non_http_links_are_refused(url: str) -> None:
 # ---------- TNC-57: DNS rebinding + non-global ranges ----------
 
 @pytest.mark.parametrize(
-    "ip", ["100.64.0.1", "0.0.0.0", "::ffff:127.0.0.1", "169.254.169.254", "::1", "fd00::1", "224.0.0.1"]
+    "ip",
+    ["100.64.0.1", "0.0.0.0", "::ffff:127.0.0.1", "169.254.169.254", "::1", "fd00::1", "224.0.0.1"],  # noqa: S104
 )
 async def test_non_global_addresses_are_refused(monkeypatch: pytest.MonkeyPatch, ip: str) -> None:
     async def resolve(host: str, port: int) -> list[str]:

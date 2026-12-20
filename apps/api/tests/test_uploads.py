@@ -24,12 +24,12 @@ def test_upload_then_add_garment_detects_colour(client: TestClient) -> None:
     res = upload(client, png())
     assert res.status_code == 201
     up = res.json()
-    assert up["imageUrl"].endswith(f"/uploads/{up['id']}")
+    assert up["imageUrl"].split("?")[0].endswith(f"/uploads/{up['id']}")
 
     garment = client.post("/garments", json={"kind": "upload", "uploadId": up["id"]})
     assert garment.status_code == 200
     g = garment.json()
-    assert g["imageUrl"] == up["imageUrl"]
+    assert g["imageUrl"].split("?")[0] == up["imageUrl"].split("?")[0]
     assert g["colors"] and g["colors"][0] == "red"  # colour detected from the uploaded bytes
     assert [x["id"] for x in client.get("/garments").json()] == [g["id"]]
 
@@ -37,8 +37,8 @@ def test_upload_then_add_garment_detects_colour(client: TestClient) -> None:
 def test_uploaded_image_is_served_to_link_holders(client: TestClient) -> None:
     original = png((10, 10, 200))
     up = upload(client, original).json()
-    path = "/uploads/" + up["id"]
-    got = TestClient(app).get(path)  # <img> tags carry no token
+    path = up["imageUrl"].replace("http://localhost:8000", "")
+    got = TestClient(app).get(path)  # <img> tags carry no token, the signature is the credential
     assert got.status_code == 200 and got.headers["content-type"] == "image/png" and got.content == original
     assert client.get("/uploads/not-a-uuid").status_code == 404
     assert client.get("/uploads/00000000-0000-4000-8000-0000000000ff").status_code == 404
