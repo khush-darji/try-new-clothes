@@ -1,0 +1,52 @@
+name: Mobile builds (EAS)
+
+# Preview (internal) builds on demand; store builds + TestFlight/Play internal submit on a v* tag.
+# Skips (green) until the EXPO_TOKEN secret is set. See docs/deploy.md.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: EAS build profile
+        type: choice
+        options: [preview, production]
+        default: preview
+
+permissions:
+  contents: read
+
+jobs:
+  eas:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      PROFILE: ${{ github.event_name == 'push' && 'production' || inputs.profile }}
+    steps:
+      - name: Check configuration
+        id: cfg
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "EXPO_TOKEN is not set; skipping the EAS build."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.enabled == 'true'
+      - uses: ./.github/actions/node-deps
+        if: steps.cfg.outputs.enabled == 'true'
+      - uses: expo/expo-github-action@v8
+        if: steps.cfg.outputs.enabled == 'true'
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Build (iOS + Android)
+        if: steps.cfg.outputs.enabled == 'true'
+        working-directory: apps/mobile
+        run: eas build --platform all --profile "$PROFILE" --non-interactive --no-wait
+      - name: Submit to TestFlight and Play internal track
+        if: steps.cfg.outputs.enabled == 'true' && env.PROFILE == 'production'
+        working-directory: apps/mobile
+        run: eas submit --platform all --profile production --latest --non-interactive --no-wait
