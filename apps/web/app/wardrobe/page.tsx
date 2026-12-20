@@ -237,7 +237,8 @@ export default function WardrobePage() {
           <label htmlFor="f-category">Category</label>
           <select id="f-category" value={category} onChange={(e) => setCategory(e.target.value as GarmentCategory | "")}>
             <option value="">All categories</option>
-            {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            {/* TNC-71: how many pieces I own in each category */}
+            {CATEGORIES.map((c) => <option key={c} value={c}>{summary?.byCategory[c] ? `${c} (${summary.byCategory[c]})` : c}</option>)}
           </select>
         </div>
         <div>

@@ -35,9 +35,10 @@ appId: com.khushdarji.trynewclothes
     visible: "Classic White Tee"
     timeout: 30000
 - assertVisible: "top · all seasons"
-# TNC-71: the summary line counts my pieces.
+# TNC-71: the summary line counts my pieces, per category too.
 - assertVisible:
     id: "wardrobe-summary"
+    text: ".*\\d+ top.*"
 - takeScreenshot: app-android-wardrobe
 # TNC-66: search narrows the list, an unknown term shows the empty state.
 # Submit with Enter (blurOnSubmit closes the keyboard) rather than hideKeyboard: on Android that is
@@ -77,6 +78,10 @@ appId: com.khushdarji.trynewclothes
     id: "filter-outerwear"
 - extendedWaitUntil:
     visible: "outerwear · all seasons"
+    timeout: 15000
+# TNC-71: the category chip shows how many pieces I own in it (the tee is outerwear now).
+- extendedWaitUntil:
+    visible: "outerwear \\(\\d+\\)"
     timeout: 15000
 # TNC-68: star a garment, then filter to favourites.
 - tapOn:
