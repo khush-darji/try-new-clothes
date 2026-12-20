@@ -33,9 +33,6 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "eslint-config-next"
         update-types: ["version-update:semver-major"]
-      # Types follow the Node runtime we use in CI and deploy (Node 22).
-      - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
   - package-ecosystem: pip
     directory: /apps/api
     schedule: { interval: weekly }
