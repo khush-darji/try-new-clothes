@@ -82,7 +82,7 @@ def test_search_looks_by_name(client: TestClient) -> None:
     look(client, "Beach party", g, occasion="party")
     look(client, "100%_wild", g)
 
-    names = lambda q: [lk["name"] for lk in client.get(f"/looks{q}").json()]
+    names = lambda q: [lk["name"] for lk in client.get(f"/looks{q}").json()]  # noqa: E731
     assert names("?q=BEACH") == ["Beach party", "Beach day"]
     assert names("?q=beach%20party") == ["Beach party"]  # every word must match
     assert names("?q=beach&occasion=travel") == ["Beach day"]  # combines with filters
@@ -98,7 +98,7 @@ def test_search_looks_by_note(client: TestClient) -> None:
     look(client, "Beach", g)
     client.patch(f"/looks/{a['id']}", json={"note": "Wear with WHITE sneakers"})
 
-    names = lambda q: [lk["name"] for lk in client.get(f"/looks{q}").json()]
+    names = lambda q: [lk["name"] for lk in client.get(f"/looks{q}").json()]  # noqa: E731
     assert names("?q=sneakers") == ["Office"]
     assert names("?q=office%20white") == ["Office"]  # name word + note word
     assert names("?q=beach%20white") == []
@@ -113,7 +113,7 @@ def test_sort_looks(client: TestClient) -> None:
     look(client, "Apple walk", g, occasion="travel")
     look(client, "Cherry", g)
 
-    names = lambda q: [lk["name"] for lk in client.get(f"/looks{q}").json()]
+    names = lambda q: [lk["name"] for lk in client.get(f"/looks{q}").json()]  # noqa: E731
     assert names("") == names("?sort=newest") == ["Cherry", "Apple walk", "banana day"]
     assert names("?sort=oldest") == ["banana day", "Apple walk", "Cherry"]
     assert names("?sort=name") == ["Apple walk", "banana day", "Cherry"]  # case-insensitive

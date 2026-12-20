@@ -151,7 +151,7 @@ def test_sort_wardrobe(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> N
     c = add(client, monkeypatch, "cherry Coat", png((120, 30, 30)))
     for g, brand in ((a, "Zed"), (b, "alpha")):
         client.patch(f"/garments/{g['id']}", json={"brand": brand})
-    ids = lambda qs="": [g["id"] for g in client.get(f"/garments{qs}").json()]
+    ids = lambda qs="": [g["id"] for g in client.get(f"/garments{qs}").json()]  # noqa: E731
     assert ids() == ids("?sort=newest") == [c["id"], b["id"], a["id"]]
     assert ids("?sort=oldest") == [a["id"], b["id"], c["id"]]
     assert ids("?sort=name") == [b["id"], a["id"], c["id"]]  # case-insensitive
