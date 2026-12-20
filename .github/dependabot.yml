@@ -24,6 +24,15 @@ updates:
       - dependency-name: "react"
       - dependency-name: "react-dom"
       - dependency-name: "@types/react"
+      # query-string 10 uses the regex `v` flag, which Hermes can't parse: the app crashes on launch (TNC-51).
+      - dependency-name: "query-string"
+        versions: [">=10"]
+      # eslint-config-next tracks the Next.js major (we're on Next 15) and doesn't load under ESLint 10.
+      # Move these together with the Next.js upgrade.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint-config-next"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: pip
     directory: /apps/api
     schedule: { interval: weekly }
