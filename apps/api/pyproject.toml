@@ -66,9 +66,9 @@ files = ["app"]
 exclude = ["migrations/"]
 
 [[tool.mypy.overrides]]
-module = "app.services.normalize"
+module = ["app.services.normalize", "app.services.body_proportions"]
 # Per-pixel loops over PIL's PixelAccess, whose stubs are Optional/union-typed; the code is covered
-# by tests/test_normalize.py. Narrow on purpose: only these PIL-stub codes, only this module.
+# by tests/test_normalize.py and tests/test_body_proportions.py. Narrow on purpose: only these PIL-stub codes, only this module.
 disable_error_code = ["index", "misc", "attr-defined", "arg-type", "no-any-return"]
 
 [tool.pydantic-mypy]

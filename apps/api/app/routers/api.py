@@ -406,7 +406,7 @@ async def wardrobe_summary(
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> WardrobeSummary:
     """TNC-71: total pieces, favourites and a count per category (only categories I own)."""
-    return WardrobeSummary(**await repo.wardrobe_summary(session, user_id))
+    return await repo.wardrobe_summary(session, user_id)
 
 
 @router.patch("/garments/{garment_id}", response_model=Garment)
@@ -654,7 +654,7 @@ async def looks_summary(
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> LooksSummary:
     """TNC-78: total saved looks, favourites and a count per season (only seasons I have looks for)."""
-    return LooksSummary(**await repo.looks_summary(session, user_id))
+    return await repo.looks_summary(session, user_id)
 
 
 @router.get("/looks/{look_id}/avatar.glb", response_class=Response)

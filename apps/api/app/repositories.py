@@ -4,10 +4,10 @@ import secrets
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import cast
+from typing import Any, cast
 
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import any_, func, literal, or_, select, update
+from sqlalchemy import ColumnElement, any_, func, literal, or_, select, update
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -309,7 +309,7 @@ async def list_looks(
     return looks
 
 
-async def looks_summary(session: AsyncSession, user_id: uuid.UUID) -> dict[str, object]:
+async def looks_summary(session: AsyncSession, user_id: uuid.UUID) -> models.LooksSummary:
     looks = list((await session.scalars(select(t.SavedLook).where(t.SavedLook.user_id == user_id))).all())
     by_season: dict[str, int] = {}
     for lk in looks:
@@ -319,12 +319,12 @@ async def looks_summary(session: AsyncSession, user_id: uuid.UUID) -> dict[str, 
     for lk in looks:
         if lk.occasion:
             by_occasion[lk.occasion] = by_occasion.get(lk.occasion, 0) + 1
-    return {
-        "total": len(looks),
-        "favourites": sum(1 for lk in looks if lk.favourite),
-        "bySeason": by_season,
-        "byOccasion": by_occasion,
-    }
+    return models.LooksSummary(
+        total=len(looks),
+        favourites=sum(1 for lk in looks if lk.favourite),
+        bySeason=by_season,
+        byOccasion=by_occasion,
+    )
 
 
 async def get_look(session: AsyncSession, user_id: uuid.UUID, look_id: str) -> t.SavedLook:
@@ -641,6 +641,7 @@ async def list_garments(
     if color:
         stmt = stmt.where(literal(color) == any_(t.Garment.colors))
     newest = t.Garment.created_at.desc()
+    order: list[ColumnElement[Any]]
     if sort == "oldest":
         order = [t.Garment.created_at.asc()]
     elif sort in ("name", "brand"):
@@ -652,7 +653,7 @@ async def list_garments(
     return list((await session.scalars(stmt.order_by(*order))).all())
 
 
-async def wardrobe_summary(session: AsyncSession, user_id: uuid.UUID) -> dict[str, object]:
+async def wardrobe_summary(session: AsyncSession, user_id: uuid.UUID) -> models.WardrobeSummary:
     rows = (
         await session.execute(
             select(t.Garment.category, func.count(), func.count().filter(t.Garment.favourite.is_(True)))
@@ -660,11 +661,11 @@ async def wardrobe_summary(session: AsyncSession, user_id: uuid.UUID) -> dict[st
             .group_by(t.Garment.category)
         )
     ).all()
-    return {
-        "total": sum(n for _, n, _ in rows),
-        "favourites": sum(f for _, _, f in rows),
-        "byCategory": {c: n for c, n, _ in rows},
-    }
+    return models.WardrobeSummary(
+        total=sum(n for _, n, _ in rows),
+        favourites=sum(f for _, _, f in rows),
+        byCategory={c: n for c, n, _ in rows},
+    )
 
 
 async def delete_garment(session: AsyncSession, user_id: uuid.UUID, garment_id: str) -> None:
