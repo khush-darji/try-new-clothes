@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from itertools import product
 
 from app.config import get_settings
-from app.models import Garment, OutfitSuggestions, SuggestionItem
+from app.models import Garment, GarmentCategory, GarmentSeason, OutfitSuggestions, SuggestionItem
 from app.services import stylist
 
 NEUTRALS = frozenset({"white", "black", "grey", "gray", "charcoal", "navy", "indigo", "brown", "tan", "beige", "sand", "cream", "denim"})
@@ -34,8 +34,8 @@ def _build_set() -> list[Garment]:
     out: list[Garment] = []
     combos = list(product(_TOPS + _BOTTOMS + ["trench coat", "floral dress"], _COLOURS))
     for i, (name, colour) in enumerate(combos[:: max(1, len(combos) // 30)][:30]):
-        category = "top" if name in _TOPS else "bottom" if name in _BOTTOMS else "outerwear" if name == "trench coat" else "dress"
-        season = "summer" if name in ("t-shirt", "linen shirt", "shorts", "floral dress") else "winter" if name in ("knit sweater", "hoodie", "trench coat") else "all"
+        category: GarmentCategory = "top" if name in _TOPS else "bottom" if name in _BOTTOMS else "outerwear" if name == "trench coat" else "dress"
+        season: GarmentSeason = "summer" if name in ("t-shirt", "linen shirt", "shorts", "floral dress") else "winter" if name in ("knit sweater", "hoodie", "trench coat") else "all"
         out.append(Garment(id=f"eval-{i:02d}", imageUrl=f"https://example.com/eval/{i:02d}.jpg", title=f"{colour.title()} {name}",
                            category=category, season=season, colors=[colour]))
     return out

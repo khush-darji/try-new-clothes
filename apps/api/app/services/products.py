@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from typing import Any
 from urllib.parse import quote_plus
 
 import httpx
@@ -62,7 +63,7 @@ def _fake(query: str, currency: str) -> list[Product]:
     return out
 
 
-def _parse_price(item: dict) -> tuple[float | None, str | None]:
+def _parse_price(item: dict[str, Any]) -> tuple[float | None, str | None]:
     raw = item.get("extracted_price")
     price = float(raw) if isinstance(raw, (int, float)) else None
     cur = next((code for sym, code in _SYMBOL_TO_CODE.items() if sym in str(item.get("price", ""))), None)

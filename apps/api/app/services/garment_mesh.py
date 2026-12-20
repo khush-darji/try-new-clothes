@@ -16,12 +16,13 @@ A real cloth simulation (e.g. a physics solver on an SMPL-X body) can replace ``
 
 import io
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
 from PIL import Image
 
-from app.services.avatar import JOINTS, TEXTURE_SIZE, _joint_positions, body_scales
+from app.services.avatar import JOINTS, TEXTURE_SIZE, Part, _joint_positions, body_scales
 
 SEGS = 28
 # Distance (m) a layer keeps from the body surface: inner layers hug it, outer layers sit further out.
@@ -40,7 +41,7 @@ class GarmentMesh:
     category: str
     template: str
     layer: int
-    parts: list  # [(v, n, uv, idx, joints)] like avatar parts
+    parts: list[Part]  # like avatar parts
     texture: bytes | None
     color: tuple[float, float, float, float]
     # (n_rings, SEGS+1) radii of the torso ring stack, used by check_layering
@@ -117,10 +118,18 @@ def _smooth(r: np.ndarray, passes: int = 3) -> np.ndarray:
 def drape(body_r: np.ndarray, ease: np.ndarray, gap: float) -> np.ndarray:
     """Relax then collide: smooth the cloth radii, then push every ring out to clear the body by ``gap``."""
     floor = body_r + gap
-    return np.maximum(_smooth(body_r + ease, 4), floor)
+    out: np.ndarray = np.maximum(_smooth(body_r + ease, 4), floor)
+    return out
 
 
-def _sweep(centers, radii_u, radii_v, joint_ids, uv_box, axis_hint=None):
+def _sweep(
+    centers: np.ndarray,
+    radii_u: np.ndarray,
+    radii_v: np.ndarray,
+    joint_ids: list[int],
+    uv_box: tuple[float, float, float, float],
+    axis_hint: np.ndarray | None = None,
+) -> Part:
     """Tube through ``centers`` (n,3) with elliptical rings; returns an avatar-style part."""
     n = len(centers)
     axis = axis_hint if axis_hint is not None else (centers[-1] - centers[0])
@@ -153,7 +162,9 @@ def _sweep(centers, radii_u, radii_v, joint_ids, uv_box, axis_hint=None):
     )  # fmt: skip
 
 
-def _torso_tube(body: _Body, y_top: float, y_bottom: float, gap: float, flare: float, rings: int, joint_of):
+def _torso_tube(
+    body: _Body, y_top: float, y_bottom: float, gap: float, flare: float, rings: int, joint_of: Callable[[float], int]
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, list[int]]:
     ys = np.linspace(y_top, y_bottom, rings)
     # keep a neck/waist opening so the tube is never degenerate; the layer gap is added on top of it
     base = np.maximum(np.array([body.torso(float(y)) for y in ys]), 0.05 * body.k)
@@ -165,7 +176,9 @@ def _torso_tube(body: _Body, y_top: float, y_bottom: float, gap: float, flare: f
     return centers, rx, rz, base, [joint_of(float(y)) for y in ys]
 
 
-def _limb_tube(body: _Body, a: str, b: str, t0: float, t1: float, r0: float, r1: float, gap: float, joint: str, rings: int = 6):
+def _limb_tube(
+    body: _Body, a: str, b: str, t0: float, t1: float, r0: float, r1: float, gap: float, joint: str, rings: int = 6
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, list[int], np.ndarray]:
     pa, pb = body.jp[_J[a]], body.jp[_J[b]]
     ts = np.linspace(t0, t1, rings)
     centers = np.array([pa + (pb - pa) * float(t) for t in ts])
@@ -185,7 +198,7 @@ def build_garment_mesh(
     hem_y = pelvis_y - 0.45 * k  # knee-ish
     x_ext = float(np.abs(jp[:, 0]).max()) + 0.1
     box = (-x_ext, x_ext, 0.0, float(jp[_J["head"]][1]))
-    parts: list = []
+    parts: list[Part] = []
     torso_r = torso_y = None
 
     def torso_joint(y: float) -> int:
@@ -234,7 +247,7 @@ def build_garment_mesh(
     )  # fmt: skip
 
 
-def _shoe(center: np.ndarray, k: float, gap: float, joint: int, box):
+def _shoe(center: np.ndarray, k: float, gap: float, joint: int, box: tuple[float, float, float, float]) -> Part:
     rings, segs = 8, 14
     r = np.array((0.045 * k + gap, 0.03 * k + gap, 0.11 * k + gap))
     v, n, uv, idx = [], [], [], []
@@ -242,10 +255,10 @@ def _shoe(center: np.ndarray, k: float, gap: float, joint: int, box):
         th = math.pi * i / rings
         for j in range(segs + 1):
             ph = 2 * math.pi * j / segs
-            d = np.array([math.sin(th) * math.cos(ph), math.cos(th), math.sin(th) * math.sin(ph)])
-            p = center + d * r
+            dirn = np.array([math.sin(th) * math.cos(ph), math.cos(th), math.sin(th) * math.sin(ph)])
+            p = center + dirn * r
             v.append(p)
-            n.append(d / r / np.linalg.norm(d / r))
+            n.append(dirn / r / np.linalg.norm(dirn / r))
             uv.append([(p[0] - box[0]) / (box[1] - box[0]), 1 - (p[1] - box[2]) / (box[3] - box[2])])
     for i in range(rings):
         for j in range(segs):
@@ -286,7 +299,7 @@ def _color(colors: list[str] | None) -> tuple[float, float, float, float]:
 
 def check_layering(inner: GarmentMesh, outer: GarmentMesh) -> bool:
     """True when the outer layer's torso rings clear the inner layer's everywhere they overlap."""
-    if inner.torso_radii is None or outer.torso_radii is None:
+    if inner.torso_radii is None or outer.torso_radii is None or inner.torso_ys is None or outer.torso_ys is None:
         return True
     iy, oy = inner.torso_ys, outer.torso_ys
     lo, hi = max(iy.min(), oy.min()), min(iy.max(), oy.max())
