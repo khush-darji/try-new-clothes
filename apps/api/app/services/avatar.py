@@ -16,11 +16,19 @@ import io
 import json
 import math
 import struct
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from PIL import Image
 
 from app.services.face_identity import FACE_BOX, _crop, _open
+
+if TYPE_CHECKING:
+    from app.services.garment_mesh import GarmentMesh
+
+# One mesh piece: (vertices, normals, uvs, indices, joint index per vertex).
+Part = tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]
 
 SKIN = (0.80, 0.62, 0.52, 1.0)
 TEXTURE_SIZE = 256
@@ -72,7 +80,7 @@ def _joint_positions(betas: list[float]) -> np.ndarray:
     return np.array([p[n] for n, _ in JOINTS], dtype=np.float32)
 
 
-def _ellipsoid(center: np.ndarray, radii: tuple[float, float, float], joint: int, rings: int = 12, segs: int = 18):
+def _ellipsoid(center: np.ndarray, radii: tuple[float, float, float], joint: int, rings: int = 12, segs: int = 18) -> Part:
     """Vertices, normals, uv (front-projected), indices, joint ids for one ellipsoid."""
     v, n, uv = [], [], []
     for i in range(rings + 1):
@@ -97,7 +105,7 @@ def _ellipsoid(center: np.ndarray, radii: tuple[float, float, float], joint: int
     )  # fmt: skip
 
 
-def _limb(a: np.ndarray, b: np.ndarray, r0: float, r1: float, joint: int):
+def _limb(a: np.ndarray, b: np.ndarray, r0: float, r1: float, joint: int) -> Part:
     mid = (a + b) / 2
     half = float(np.linalg.norm(b - a)) / 2
     v, n, uv, idx, j = _ellipsoid(np.zeros(3), (1.0, 1.0, 1.0), joint, rings=8, segs=10)
@@ -111,7 +119,7 @@ def _limb(a: np.ndarray, b: np.ndarray, r0: float, r1: float, joint: int):
     return (v @ rot.T + mid).astype(np.float32), (n @ rot.T).astype(np.float32), uv, idx, j
 
 
-def build_parametric(betas: list[float]):
+def build_parametric(betas: list[float]) -> tuple[list[Part], Part, np.ndarray]:
     """(body parts, head part, joint positions); each part is (v, n, uv, idx, joints)."""
     jp = _joint_positions(betas)
     s = body_scales(betas)
@@ -147,15 +155,24 @@ def face_texture(photo: bytes | None) -> bytes:
     return out.getvalue()
 
 
-def _merge(parts):
-    offs, vs, ns, uvs, js, idxs = 0, [], [], [], [], []
+def _merge(parts: Sequence[Part]) -> Part:
+    offs = 0
+    vs: list[np.ndarray] = []
+    ns: list[np.ndarray] = []
+    uvs: list[np.ndarray] = []
+    js: list[np.ndarray] = []
+    idxs: list[np.ndarray] = []
     for v, n, uv, idx, j in parts:
-        vs.append(v), ns.append(n), uvs.append(uv), js.append(j), idxs.append(idx + offs)
+        vs.append(v)
+        ns.append(n)
+        uvs.append(uv)
+        js.append(j)
+        idxs.append(idx + offs)
         offs += len(v)
     return np.concatenate(vs), np.concatenate(ns), np.concatenate(uvs), np.concatenate(idxs), np.concatenate(js)
 
 
-def build_glb(betas: list[float], photo: bytes | None, garments: list | None = None) -> bytes:
+def build_glb(betas: list[float], photo: bytes | None, garments: "list[GarmentMesh] | None" = None) -> bytes:
     """Binary glTF 2.0: skinned body + head with the user's own face texture, in an A-pose.
 
     ``garments`` (TNC-38) are ``garment_mesh.GarmentMesh`` pieces, already in layer order; each becomes
@@ -163,8 +180,8 @@ def build_glb(betas: list[float], photo: bytes | None, garments: list | None = N
     """
     body, head, jp = build_parametric(betas)
     blob = bytearray()
-    views: list[dict] = []
-    accs: list[dict] = []
+    views: list[dict[str, Any]] = []
+    accs: list[dict[str, Any]] = []
 
     def add(arr: np.ndarray, ctype: int, typ: str, target: int | None = None, minmax: bool = False) -> int:
         while len(blob) % 4:
@@ -172,13 +189,13 @@ def build_glb(betas: list[float], photo: bytes | None, garments: list | None = N
         data = arr.tobytes()
         views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(data), **({"target": target} if target else {})})
         blob.extend(data)
-        acc: dict = {"bufferView": len(views) - 1, "componentType": ctype, "count": len(arr), "type": typ}
+        acc: dict[str, Any] = {"bufferView": len(views) - 1, "componentType": ctype, "count": len(arr), "type": typ}
         if minmax:
             acc["min"], acc["max"] = arr.min(axis=0).tolist(), arr.max(axis=0).tolist()
         accs.append(acc)
         return len(accs) - 1
 
-    def prim(part, material: int) -> dict:
+    def prim(part: Sequence[Part], material: int) -> dict[str, Any]:
         v, n, uv, idx, j = _merge(part)
         jn = np.zeros((len(v), 4), dtype=np.uint16)
         jn[:, 0] = j
@@ -193,18 +210,18 @@ def build_glb(betas: list[float], photo: bytes | None, garments: list | None = N
             "indices": add(idx, 5125, "SCALAR", 34963), "material": material,
         }  # fmt: skip
 
-    primitives = [prim(body, 0), prim(([head]), 1)]
-    garment_materials: list[dict] = []
+    primitives = [prim(body, 0), prim([head], 1)]
+    garment_materials: list[dict[str, Any]] = []
     garment_textures: list[bytes] = []
     for i, g in enumerate(garments or []):
         primitives.append(prim(g.parts, 2 + i))
-        pbr: dict = {"baseColorFactor": list(g.color), "metallicFactor": 0.0, "roughnessFactor": 0.85}
+        pbr: dict[str, Any] = {"baseColorFactor": list(g.color), "metallicFactor": 0.0, "roughnessFactor": 0.85}
         if g.texture is not None:
             pbr["baseColorTexture"] = {"index": 1 + len(garment_textures)}
             garment_textures.append(g.texture)
         garment_materials.append({"name": f"garment-{g.category}", "pbrMetallicRoughness": pbr, "doubleSided": True})
     # joint nodes: translation relative to the parent; inverse bind matrices are plain translations
-    nodes: list[dict] = []
+    nodes: list[dict[str, Any]] = []
     for i, (name, parent) in enumerate(JOINTS):
         rel = jp[i] - (jp[parent] if parent >= 0 else 0)
         nodes.append({"name": name, "translation": [float(x) for x in rel], "children": [c for c, (_, p) in enumerate(JOINTS) if p == i]})
@@ -216,7 +233,7 @@ def build_glb(betas: list[float], photo: bytes | None, garments: list | None = N
         ibm[i] = np.eye(4)
         ibm[i, 3, :3] = -jp[i]  # column-major translation
     nodes.append({"name": "avatar", "mesh": 0, "skin": 0})
-    images: list[dict] = []
+    images: list[dict[str, Any]] = []
     for png in [face_texture(photo), *garment_textures]:
         while len(blob) % 4:
             blob.append(0)
@@ -250,7 +267,7 @@ def build_glb(betas: list[float], photo: bytes | None, garments: list | None = N
     return b"glTF" + struct.pack("<II", 2, total) + struct.pack("<I4s", len(js), b"JSON") + js + struct.pack("<I4s", len(blob), b"BIN\0") + bytes(blob)
 
 
-def make_avatar(backend: str, betas: list[float], photo: bytes | None, garments: list | None = None) -> bytes:
+def make_avatar(backend: str, betas: list[float], photo: bytes | None, garments: "list[GarmentMesh] | None" = None) -> bytes:
     if backend == "smplx":
         raise AvatarUnavailable("SMPL-X avatar is not configured (set SMPLX_MODEL_DIR and install the model)")
     return build_glb(betas, photo, garments)

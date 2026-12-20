@@ -13,6 +13,7 @@ import struct
 import time
 import zipfile
 from io import BytesIO
+from typing import Any
 
 import numpy as np
 
@@ -24,7 +25,7 @@ class ExportError(RuntimeError):
     pass
 
 
-def parse_glb(glb: bytes) -> tuple[dict, bytes]:
+def parse_glb(glb: bytes) -> tuple[dict[str, Any], bytes]:
     if len(glb) < 28 or glb[:4] != b"glTF":
         raise ExportError("not a GLB file")
     jlen = struct.unpack("<I", glb[12:16])[0]
@@ -33,7 +34,7 @@ def parse_glb(glb: bytes) -> tuple[dict, bytes]:
     return doc, glb[28 + jlen : 28 + jlen + blen]
 
 
-def _accessor(doc: dict, blob: bytes, index: int) -> np.ndarray:
+def _accessor(doc: dict[str, Any], blob: bytes, index: int) -> np.ndarray:
     acc = doc["accessors"][index]
     view = doc["bufferViews"][acc["bufferView"]]
     dtype = np.dtype(_COMPONENTS[acc["componentType"]]).newbyteorder("<")
