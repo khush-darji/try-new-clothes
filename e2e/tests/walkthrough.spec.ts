@@ -64,7 +64,10 @@ test("walkthrough", { tag: "@video" }, async ({ page }, testInfo) => {
   await pause();
 
   // Body profile (TNC-13): optional measurements that keep the user's size locked.
+  // Wait for the saved profile to load before typing, or it can overwrite what was typed.
+  const profileLoaded = page.waitForResponse((r) => r.url().endsWith("/me/body-profile") && r.request().method() === "GET");
   await page.getByRole("link", { name: "My profile" }).click();
+  await profileLoaded;
   await page.getByLabel(/Height \(cm\)/).fill("");
   await page.getByLabel(/Height \(cm\)/).pressSequentially("170", { delay: 60 });
   await page.getByRole("button", { name: "Save profile" }).click();
@@ -72,5 +75,11 @@ test("walkthrough", { tag: "@video" }, async ({ page }, testInfo) => {
   // Usage and hourly limits (TNC-42).
   await expect(page.getByRole("heading", { name: "My usage" })).toBeVisible();
   await shot(page, testInfo, "my-usage-limits");
+  await pause();
+  // My 3D avatar (TNC-37): body from my locked shape, my own face; viewable in 3D, AR and VR (TNC-40).
+  await page.getByRole("button", { name: "Show my 3D avatar" }).click();
+  await expect(page.getByTestId("avatar-viewer")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("avatar-viewer").scrollIntoViewIfNeeded();
+  await shot(page, testInfo, "my-3d-avatar");
   await pause();
 });

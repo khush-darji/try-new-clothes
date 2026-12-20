@@ -14,7 +14,7 @@ const csp = [
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://*.clerk.accounts.dev https://*.clerk.com https://challenges.cloudflare.com`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' blob: data: ${apiOrigin} https://img.clerk.com`,
-  `connect-src 'self' ${apiOrigin} https://*.clerk.accounts.dev https://*.clerk.com${isDev ? " ws:" : ""}`,
+  `connect-src 'self' blob: ${apiOrigin} https://*.clerk.accounts.dev https://*.clerk.com${isDev ? " ws:" : ""}`,
   "frame-src https://challenges.cloudflare.com https://*.clerk.accounts.dev",
   "worker-src 'self' blob:",
   "object-src 'none'",
