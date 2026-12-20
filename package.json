@@ -81,6 +81,7 @@
       "glob": "^14.0.7"
     },
     "decode-uri-component": "^0.5.1",
-    "stream-json": "$stream-json"
+    "stream-json": "$stream-json",
+    "expo-modules-core": "2.5.0"
   }
 }
