@@ -33,11 +33,11 @@ jobs:
           else
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.cfg.outputs.enabled == 'true'
       - uses: ./.github/actions/node-deps
         if: steps.cfg.outputs.enabled == 'true'
-      - uses: expo/expo-github-action@v8
+      - uses: expo/expo-github-action@v9
         if: steps.cfg.outputs.enabled == 'true'
         with:
           eas-version: latest
