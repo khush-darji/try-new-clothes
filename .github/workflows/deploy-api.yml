@@ -1,0 +1,76 @@
+name: Deploy API (Cloud Run)
+
+# Staging on every push to main, production on a v* tag. Needs the repository variables/secrets listed in
+# docs/deploy.md; the workflow skips (green) until GCP_PROJECT_ID and GCP_WORKLOAD_IDENTITY_PROVIDER are set.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths: ["apps/api/**", ".github/workflows/deploy-api.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-api-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ startsWith(github.ref, 'refs/tags/v') && 'production' || 'staging' }}
+    permissions:
+      contents: read
+      id-token: write   # Workload Identity Federation, no long-lived keys
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+      GCP_WIF_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      GCP_DEPLOY_SA: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      SERVICE: ${{ startsWith(github.ref, 'refs/tags/v') && 'tnc-api' || 'tnc-api-staging' }}
+    steps:
+      - name: Check configuration
+        id: cfg
+        run: |
+          if [ -z "$GCP_PROJECT_ID" ] || [ -z "$GCP_WIF_PROVIDER" ] || [ -z "$GCP_DEPLOY_SA" ]; then
+            echo "GCP is not configured for this repository; skipping the API deploy."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.enabled == 'true'
+      - uses: google-github-actions/auth@v2
+        if: steps.cfg.outputs.enabled == 'true'
+        with:
+          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
+          service_account: ${{ env.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+        if: steps.cfg.outputs.enabled == 'true'
+      - name: Build and push the image
+        if: steps.cfg.outputs.enabled == 'true'
+        run: |
+          IMAGE="$GCP_REGION-docker.pkg.dev/$GCP_PROJECT_ID/tnc/api:${GITHUB_SHA}"
+          gcloud auth configure-docker "$GCP_REGION-docker.pkg.dev" --quiet
+          docker build -f apps/api/Dockerfile -t "$IMAGE" apps/api
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - name: Deploy to Cloud Run
+        if: steps.cfg.outputs.enabled == 'true'
+        # Secrets (DATABASE_URL, CLERK_SECRET_KEY, ANTHROPIC_API_KEY, ...) live in Secret Manager and are
+        # mounted by name; nothing sensitive is stored in this repo or in workflow logs.
+        run: |
+          MIGRATE=false
+          if [ "$SERVICE" = "tnc-api-staging" ]; then MIGRATE=true; fi
+          gcloud run deploy "$SERVICE" \
+            --project "$GCP_PROJECT_ID" --region "$GCP_REGION" \
+            --image "$IMAGE" --allow-unauthenticated \
+            --set-env-vars "AUTH_MODE=clerk,STORAGE_BACKEND=gcs,RUN_MIGRATIONS=$MIGRATE" \
+            --set-secrets "DATABASE_URL=tnc-database-url:latest,CLERK_SECRET_KEY=tnc-clerk-secret-key:latest,ANTHROPIC_API_KEY=tnc-anthropic-api-key:latest"
+      - name: Smoke test
+        if: steps.cfg.outputs.enabled == 'true'
+        run: |
+          URL=$(gcloud run services describe "$SERVICE" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format 'value(status.url)')
+          curl --fail --retry 5 --retry-delay 5 --silent "$URL/health"
