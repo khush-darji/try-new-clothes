@@ -86,7 +86,9 @@ def test_wardrobe_lists_and_filters(client: TestClient, monkeypatch: pytest.Monk
     coat = add(client, monkeypatch, "Wool Blend Overcoat", png((25, 35, 80)))
     shorts = add(client, monkeypatch, "Denim Shorts", png((40, 90, 200)))
 
-    ids = lambda r: [g["id"] for g in r.json()]
+    def ids(r):
+        return [g["id"] for g in r.json()]
+
     assert ids(client.get("/garments")) == [shorts["id"], coat["id"], tee["id"]]  # newest first
     assert ids(client.get("/garments?category=outerwear")) == [coat["id"]]
     assert set(ids(client.get("/garments?season=summer"))) == {shorts["id"], tee["id"]}  # + all-season
@@ -97,7 +99,7 @@ def test_wardrobe_lists_and_filters(client: TestClient, monkeypatch: pytest.Monk
 def test_wardrobe_text_search(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     tee = add(client, monkeypatch, "Classic White Tee", png((245, 245, 245)))
     coat = add(client, monkeypatch, "Wool Blend Overcoat", png((25, 35, 80)))
-    ids = lambda r: [g["id"] for g in r.json()]
+    ids = lambda r: [g["id"] for g in r.json()]  # noqa: E731
     assert ids(client.get("/garments?q=OVERCOAT")) == [coat["id"]]  # case-insensitive title
     assert ids(client.get("/garments?q=navy")) == [coat["id"]]  # colour
     assert ids(client.get("/garments?q=tee white")) == [tee["id"]]  # every word, any order

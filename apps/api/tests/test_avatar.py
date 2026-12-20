@@ -36,7 +36,7 @@ def test_height_follows_betas_and_shape_is_not_changed() -> None:
     tall, _ = parse(avatar.build_glb(betas, None))
     short, _ = parse(avatar.build_glb([-1.0, 0.0, 0.0, 0.0, 0.0], None))
     assert betas == before
-    top = lambda d: d["accessors"][d["meshes"][0]["primitives"][1]["attributes"]["POSITION"]]["max"][1]
+    top = lambda d: d["accessors"][d["meshes"][0]["primitives"][1]["attributes"]["POSITION"]]["max"][1]  # noqa: E731
     assert top(tall) > top(short)
     assert abs(tall["extras"]["heightM"] - 1.8) < 1e-6
 

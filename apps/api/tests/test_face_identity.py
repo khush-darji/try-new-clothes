@@ -93,7 +93,7 @@ def test_low_score_is_retried_with_composite_then_accepted(
 
     async def fake_composite(_s: str, _r: str) -> str:
         calls.append("composite")
-        return "data:image/png;base64,AAAA"
+        return _data_url(_portrait())
 
     monkeypatch.setattr(tryon, "identity_score", fake_score)
     monkeypatch.setattr(tryon, "face_composite", fake_composite)
@@ -101,7 +101,7 @@ def test_low_score_is_retried_with_composite_then_accepted(
     assert res.status_code == 200, res.text
     body = res.json()
     assert calls == ["composite"]
-    assert body["imageUrl"] == "data:image/png;base64,AAAA"
+    assert "/renders/" in body["imageUrl"]  # stored privately, never a data URL
     assert body["identityScore"] == pytest.approx(0.93)
 
 
@@ -112,7 +112,7 @@ def test_still_low_after_composite_is_rejected_with_clear_message(
         return 0.2
 
     async def comp(_s: str, _r: str) -> str:
-        return "data:image/png;base64,AAAA"
+        return _data_url(_portrait())
 
     monkeypatch.setattr(tryon, "identity_score", low)
     monkeypatch.setattr(tryon, "face_composite", comp)
@@ -168,7 +168,7 @@ def test_try_on_composites_every_render_then_applies_makeup(
 
     async def comp(_s: str, _r: str) -> str:
         order.append("composite")
-        return "data:image/png;base64,AAAA"
+        return _data_url(_portrait())
 
     async def score(*_a: object) -> float:
         order.append("score")
@@ -176,7 +176,7 @@ def test_try_on_composites_every_render_then_applies_makeup(
 
     async def makeup(_u: str) -> str:
         order.append("makeup")
-        return "data:image/png;base64,BBBB"
+        return _data_url(_portrait(shirt=(30, 30, 200)))
 
     monkeypatch.setattr(tryon, "face_composite", comp)
     monkeypatch.setattr(tryon, "identity_score", score)
@@ -191,7 +191,7 @@ def test_try_on_composites_every_render_then_applies_makeup(
         )
         assert res.status_code == 200, res.text
         assert order == ["composite", "score", "makeup"]
-        assert res.json()["imageUrl"] == "data:image/png;base64,BBBB"
+        assert "/renders/" in res.json()["imageUrl"]
         assert res.json()["request"]["makeup"] == "light"
     finally:
         get_settings.cache_clear()

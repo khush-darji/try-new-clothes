@@ -2,7 +2,7 @@
 
 import type { Garment, GarmentCategory, GarmentSeason } from "@tnc/shared";
 import { useCallback, useEffect, useState } from "react";
-import { useApi } from "@/lib/api";
+import { safeImg, useApi } from "@/lib/api";
 
 const CATEGORIES: GarmentCategory[] = ["top", "bottom", "dress", "outerwear", "shoes", "accessory"];
 const SEASONS: GarmentSeason[] = ["summer", "winter", "all"];
@@ -54,7 +54,7 @@ function GarmentCard({ garment, onSaved }: { garment: Garment; onSaved: () => vo
   return (
     <article className="card" aria-label={name}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={garment.imageUrl} alt={name} style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 8 }} />
+      <img src={safeImg(garment.imageUrl)} alt={name} style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 8 }} />
       <h3 style={{ margin: "10px 0 4px" }}>{name}</h3>
       {!editing ? (
         <>

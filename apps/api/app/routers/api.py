@@ -302,6 +302,15 @@ async def delete_photo(
     return Response(status_code=204)
 
 
+@router.get("/renders/{render_id}/image", include_in_schema=False)
+async def get_render_image(render_id: str, session: AsyncSession = Depends(get_session)) -> Response:
+    try:
+        row = await repo.get_render_image_by_link(session, render_id)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, "Unknown render") from e
+    return Response(row.data, media_type=row.content_type, headers={"Cache-Control": "private, max-age=3600"})
+
+
 @router.get("/photos/{photo_id}/image", include_in_schema=False)
 async def get_photo_image(photo_id: str, session: AsyncSession = Depends(get_session)) -> Response:
     try:
@@ -472,35 +481,41 @@ async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: S
     person_url = await _person_url(session, user_id, settings, req.personPhotoId) or garments[0].imageUrl
     await usage.check_limit(session, user_id, "try_on", settings)
     async with usage.track(session, user_id, "try_on", settings):
-        image_url = await tryon.get_provider(settings).render(person_url, garments, req)
-        if repose.pose_params(req.pose) is not None:  # TNC-25: pose changes, the stored body shape never does
-            image_url = await _repose(session, user_id, settings, image_url, req.pose)
-        composited = False
-        if settings.effective_face_composite:  # TNC-21: the real face goes back onto every render
-            fixed = await tryon.face_composite(person_url, image_url)
-            if fixed is not None:
-                image_url, composited = fixed, True
-        score = await tryon.identity_score(person_url, image_url)
-        if score < settings.identity_threshold and not composited:  # one retry: composite the real face back
-            fixed = await tryon.face_composite(person_url, image_url)
-            if fixed is not None:
-                score = await tryon.identity_score(person_url, fixed)
-                image_url = fixed
-        if score < settings.identity_threshold:
-            raise HTTPException(
-                409,
-                "We couldn't keep your face unchanged in this render, so it was discarded. "
-                "Try again, or use a clearer, front-facing photo.",
-            )
-        dev = await tryon.body_deviation(person_url, image_url)  # TNC-26: pose may change, size may not
-        if dev is not None and dev > settings.body_tolerance:
-            raise HTTPException(
-                409,
-                "This render changed your body proportions, so it was discarded. "
-                "Try again, or use a full-length, front-facing photo.",
-            )
-        if req.makeup == "light":  # after compositing and the identity check; colour changes only
-            image_url = await tryon.light_makeup(image_url) or image_url
+        started = time.perf_counter()
+        try:
+            image_url = await tryon.get_provider(settings).render(person_url, garments, req)
+            tryon.latency.record(time.perf_counter() - started)
+            if repose.pose_params(req.pose) is not None:  # TNC-25: pose changes, the stored body shape never does
+                image_url = await _repose(session, user_id, settings, image_url, req.pose)
+            composited = False
+            if settings.effective_face_composite:  # TNC-21: the real face goes back onto every render
+                fixed = await tryon.face_composite(person_url, image_url)
+                if fixed is not None:
+                    image_url, composited = fixed, True
+            score = await tryon.identity_score(person_url, image_url)
+            if score < settings.identity_threshold and not composited:  # one retry: composite the real face back
+                fixed = await tryon.face_composite(person_url, image_url)
+                if fixed is not None:
+                    score = await tryon.identity_score(person_url, fixed)
+                    image_url = fixed
+            if score < settings.identity_threshold:
+                raise HTTPException(
+                    409,
+                    "We couldn't keep your face unchanged in this render, so it was discarded. "
+                    "Try again, or use a clearer, front-facing photo.",
+                )
+            dev = await tryon.body_deviation(person_url, image_url)  # TNC-26: pose may change, size may not
+            if dev is not None and dev > settings.body_tolerance:
+                raise HTTPException(
+                    409,
+                    "This render changed your body proportions, so it was discarded. "
+                    "Try again, or use a full-length, front-facing photo.",
+                )
+            if req.makeup == "light":  # after compositing and the identity check; colour changes only
+                image_url = await tryon.light_makeup(image_url) or image_url
+            image_url = await tryon.store_render(session, user_id, settings, image_url)
+        except tryon.TryOnProviderError as e:
+            raise HTTPException(e.status, str(e)) from e
     return await repo.add_try_on(session, user_id, req, rows, image_url, score)
 
 
@@ -676,7 +691,7 @@ async def _run_export(user_id: uuid.UUID, look_id: str, export_id: uuid.UUID, se
         except HTTPException as e:
             glb = usdz = None
             error = str(e.detail)
-        except Exception:  # noqa: BLE001 - never leak internals (they could hold image data) into the row
+        except Exception:
             glb = usdz = None
             error = "The export could not be built."
         await repo.finish_export(session, export_id, glb, usdz, error)

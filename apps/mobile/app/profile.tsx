@@ -6,7 +6,7 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
 
 type Field = "heightCm" | "chestCm" | "waistCm" | "hipCm";
-const FIELDS: Array<{ key: Field; label: string }> = [
+const FIELDS: { key: Field; label: string }[] = [
   { key: "heightCm", label: "Height (cm)" },
   { key: "chestCm", label: "Chest (cm)" },
   { key: "waistCm", label: "Waist (cm)" },

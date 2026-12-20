@@ -5,10 +5,10 @@ is never touched. Only the hair region is edited; the source face is then compos
 identity check still applies (see ``app.routers.api.hairstyle_preview``).
 
 Backends (``HAIR_BACKEND``):
-  * ``basic``     – Pillow only. Recolours/tones the hair-like pixels in the hair band above the
+  * ``basic``     - Pillow only. Recolours/tones the hair-like pixels in the hair band above the
                     face with a deterministic per-style treatment. A dev stand-in, not a real
                     restyle.
-  * ``generator`` – a hair-editing model (inpainting restricted to the hair mask). Not wired yet:
+  * ``generator`` - a hair-editing model (inpainting restricted to the hair mask). Not wired yet:
                     raises ``HairstyleUnavailable`` until a provider is configured.
 
 Photos are processed in memory only; nothing here logs image bytes or URLs.
