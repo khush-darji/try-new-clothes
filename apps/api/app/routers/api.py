@@ -9,7 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import account, usage
+from app import account, signing, usage
 from app import repositories as repo
 from app.config import Settings, get_settings
 from app.db import tables as t
@@ -85,7 +85,7 @@ async def my_usage(
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> Usage:
     data = await usage.summary(session, user_id, settings)
-    return Usage(tryOn=data["try_on"], suggestions=data["suggestions"])
+    return Usage.model_validate({"tryOn": data["try_on"], "suggestions": data["suggestions"]})
 
 
 @router.get("/admin/usage", response_model=UsageReport)
@@ -98,7 +98,7 @@ async def admin_usage(
     """Calls, failure rate, latency and cost per day across users. Only for ADMIN_USER_IDS."""
     if str(user_id) not in settings.admin_user_ids:
         raise HTTPException(403, "Not allowed")
-    return UsageReport(days=await usage.daily_report(session, days))
+    return UsageReport.model_validate({"days": await usage.daily_report(session, days)})
 
 
 @router.post("/me/photo-consent", response_model=Me)
@@ -232,18 +232,37 @@ async def upload_image(
     except UploadError as e:
         raise HTTPException(e.status, str(e)) from e
     row = await repo.add_upload(session, user_id, content_type, body)
-    return UploadResult(id=str(row.id), imageUrl=_upload_url(settings, str(row.id)))
+    return UploadResult(id=str(row.id), imageUrl=signing.sign_url(_upload_url(settings, str(row.id)), user_id, settings))
+
+
+def _image_response(content_type: str, data: bytes) -> Response:
+    return Response(
+        data,
+        media_type=content_type,
+        headers={
+            "Cache-Control": f"private, max-age={signing.TTL_SECONDS}",
+            "Referrer-Policy": "no-referrer",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/uploads/{upload_id}", include_in_schema=False)
-async def get_upload_image(upload_id: str, session: AsyncSession = Depends(get_session)) -> Response:
+async def get_upload_image(
+    upload_id: str,
+    exp: str | None = None,
+    sig: str | None = None,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Served only with a valid, unexpired signature (TNC-58); <img> tags can't send tokens."""
     try:
         row = await repo.get_upload_by_link(session, upload_id)
     except repo.NotFoundError as e:
         raise HTTPException(404, "Unknown upload") from e
-    return Response(
-        row.data, media_type=row.content_type, headers={"Cache-Control": "private, max-age=3600"}
-    )
+    if not signing.verify("uploads", upload_id, row.user_id, exp, sig, settings):
+        raise HTTPException(403, "This link has expired. Reload to get a fresh one.")
+    return _image_response(row.content_type, row.data)
 
 
 def _upload_url(settings: Settings, upload_id: str) -> str:
@@ -314,12 +333,20 @@ async def get_render_image(render_id: str, session: AsyncSession = Depends(get_s
 
 
 @router.get("/photos/{photo_id}/image", include_in_schema=False)
-async def get_photo_image(photo_id: str, session: AsyncSession = Depends(get_session)) -> Response:
+async def get_photo_image(
+    photo_id: str,
+    exp: str | None = None,
+    sig: str | None = None,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
     try:
         row = await repo.get_person_photo_by_link(session, photo_id)
     except repo.NotFoundError as e:
         raise HTTPException(404, "Unknown photo") from e
-    return Response(row.data, media_type=row.content_type, headers={"Cache-Control": "private, max-age=3600"})
+    if not signing.verify("photos", photo_id, row.user_id, exp, sig, settings):
+        raise HTTPException(403, "This link has expired. Reload to get a fresh one.")
+    return _image_response(row.content_type, row.data)
 
 
 def _photo_url(settings: Settings, photo_id: str) -> str:
@@ -453,11 +480,12 @@ async def hairstyle_preview(
 
 async def _person_url(session: AsyncSession, user_id: uuid.UUID, settings: Settings, photo_id: str) -> str | None:
     """The user's chosen photo, else their default one, else None (a garment photo stands in until they add one)."""
+    row: t.PersonPhoto | None
     try:
         row = await repo.get_person_photo(session, user_id, photo_id)
     except repo.NotFoundError:
         row = await repo.default_person_photo(session, user_id)
-    return _photo_url(settings, str(row.id)) if row else None
+    return signing.sign_url(_photo_url(settings, str(row.id)), user_id, settings) if row else None
 
 
 async def _repose(session: AsyncSession, user_id: uuid.UUID, settings: Settings, image_url: str, pose: str) -> str:
