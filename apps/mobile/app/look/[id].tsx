@@ -15,6 +15,7 @@ function Look() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [detail, setDetail] = useState<LookDetail | null>(null);
   const [name, setName] = useState("");
+  const [note, setNote] = useState("");
   const [pose, setPose] = useState<Pose>("original");
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,6 +25,7 @@ function Look() {
   const show = (d: LookDetail) => {
     setDetail(d);
     setName(d.look.name);
+    setNote(d.look.note ?? "");
   };
   useEffect(() => {
     api.getLook(id).then(show).catch((e: unknown) => setStatus(String(e)));
@@ -73,6 +75,19 @@ function Look() {
     try {
       show(await fn());
       setStatus(done);
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // TNC-74: copy this look (private, no exports) and open the copy.
+  async function duplicate() {
+    setBusy(true);
+    try {
+      const copy = await api.duplicateLook(id);
+      router.replace(`/look/${copy.id}`);
     } catch (e) {
       setStatus(e instanceof Error ? e.message : String(e));
     } finally {
@@ -139,6 +154,15 @@ function Look() {
       <Text style={styles.muted}>{POSE_BODY_NOTE}</Text>
       <Button title="Re-render" disabled={busy} onPress={() => act(() => api.rerenderLook(id, pose), "New render added")} />
 
+      <Button title={detail.look.favourite ? "★ Favourite" : "☆ Favourite"} disabled={busy} testID="favourite-look"
+        accessibilityLabel={detail.look.favourite ? "Unfavourite look" : "Favourite look"}
+        onPress={() => act(() => api.updateLook(id, { favourite: !detail.look.favourite }), detail.look.favourite ? "Removed from favourites" : "Added to favourites")} />
+
+      <Text style={styles.section}>My note</Text>
+      <Text style={styles.muted}>Only you can see this. It is never on the shared link.</Text>
+      <TextInput style={styles.input} value={note} onChangeText={setNote} multiline maxLength={500} testID="look-note" accessibilityLabel="Look note" />
+      <Button title="Save note" disabled={busy} testID="save-look-note" onPress={() => act(() => api.updateLook(id, { note }), "Note saved")} />
+
       <Text style={styles.section}>3D and AR</Text>
       <Text style={styles.muted}>See this look as a 3D model of you, placed in your room. Links are private and expire.</Text>
       <Button title="View in AR" disabled={busy} onPress={viewInAr} testID="view-in-ar" />
@@ -158,6 +182,9 @@ function Look() {
         </>
       )}
 
+      <View style={{ marginTop: 16 }}>
+        <Button title="Duplicate look" disabled={busy} onPress={duplicate} testID="duplicate-look" />
+      </View>
       <View style={{ marginTop: 16 }}>
         <Button title="Delete look" color="#9b1c1c" onPress={confirmDelete} />
       </View>

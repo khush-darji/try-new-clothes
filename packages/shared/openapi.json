@@ -468,6 +468,19 @@
       "GarmentUpdate": {
         "description": "User corrections to detected values (TNC-18). Only provided fields change.",
         "properties": {
+          "brand": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
           "category": {
             "anyOf": [
               {
@@ -741,6 +754,17 @@
       "LookUpdate": {
         "description": "Rename a look or set its occasion. Only provided fields change.",
         "properties": {
+          "favourite": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favourite"
+          },
           "name": {
             "anyOf": [
               {
@@ -753,6 +777,18 @@
               }
             ],
             "title": "Name"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "occasion": {
             "anyOf": [
@@ -775,6 +811,42 @@
           }
         },
         "title": "LookUpdate",
+        "type": "object"
+      },
+      "LooksSummary": {
+        "description": "TNC-78: how big my saved-looks collection is.",
+        "properties": {
+          "byOccasion": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Byoccasion",
+            "type": "object"
+          },
+          "bySeason": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Byseason",
+            "type": "object"
+          },
+          "favourites": {
+            "title": "Favourites",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "favourites",
+          "bySeason",
+          "byOccasion"
+        ],
+        "title": "LooksSummary",
         "type": "object"
       },
       "Me": {
@@ -1043,6 +1115,11 @@
               }
             ]
           },
+          "favourite": {
+            "default": false,
+            "title": "Favourite",
+            "type": "boolean"
+          },
           "garmentIds": {
             "items": {
               "type": "string"
@@ -1059,6 +1136,17 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "occasion": {
             "anyOf": [
@@ -1126,7 +1214,9 @@
           "id",
           "createdAt",
           "thumbnailUrl",
-          "season"
+          "season",
+          "favourite",
+          "note"
         ],
         "title": "SavedLook",
         "type": "object"
@@ -1989,6 +2079,33 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "WardrobeSummary": {
+        "description": "TNC-71: how big my wardrobe is.",
+        "properties": {
+          "byCategory": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Bycategory",
+            "type": "object"
+          },
+          "favourites": {
+            "title": "Favourites",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "favourites",
+          "byCategory"
+        ],
+        "title": "WardrobeSummary",
+        "type": "object"
       }
     }
   },
@@ -2043,7 +2160,7 @@
     },
     "/garments": {
       "get": {
-        "description": "My wardrobe, newest first. `season=summer` also includes all-season garments.\n\n`q` is a case-insensitive search: every word must match the title, brand, category or a colour.",
+        "description": "My wardrobe, newest first by default (`sort`: newest, oldest, name or brand A-Z, blanks last). `season=summer` also includes all-season garments.\n\n`q` is a case-insensitive search: every word must match the title, brand, category or a colour.",
         "operationId": "list_garments_garments_get",
         "parameters": [
           {
@@ -2140,6 +2257,22 @@
               ],
               "title": "Favourite"
             }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "newest",
+              "enum": [
+                "newest",
+                "oldest",
+                "name",
+                "brand"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2213,6 +2346,25 @@
           }
         },
         "summary": "Create Garment"
+      }
+    },
+    "/garments/summary": {
+      "get": {
+        "description": "TNC-71: total pieces, favourites and a count per category (only categories I own).",
+        "operationId": "wardrobe_summary_garments_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WardrobeSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Wardrobe Summary"
       }
     },
     "/garments/{garment_id}": {
@@ -2359,6 +2511,7 @@
     },
     "/looks": {
       "get": {
+        "description": "`q` is a case-insensitive search: every word must match the look name or private note. `sort`: newest (default), oldest or name A-Z.",
         "operationId": "list_looks_looks_get",
         "parameters": [
           {
@@ -2404,6 +2557,54 @@
                 }
               ],
               "title": "Occasion"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "newest",
+              "enum": [
+                "newest",
+                "oldest",
+                "name"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "favourite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Favourite"
             }
           }
         ],
@@ -2470,6 +2671,25 @@
           }
         },
         "summary": "Save Look"
+      }
+    },
+    "/looks/summary": {
+      "get": {
+        "description": "TNC-78: total saved looks, favourites and a count per season (only seasons I have looks for).",
+        "operationId": "looks_summary_looks_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LooksSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Looks Summary"
       }
     },
     "/looks/{look_id}": {
@@ -2620,6 +2840,46 @@
           }
         },
         "summary": "Get Look Avatar"
+      }
+    },
+    "/looks/{look_id}/duplicate": {
+      "post": {
+        "description": "Copy one of my looks as \"<name> (copy)\". The copy is private (not shared) and has no exports.",
+        "operationId": "duplicate_look_looks__look_id__duplicate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "look_id",
+            "required": true,
+            "schema": {
+              "title": "Look Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedLook"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Duplicate Look"
       }
     },
     "/looks/{look_id}/export": {

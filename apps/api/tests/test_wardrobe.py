@@ -132,6 +132,44 @@ def test_favourite_garments_toggle_and_filter(client: TestClient, monkeypatch: p
     assert client.get("/garments?favourite=true").json() == []
 
 
+def test_wardrobe_summary(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert client.get("/garments/summary").json() == {"total": 0, "favourites": 0, "byCategory": {}}
+    add(client, monkeypatch, "Classic White Tee", png((245, 245, 245)))
+    b = add(client, monkeypatch, "Slim Fit Jeans", png((20, 30, 80)))
+    add(client, monkeypatch, "Plain Tee", png((120, 30, 30)))
+    client.patch(f"/garments/{b['id']}", json={"favourite": True})
+    assert client.get("/garments/summary").json() == {"total": 3, "favourites": 1, "byCategory": {"top": 2, "bottom": 1}}
+    client.delete(f"/garments/{b['id']}")
+    assert client.get("/garments/summary").json() == {"total": 2, "favourites": 0, "byCategory": {"top": 2}}
+
+
+def test_sort_wardrobe(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    a = add(client, monkeypatch, "banana Tee", png((245, 245, 245)))
+    b = add(client, monkeypatch, "Apple Chinos", png((20, 30, 80)))
+    c = add(client, monkeypatch, "cherry Coat", png((120, 30, 30)))
+    for g, brand in ((a, "Zed"), (b, "alpha")):
+        client.patch(f"/garments/{g['id']}", json={"brand": brand})
+    ids = lambda qs="": [g["id"] for g in client.get(f"/garments{qs}").json()]
+    assert ids() == ids("?sort=newest") == [c["id"], b["id"], a["id"]]
+    assert ids("?sort=oldest") == [a["id"], b["id"], c["id"]]
+    assert ids("?sort=name") == [b["id"], a["id"], c["id"]]  # case-insensitive
+    assert ids("?sort=brand") == [b["id"], a["id"], c["id"]]  # alpha < Zed, no brand last
+    assert ids("?sort=name&q=tee") == [a["id"]]  # composes with filters
+    assert client.get("/garments?sort=bogus").status_code == 422
+
+
+def test_rename_garment_and_set_brand(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    g = add(client, monkeypatch, "Classic White Tee", png((245, 245, 245)))
+    r = client.patch(f"/garments/{g['id']}", json={"title": "  Linen Shirt ", "brand": "Northline"})
+    assert r.status_code == 200
+    assert r.json()["title"] == "Linen Shirt" and r.json()["brand"] == "Northline"
+    assert [x["id"] for x in client.get("/garments?q=northline linen").json()] == [g["id"]]
+    assert client.get("/garments?q=classic").json() == []
+    for bad in ({"title": "   "}, {"brand": ""}, {"brand": " "}, {"brand": "x" * 121}):
+        assert client.patch(f"/garments/{g['id']}", json=bad).status_code == 422
+    assert client.patch(f"/garments/{g['id']}", json={"season": "winter"}).json()["brand"] == "Northline"  # untouched
+
+
 def test_delete_garment_removes_it_and_its_upload_but_keeps_looks(client: TestClient) -> None:
     from tests.conftest import sql
 

@@ -221,6 +221,8 @@ class SavedLook(Base):
     occasion: Mapped[str | None] = mapped_column(Text)
     # TNC-36: unguessable token of the revocable public link; NULL = not shared (the default).
     share_token: Mapped[str | None] = mapped_column(Text)
+    favourite: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))  # TNC-75
+    note: Mapped[str | None] = mapped_column(Text)  # TNC-76: private note, never on the shared link
     # Suggestion items the user kept (shape: packages/shared SuggestionItem[]).
     suggestions: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")

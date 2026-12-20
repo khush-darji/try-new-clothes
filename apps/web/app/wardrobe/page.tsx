@@ -1,10 +1,16 @@
 "use client";
 
-import type { Garment, GarmentCategory, GarmentSeason } from "@tnc/shared";
+import type { Garment, GarmentCategory, GarmentSeason, GarmentSort, GarmentUpdate, WardrobeSummary } from "@tnc/shared";
 import { useCallback, useEffect, useState } from "react";
 import { useApi } from "@/lib/api";
 
 const CATEGORIES: GarmentCategory[] = ["top", "bottom", "dress", "outerwear", "shoes", "accessory"];
+const SORTS: { value: GarmentSort; label: string }[] = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "name", label: "Name A–Z" },
+  { value: "brand", label: "Brand A–Z" },
+];
 const SEASONS: GarmentSeason[] = ["summer", "winter", "all"];
 const COLORS = ["black", "white", "grey", "navy", "blue", "light blue", "red", "pink", "green", "olive", "yellow",
   "orange", "brown", "beige", "purple"];
@@ -12,6 +18,8 @@ const COLORS = ["black", "white", "grey", "navy", "blue", "light blue", "red", "
 function GarmentCard({ garment, onSaved }: { garment: Garment; onSaved: () => void }) {
   const api = useApi();
   const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(garment.title ?? "");
+  const [brand, setBrand] = useState(garment.brand ?? "");
   const [category, setCategory] = useState(garment.category);
   const [season, setSeason] = useState(garment.season);
   const [colors, setColors] = useState(garment.colors.join(", "));
@@ -43,7 +51,10 @@ function GarmentCard({ garment, onSaved }: { garment: Garment; onSaved: () => vo
     setError(null);
     try {
       const list = colors.split(",").map((c) => c.trim().toLowerCase()).filter(Boolean).slice(0, 3);
-      await api.updateGarment(garment.id, { category, season, colors: list });
+      const change: GarmentUpdate = { category, season, colors: list };
+      if (title.trim()) change.title = title.trim();
+      if (brand.trim()) change.brand = brand.trim();
+      await api.updateGarment(garment.id, change);
       onSaved();
       setEditing(false);
     } catch (e) {
@@ -88,6 +99,10 @@ function GarmentCard({ garment, onSaved }: { garment: Garment; onSaved: () => vo
         </>
       ) : (
         <>
+          <label htmlFor={`name-${garment.id}`}>Name</label>
+          <input id={`name-${garment.id}`} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+          <label htmlFor={`brand-${garment.id}`}>Brand</label>
+          <input id={`brand-${garment.id}`} value={brand} maxLength={120} onChange={(e) => setBrand(e.target.value)} />
           <label htmlFor={`cat-${garment.id}`}>Category</label>
           <select id={`cat-${garment.id}`} value={category} onChange={(e) => setCategory(e.target.value as GarmentCategory)}>
             {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -170,21 +185,43 @@ export default function WardrobePage() {
   const [color, setColor] = useState("");
   const [search, setSearch] = useState("");
   const [favouritesOnly, setFavouritesOnly] = useState(false);
+  const [sort, setSort] = useState<GarmentSort>("newest");
   const [garments, setGarments] = useState<Garment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<WardrobeSummary | null>(null);
 
   const load = useCallback(() => {
+    api.wardrobeSummary().then(setSummary).catch(() => setSummary(null));
     api
-      .listGarments({ category: category || undefined, season: season || undefined, color: color || undefined, q: search.trim() || undefined, favourite: favouritesOnly || undefined })
+      .listGarments({ category: category || undefined, season: season || undefined, color: color || undefined, q: search.trim() || undefined, favourite: favouritesOnly || undefined, sort })
       .then(setGarments)
       .catch((e: unknown) => setError(String(e)));
-  }, [api, category, season, color, search, favouritesOnly]);
+  }, [api, category, season, color, search, favouritesOnly, sort]);
   useEffect(load, [load]);
+
+  const filtered = Boolean(category || season || color || search.trim() || favouritesOnly);
+  const clearFilters = () => {
+    setCategory("");
+    setSeason("");
+    setColor("");
+    setSearch("");
+    setFavouritesOnly(false);
+  };
 
   return (
     <>
       <h1>My wardrobe</h1>
       <p className="muted">Category, season and colours are detected automatically. Correct them anytime.</p>
+      {summary && (
+        <p data-testid="wardrobe-summary">
+          {summary.total} {summary.total === 1 ? "piece" : "pieces"} · {summary.favourites} {summary.favourites === 1 ? "favourite" : "favourites"}
+          {summary.total > 0 && (
+            <span className="muted">
+              {" "}({CATEGORIES.filter((c) => summary.byCategory[c]).map((c) => `${summary.byCategory[c]} ${c}`).join(", ")})
+            </span>
+          )}
+        </p>
+      )}
       <AddGarmentPhoto onAdded={load} />
       <div style={{ marginBottom: 16 }}>
         <label htmlFor="f-search">Search wardrobe</label>
@@ -218,12 +255,26 @@ export default function WardrobePage() {
             {COLORS.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
+        <div>
+          <label htmlFor="f-sort">Sort</label>
+          <select id="f-sort" value={sort} onChange={(e) => setSort(e.target.value as GarmentSort)}>
+            {SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </div>
       </div>
       {error && <p className="muted">Could not load your wardrobe: {error}</p>}
+      {filtered && (
+        <button type="button" className="btn" onClick={clearFilters} style={{ marginBottom: 12 }}>Clear filters</button>
+      )}
+      {filtered && garments && summary && (
+        <p className="muted" data-testid="wardrobe-result-count" role="status">
+          Showing {garments.length} of {summary.total} {summary.total === 1 ? "piece" : "pieces"}
+        </p>
+      )}
       {garments?.length === 0 && <p className="muted">No garments match. Add a photo above, or a product link on the Try on page.</p>}
       <div className="grid">
         {garments?.map((g) => (
-          <GarmentCard key={`${g.id}-${g.category}-${g.season}-${g.colors.join()}-${g.favourite}`} garment={g} onSaved={load} />
+          <GarmentCard key={`${g.id}-${g.category}-${g.season}-${g.colors.join()}-${g.favourite}-${g.title}-${g.brand}`} garment={g} onSaved={load} />
         ))}
       </div>
     </>

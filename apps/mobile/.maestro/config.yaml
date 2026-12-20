@@ -12,6 +12,10 @@ executionOrder:
     - profile-flow
     - wardrobe-flow
     - look-detail-flow
+    - looks-search-flow
+    - look-duplicate-flow
+    - look-favourite-flow
+    - look-note-flow
     - shared-link-flow
     - wardrobe-suggestions-flow
     - product-links-flow
