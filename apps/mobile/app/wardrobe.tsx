@@ -1,11 +1,17 @@
-import type { Garment, GarmentCategory, GarmentSeason } from "@tnc/shared";
+import type { Garment, GarmentCategory, GarmentSeason, GarmentSort, GarmentUpdate, WardrobeSummary } from "@tnc/shared";
 import { useCallback, useEffect, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
-import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
 
 const CATEGORIES: GarmentCategory[] = ["top", "bottom", "dress", "outerwear", "shoes", "accessory"];
+const SORTS: { value: GarmentSort; label: string }[] = [
+  { value: "newest", label: "newest" },
+  { value: "oldest", label: "oldest" },
+  { value: "name", label: "name A–Z" },
+  { value: "brand", label: "brand A–Z" },
+];
 const SEASONS: GarmentSeason[] = ["summer", "winter", "all"];
 
 function Chip({ label, active, onPress, testID }: { label: string; active: boolean; onPress: () => void; testID?: string }) {
@@ -20,6 +26,37 @@ function Chip({ label, active, onPress, testID }: { label: string; active: boole
 function GarmentRow({ garment, onChanged }: { garment: Garment; onChanged: () => void }) {
   const api = useApi();
   const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [title, setTitle] = useState(garment.title ?? "");
+  const [brand, setBrand] = useState(garment.brand ?? "");
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const remove = async () => {
+    try {
+      await api.deleteGarment(garment.id);
+      onChanged();
+    } catch (e) {
+      setRemoveError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const toggleFavourite = async () => {
+    try {
+      await api.updateGarment(garment.id, { favourite: !garment.favourite });
+      onChanged();
+    } catch (e) {
+      setRemoveError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const saveNames = async () => {
+    try {
+      const change: GarmentUpdate = {};
+      if (title.trim()) change.title = title.trim();
+      if (brand.trim()) change.brand = brand.trim();
+      await api.updateGarment(garment.id, change);
+      onChanged();
+    } catch (e) {
+      setRemoveError(e instanceof Error ? e.message : String(e));
+    }
+  };
   const update = async (change: { category?: GarmentCategory; season?: GarmentSeason }) => {
     await api.updateGarment(garment.id, change);
     onChanged();
@@ -34,13 +71,37 @@ function GarmentRow({ garment, onChanged }: { garment: Garment; onChanged: () =>
             {garment.category} · {garment.season === "all" ? "all seasons" : garment.season}
           </Text>
           <Text style={styles.muted}>{garment.colors.join(", ") || "no colours detected"}</Text>
+          <Pressable onPress={() => void toggleFavourite()} accessibilityRole="button" testID="favourite-garment"
+            accessibilityState={{ selected: garment.favourite }}>
+            <Text style={styles.link}>{garment.favourite ? "★ Favourite" : "☆ Favourite"}</Text>
+          </Pressable>
           <Pressable onPress={() => setEditing(!editing)} accessibilityRole="button">
             <Text style={styles.link}>{editing ? "Done" : "Correct details"}</Text>
           </Pressable>
+          {!confirming ? (
+            <Pressable onPress={() => setConfirming(true)} accessibilityRole="button" testID="remove-garment">
+              <Text style={styles.link}>Remove</Text>
+            </Pressable>
+          ) : (
+            <View style={styles.chips}>
+              <Chip label="Yes, remove" active={false} onPress={() => void remove()} testID="confirm-remove-garment" />
+              <Chip label="Keep" active={false} onPress={() => setConfirming(false)} testID="keep-garment" />
+            </View>
+          )}
+          {removeError && <Text accessibilityRole="alert" style={{ color: "#b4532a" }}>{removeError}</Text>}
         </View>
       </View>
       {editing && (
         <View style={{ gap: 6, marginTop: 8 }}>
+          <Text style={styles.muted}>Name</Text>
+          <TextInput value={title} onChangeText={setTitle} maxLength={200} testID="edit-name" style={styles.input}
+            returnKeyType="done" onSubmitEditing={() => void saveNames()} />
+          <Text style={styles.muted}>Brand</Text>
+          <TextInput value={brand} onChangeText={setBrand} maxLength={120} testID="edit-brand" style={styles.input}
+            returnKeyType="done" onSubmitEditing={() => void saveNames()} />
+          <Pressable onPress={() => void saveNames()} accessibilityRole="button" testID="save-names">
+            <Text style={styles.link}>Save name and brand</Text>
+          </Pressable>
           <Text style={styles.muted}>Category</Text>
           <View style={styles.chips}>
             {CATEGORIES.map((c) => (
@@ -117,12 +178,18 @@ function AddGarmentPhoto({ onAdded }: { onAdded: () => void }) {
 function Wardrobe() {
   const api = useApi();
   const [category, setCategory] = useState<GarmentCategory | null>(null);
+  const [search, setSearch] = useState("");
+  const [favouritesOnly, setFavouritesOnly] = useState(false);
+  const [sort, setSort] = useState<GarmentSort>("newest");
   const [garments, setGarments] = useState<Garment[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<WardrobeSummary | null>(null);
   const load = useCallback(() => {
-    api.listGarments({ category: category ?? undefined }).then(setGarments).catch((e: unknown) => setError(String(e)));
-  }, [api, category]);
+    api.wardrobeSummary().then(setSummary).catch(() => setSummary(null));
+    api.listGarments({ category: category ?? undefined, q: search.trim() || undefined, favourite: favouritesOnly || undefined, sort }).then(setGarments).catch((e: unknown) => setError(String(e)));
+  }, [api, category, search, favouritesOnly, sort]);
   useEffect(load, [load]);
+  const filtered = category !== null || search.trim() !== "" || favouritesOnly;
 
   return (
     <FlatList
@@ -131,16 +198,50 @@ function Wardrobe() {
       keyExtractor={(g) => g.id}
       ListHeaderComponent={
         <View>
+          {summary && (
+            <Text testID="wardrobe-summary" style={styles.muted}>
+              {summary.total} {summary.total === 1 ? "piece" : "pieces"} · {summary.favourites} {summary.favourites === 1 ? "favourite" : "favourites"}
+            </Text>
+          )}
           <AddGarmentPhoto onAdded={load} />
+          <TextInput
+            style={styles.search}
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search wardrobe"
+            accessibilityLabel="Search wardrobe"
+            testID="wardrobe-search"
+            maxLength={60}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+          />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             <Chip label="all" active={category === null} onPress={() => setCategory(null)} testID="filter-all" />
+            <Chip label="favourites" active={favouritesOnly} onPress={() => setFavouritesOnly(!favouritesOnly)} testID="filter-favourites" />
             {CATEGORIES.map((c) => (
               <Chip key={c} label={c} active={category === c} onPress={() => setCategory(c)} testID={`filter-${c}`} />
             ))}
           </ScrollView>
+          {filtered && summary && (
+            <Text testID="wardrobe-result-count" style={styles.muted}>
+              Showing {garments.length} of {summary.total} {summary.total === 1 ? "piece" : "pieces"}
+            </Text>
+          )}
+          {filtered && (
+            <Pressable onPress={() => { setCategory(null); setSearch(""); setFavouritesOnly(false); }} testID="wardrobe-clear-filters"
+              accessibilityRole="button" accessibilityLabel="Clear filters" style={[styles.chip, { alignSelf: "flex-start" }]}>
+              <Text>Clear filters</Text>
+            </Pressable>
+          )}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel="Sort wardrobe">
+            {SORTS.map((o) => (
+              <Chip key={o.value} label={o.label} active={sort === o.value} onPress={() => setSort(o.value)} testID={`sort-${o.value}`} />
+            ))}
+          </ScrollView>
         </View>
       }
-      ListEmptyComponent={<Text style={styles.muted}>{error ?? "No garments yet. Add a photo above, or a product link on Try on."}</Text>}
+      ListEmptyComponent={<Text style={styles.muted}>{error ?? (search.trim() || category !== null || favouritesOnly ? "No garments match your search." : "No garments yet. Add a photo above, or a product link on Try on.")}</Text>}
       renderItem={({ item }) => <GarmentRow garment={item} onChanged={load} />}
     />
   );
@@ -160,6 +261,8 @@ const styles = StyleSheet.create({
   title: { fontWeight: "600", fontSize: 16 },
   muted: { color: "#6d675f" },
   link: { color: "#b4532a", fontWeight: "600", paddingVertical: 4 },
+  input: { borderWidth: 1, borderColor: "#e7e2da", borderRadius: 8, padding: 8, fontSize: 16 },
+  search: { borderWidth: 1, borderColor: "#e7e2da", borderRadius: 8, padding: 10, marginBottom: 10, fontSize: 16 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { borderWidth: 1, borderColor: "#e7e2da", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   chipActive: { backgroundColor: "#b4532a", borderColor: "#b4532a" },

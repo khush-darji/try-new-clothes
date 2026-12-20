@@ -7,6 +7,7 @@ from typing import Any
 
 from sqlalchemy import (
     REAL,
+    Boolean,
     CheckConstraint,
     DateTime,
     Float,
@@ -177,6 +178,7 @@ class Garment(Base):
     price_currency: Mapped[str | None] = mapped_column(String(3))
     colors: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default=text("'{}'"))
     season: Mapped[str] = mapped_column(Text, nullable=False, server_default="all")
+    favourite: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))  # TNC-68
     created_at: Mapped[datetime] = _created()
 
 
@@ -236,6 +238,8 @@ class SavedLook(Base):
     occasion: Mapped[str | None] = mapped_column(Text)
     # TNC-36: unguessable token of the revocable public link; NULL = not shared (the default).
     share_token: Mapped[str | None] = mapped_column(Text)
+    favourite: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))  # TNC-75
+    note: Mapped[str | None] = mapped_column(Text)  # TNC-76: private note, never on the shared link
     # Suggestion items the user kept (shape: packages/shared SuggestionItem[]).
     suggestions: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
@@ -299,6 +303,10 @@ class LookExport(Base):
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="pending")
     glb_url: Mapped[str | None] = mapped_column(Text)
     usdz_url: Mapped[str | None] = mapped_column(Text)
+    # TNC-39: the export bytes live here (private, never a public URL) and go with the look / the account.
+    glb_data: Mapped[bytes | None] = mapped_column(LargeBinary)
+    usdz_data: Mapped[bytes | None] = mapped_column(LargeBinary)
+    error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _created()
 
 

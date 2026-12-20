@@ -214,6 +214,78 @@
         "title": "BodyShape",
         "type": "object"
       },
+      "ExportVersion": {
+        "description": "One AR/VR export of a look (TNC-39). The URLs are short-lived signed links, set once ready.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expiresat"
+          },
+          "glbUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Glburl"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "ready",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "usdzUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usdzurl"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "status",
+          "glbUrl",
+          "usdzUrl",
+          "expiresAt",
+          "error"
+        ],
+        "title": "ExportVersion",
+        "type": "object"
+      },
       "Garment": {
         "properties": {
           "brand": {
@@ -247,6 +319,11 @@
             },
             "title": "Colors",
             "type": "array"
+          },
+          "favourite": {
+            "default": false,
+            "title": "Favourite",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -320,7 +397,8 @@
           "productUrl",
           "brand",
           "price",
-          "colors"
+          "colors",
+          "favourite"
         ],
         "title": "Garment",
         "type": "object"
@@ -390,6 +468,19 @@
       "GarmentUpdate": {
         "description": "User corrections to detected values (TNC-18). Only provided fields change.",
         "properties": {
+          "brand": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
           "category": {
             "anyOf": [
               {
@@ -423,6 +514,17 @@
               }
             ],
             "title": "Colors"
+          },
+          "favourite": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favourite"
           },
           "season": {
             "anyOf": [
@@ -468,6 +570,57 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HairstylePreview": {
+        "properties": {
+          "hairstyle": {
+            "title": "Hairstyle",
+            "type": "string"
+          },
+          "identityScore": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Identityscore",
+            "type": "number"
+          },
+          "imageUrl": {
+            "title": "Imageurl",
+            "type": "string"
+          },
+          "originalImageUrl": {
+            "title": "Originalimageurl",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hairstyle",
+          "imageUrl",
+          "originalImageUrl",
+          "identityScore"
+        ],
+        "title": "HairstylePreview",
+        "type": "object"
+      },
+      "HairstylePreviewRequest": {
+        "description": "TNC-32: preview a suggested hairstyle on my photo. Only the hair changes; the face stays.",
+        "properties": {
+          "hairstyle": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Hairstyle",
+            "type": "string"
+          },
+          "personPhotoId": {
+            "title": "Personphotoid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "personPhotoId",
+          "hairstyle"
+        ],
+        "title": "HairstylePreviewRequest",
         "type": "object"
       },
       "Link": {
@@ -601,6 +754,17 @@
       "LookUpdate": {
         "description": "Rename a look or set its occasion. Only provided fields change.",
         "properties": {
+          "favourite": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favourite"
+          },
           "name": {
             "anyOf": [
               {
@@ -613,6 +777,18 @@
               }
             ],
             "title": "Name"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "occasion": {
             "anyOf": [
@@ -635,6 +811,42 @@
           }
         },
         "title": "LookUpdate",
+        "type": "object"
+      },
+      "LooksSummary": {
+        "description": "TNC-78: how big my saved-looks collection is.",
+        "properties": {
+          "byOccasion": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Byoccasion",
+            "type": "object"
+          },
+          "bySeason": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Byseason",
+            "type": "object"
+          },
+          "favourites": {
+            "title": "Favourites",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "favourites",
+          "bySeason",
+          "byOccasion"
+        ],
+        "title": "LooksSummary",
         "type": "object"
       },
       "Me": {
@@ -903,6 +1115,11 @@
               }
             ]
           },
+          "favourite": {
+            "default": false,
+            "title": "Favourite",
+            "type": "boolean"
+          },
           "garmentIds": {
             "items": {
               "type": "string"
@@ -919,6 +1136,17 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "occasion": {
             "anyOf": [
@@ -986,7 +1214,9 @@
           "id",
           "createdAt",
           "thumbnailUrl",
-          "season"
+          "season",
+          "favourite",
+          "note"
         ],
         "title": "SavedLook",
         "type": "object"
@@ -1854,6 +2084,33 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "WardrobeSummary": {
+        "description": "TNC-71: how big my wardrobe is.",
+        "properties": {
+          "byCategory": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Bycategory",
+            "type": "object"
+          },
+          "favourites": {
+            "title": "Favourites",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "favourites",
+          "byCategory"
+        ],
+        "title": "WardrobeSummary",
+        "type": "object"
       }
     }
   },
@@ -1908,7 +2165,7 @@
     },
     "/garments": {
       "get": {
-        "description": "My wardrobe, newest first. `season=summer` also includes all-season garments.",
+        "description": "My wardrobe, newest first by default (`sort`: newest, oldest, name or brand A-Z, blanks last). `season=summer` also includes all-season garments.\n\n`q` is a case-insensitive search: every word must match the title, brand, category or a colour.",
         "operationId": "list_garments_garments_get",
         "parameters": [
           {
@@ -1971,6 +2228,55 @@
                 }
               ],
               "title": "Color"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "favourite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Favourite"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "newest",
+              "enum": [
+                "newest",
+                "oldest",
+                "name",
+                "brand"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           }
         ],
@@ -2047,7 +2353,57 @@
         "summary": "Create Garment"
       }
     },
+    "/garments/summary": {
+      "get": {
+        "description": "TNC-71: total pieces, favourites and a count per category (only categories I own).",
+        "operationId": "wardrobe_summary_garments_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WardrobeSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Wardrobe Summary"
+      }
+    },
     "/garments/{garment_id}": {
+      "delete": {
+        "description": "Remove a garment and its stored images; saved looks that used it keep existing.",
+        "operationId": "delete_garment_garments__garment_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "garment_id",
+            "required": true,
+            "schema": {
+              "title": "Garment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Garment"
+      },
       "patch": {
         "description": "Correct detected category, season, colours or title.",
         "operationId": "update_garment_garments__garment_id__patch",
@@ -2097,6 +2453,45 @@
         "summary": "Update Garment"
       }
     },
+    "/hairstyle-preview": {
+      "post": {
+        "description": "Preview a hairstyle on my photo: hair region only, then the real face is restored and re-checked.",
+        "operationId": "hairstyle_preview_hairstyle_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HairstylePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HairstylePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hairstyle Preview"
+      }
+    },
     "/health": {
       "get": {
         "operationId": "health_health_get",
@@ -2121,6 +2516,7 @@
     },
     "/looks": {
       "get": {
+        "description": "`q` is a case-insensitive search: every word must match the look name or private note. `sort`: newest (default), oldest or name A-Z.",
         "operationId": "list_looks_looks_get",
         "parameters": [
           {
@@ -2166,6 +2562,54 @@
                 }
               ],
               "title": "Occasion"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "newest",
+              "enum": [
+                "newest",
+                "oldest",
+                "name"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "favourite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Favourite"
             }
           }
         ],
@@ -2232,6 +2676,25 @@
           }
         },
         "summary": "Save Look"
+      }
+    },
+    "/looks/summary": {
+      "get": {
+        "description": "TNC-78: total saved looks, favourites and a count per season (only seasons I have looks for).",
+        "operationId": "looks_summary_looks_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LooksSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Looks Summary"
       }
     },
     "/looks/{look_id}": {
@@ -2349,6 +2812,281 @@
           }
         },
         "summary": "Update Look"
+      }
+    },
+    "/looks/{look_id}/avatar.glb": {
+      "get": {
+        "description": "My avatar wearing this look (GLB): garment templates draped in layer order on my locked body shape.\n\nBuilt on demand and never stored. Accessories have no 3D template yet and are left out.",
+        "operationId": "get_look_avatar_looks__look_id__avatar_glb_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "look_id",
+            "required": true,
+            "schema": {
+              "title": "Look Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Look Avatar"
+      }
+    },
+    "/looks/{look_id}/duplicate": {
+      "post": {
+        "description": "Copy one of my looks as \"<name> (copy)\". The copy is private (not shared) and has no exports.",
+        "operationId": "duplicate_look_looks__look_id__duplicate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "look_id",
+            "required": true,
+            "schema": {
+              "title": "Look Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedLook"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Duplicate Look"
+      }
+    },
+    "/looks/{look_id}/export": {
+      "get": {
+        "operationId": "list_look_exports_looks__look_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "look_id",
+            "required": true,
+            "schema": {
+              "title": "Look Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExportVersion"
+                  },
+                  "title": "Response List Look Exports Looks  Look Id  Export Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Look Exports"
+      },
+      "post": {
+        "description": "Queue an AR/VR export (GLB + USDZ) as a new version. Poll ``GET /looks/{id}/export/v{n}``.",
+        "operationId": "start_look_export_looks__look_id__export_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "look_id",
+            "required": true,
+            "schema": {
+              "title": "Look Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportVersion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Look Export"
+      }
+    },
+    "/looks/{look_id}/export/v{version}": {
+      "get": {
+        "operationId": "get_look_export_looks__look_id__export_v_version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "look_id",
+            "required": true,
+            "schema": {
+              "title": "Look Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportVersion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Look Export"
+      }
+    },
+    "/looks/{look_id}/export/v{version}.{fmt}": {
+      "get": {
+        "description": "Signed, short-lived download. The signature is the only credential (so AR viewers can fetch it).",
+        "operationId": "download_look_export_looks__look_id__export_v_version___fmt__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "look_id",
+            "required": true,
+            "schema": {
+              "title": "Look Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fmt",
+            "required": true,
+            "schema": {
+              "enum": [
+                "glb",
+                "usdz"
+              ],
+              "title": "Fmt",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exp",
+            "required": true,
+            "schema": {
+              "title": "Exp",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sig",
+            "required": true,
+            "schema": {
+              "title": "Sig",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Look Export"
       }
     },
     "/looks/{look_id}/render": {
@@ -2542,6 +3280,18 @@
           }
         },
         "summary": "Me"
+      }
+    },
+    "/me/avatar.glb": {
+      "get": {
+        "description": "My rigged A-pose avatar (GLB): body from my locked shape, head textured with my own photo.\n\nBuilt on demand and never stored. Needs photo consent and a fitted (or fittable) body shape.",
+        "operationId": "get_avatar_me_avatar_glb_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Avatar"
       }
     },
     "/me/body-profile": {

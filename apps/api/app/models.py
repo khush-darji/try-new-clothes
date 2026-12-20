@@ -5,7 +5,7 @@ from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel as _PydanticBase
-from pydantic import ConfigDict, Field, HttpUrl, model_validator
+from pydantic import ConfigDict, Field, HttpUrl, field_validator, model_validator
 
 GarmentCategory = Literal["top", "bottom", "dress", "outerwear", "shoes", "accessory"]
 Season = Literal["summer", "winter", "spring", "autumn", "all"]
@@ -72,6 +72,14 @@ class Price(BaseModel):
 GarmentSeason = Literal["summer", "winter", "all"]
 
 
+class WardrobeSummary(BaseModel):
+    """TNC-71: how big my wardrobe is."""
+
+    total: int
+    favourites: int
+    byCategory: dict[str, int]
+
+
 class Garment(BaseModel):
     id: str = Field(default_factory=_id)
     category: GarmentCategory = "top"
@@ -83,6 +91,7 @@ class Garment(BaseModel):
     brand: str | None = None
     price: Price | None = None
     colors: list[str] = []
+    favourite: bool = False  # starred by the user (TNC-68)
 
 
 class TryOnRequest(BaseModel):
@@ -90,6 +99,20 @@ class TryOnRequest(BaseModel):
     garmentIds: list[str] = Field(min_length=1, max_length=3)
     pose: Pose = "original"
     makeup: Literal["none", "light"] = "none"
+
+
+class HairstylePreviewRequest(BaseModel):
+    """TNC-32: preview a suggested hairstyle on my photo. Only the hair changes; the face stays."""
+
+    personPhotoId: str
+    hairstyle: str = Field(min_length=1, max_length=80)
+
+
+class HairstylePreview(BaseModel):
+    hairstyle: str
+    imageUrl: str  # the photo with the new hairstyle
+    originalImageUrl: str  # my unedited photo, for the original/new toggle
+    identityScore: float = Field(ge=0, le=1)
 
 
 class TryOnResult(BaseModel):
@@ -173,6 +196,17 @@ class LookExport(BaseModel):
     status: LookExportStatus = "pending"
 
 
+class ExportVersion(BaseModel):
+    """One AR/VR export of a look (TNC-39). The URLs are short-lived signed links, set once ready."""
+
+    version: int
+    status: Literal["pending", "ready", "failed"]
+    glbUrl: str | None = None
+    usdzUrl: str | None = None
+    expiresAt: int | None = None
+    error: str | None = None
+
+
 Occasion = Literal["casual", "work", "party", "sport", "formal", "travel"]
 
 
@@ -191,6 +225,17 @@ class SavedLook(SavedLookIn):
     # Derived for the gallery (TNC-35): latest render, and the season the outfit suits.
     thumbnailUrl: str | None = None
     season: Literal["summer", "winter", "all"] = "all"
+    favourite: bool = False  # starred by the user (TNC-75)
+    note: str | None = None  # private note (TNC-76)
+
+
+class LooksSummary(BaseModel):
+    """TNC-78: how big my saved-looks collection is."""
+
+    total: int
+    favourites: int
+    bySeason: dict[str, int]
+    byOccasion: dict[str, int] = {}  # TNC-79: only occasions I have looks for
 
 
 class LookUpdate(BaseModel):
@@ -198,6 +243,8 @@ class LookUpdate(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
     occasion: Occasion | None = None
+    favourite: bool | None = None
+    note: str | None = Field(default=None, max_length=500)  # "" clears it (TNC-76)
 
 
 class ShareState(BaseModel):
@@ -322,3 +369,16 @@ class GarmentUpdate(BaseModel):
     category: GarmentCategory | None = None
     season: GarmentSeason | None = None
     colors: list[str] | None = Field(default=None, max_length=3)
+    favourite: bool | None = None
+    brand: str | None = Field(default=None, min_length=1, max_length=120)  # TNC-69
+
+    @field_validator("title", "brand")
+    @classmethod
+    def _not_blank(cls, v: str | None) -> str | None:
+        """Names are trimmed; a blank name or brand is rejected (TNC-69)."""
+        if v is None:
+            return None
+        v = v.strip()
+        if not v:
+            raise ValueError("must not be blank")
+        return v

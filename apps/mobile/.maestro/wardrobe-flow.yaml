@@ -35,7 +35,41 @@ appId: com.khushdarji.trynewclothes
     visible: "Classic White Tee"
     timeout: 30000
 - assertVisible: "top · all seasons"
+# TNC-71: the summary line counts my pieces.
+- assertVisible:
+    id: "wardrobe-summary"
 - takeScreenshot: app-android-wardrobe
+# TNC-66: search narrows the list, an unknown term shows the empty state.
+# Submit with Enter (blurOnSubmit closes the keyboard) rather than hideKeyboard: on Android that is
+# the Back key, which can leave the screen if the keyboard is already closed.
+- scrollUntilVisible:
+    element:
+      id: "wardrobe-search"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "wardrobe-search"
+- inputText: "zzzunknown"
+- takeScreenshot: app-android-wardrobe-search-typed
+- pressKey: Enter
+- takeScreenshot: app-android-wardrobe-search-submitted
+# The empty-state text sits below the add-photo card, search and chips: scroll to it.
+- scrollUntilVisible:
+    element: "No garments match your search."
+    direction: DOWN
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "wardrobe-search"
+    direction: UP
+    timeout: 20000
+- tapOn:
+    id: "wardrobe-search"
+- eraseText: 10
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Classic White Tee"
+    timeout: 15000
 - tapOn: "Correct details"
 - tapOn:
     id: "set-category-outerwear"
@@ -44,3 +78,68 @@ appId: com.khushdarji.trynewclothes
 - extendedWaitUntil:
     visible: "outerwear · all seasons"
     timeout: 15000
+# TNC-68: star a garment, then filter to favourites.
+- tapOn:
+    id: "favourite-garment"
+- extendedWaitUntil:
+    visible: "★ Favourite"
+    timeout: 15000
+- tapOn:
+    id: "filter-favourites"
+- extendedWaitUntil:
+    visible: "Classic White Tee"
+    timeout: 15000
+- takeScreenshot: app-android-wardrobe-favourites
+# TNC-82: the count and Clear filters show while a filter is on, and clear everything.
+- assertVisible:
+    id: "wardrobe-result-count"
+- tapOn:
+    id: "wardrobe-clear-filters"
+- assertNotVisible:
+    id: "wardrobe-result-count"
+# Clearing shortens the header, so the row can end up off-screen: scroll to it.
+- scrollUntilVisible:
+    element: "Classic White Tee"
+    direction: DOWN
+    timeout: 20000
+# TNC-70: sort chips re-query without losing the garment.
+- scrollUntilVisible:
+    element:
+      id: "sort-name"
+    direction: UP
+    timeout: 20000
+- tapOn:
+    id: "sort-name"
+- extendedWaitUntil:
+    visible: "Classic White Tee"
+    timeout: 15000
+- takeScreenshot: app-android-wardrobe-sorted
+- tapOn:
+    id: "sort-newest"
+# TNC-69: rename the garment and set its brand (the Correct details panel is still open).
+# The fields sit below the row: scroll to them, and submit with Enter (the keyboard would cover Save).
+- scrollUntilVisible:
+    element:
+      id: "edit-name"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "edit-name"
+- eraseText: 40
+- inputText: "Ivory Linen Tee"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Ivory Linen Tee"
+    timeout: 15000
+- takeScreenshot: app-android-wardrobe-renamed
+# TNC-67: removing a garment asks first, then it disappears from the wardrobe.
+- tapOn:
+    id: "remove-garment"
+- assertVisible: "Yes, remove"
+- takeScreenshot: app-android-wardrobe-remove-confirm
+- tapOn:
+    id: "confirm-remove-garment"
+- extendedWaitUntil:
+    notVisible: "Ivory Linen Tee"
+    timeout: 15000
+- takeScreenshot: app-android-wardrobe-removed
