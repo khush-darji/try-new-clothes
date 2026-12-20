@@ -61,3 +61,24 @@ test("out-of-range values are rejected with a clear message", async ({ page }) =
   await page.reload();
   await expect(page.getByLabel(/Height \(cm\)/)).toHaveValue("172.5"); // previous value kept
 });
+
+/** TNC-24: my body shape is fitted once, cached, and flagged out of date when my measurements change. */
+test("fit my body shape and see it go stale when measurements change", async ({ page, request }, testInfo) => {
+  await request.post(`${API_URL}/me/photo-consent`);
+  await page.goto("/profile");
+  await page.getByLabel(/Height \(cm\)/).fill("180");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByRole("status").first()).toHaveText("Profile saved");
+
+  await expect(page.getByTestId("shape-state")).toHaveText("Not fitted yet");
+  await page.getByRole("button", { name: "Fit my body shape" }).click();
+  await expect(page.getByText("Body shape fitted")).toBeVisible();
+  await expect(page.getByTestId("shape-state")).toHaveText("Up to date");
+  await shot(page, testInfo, "profile-shape-fitted");
+
+  await page.getByLabel(/Height \(cm\)/).fill("185");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByTestId("shape-state")).toContainText("Out of date");
+  await page.getByRole("button", { name: "Fit my body shape" }).click();
+  await expect(page.getByTestId("shape-state")).toHaveText("Up to date");
+});

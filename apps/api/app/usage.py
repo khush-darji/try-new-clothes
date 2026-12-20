@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
 from app.db.tables import UsageEvent
+from app.services import stylist
 
 Kind = Literal["try_on", "suggestions"]
 WINDOW = timedelta(hours=1)
@@ -58,6 +59,7 @@ async def track(session: AsyncSession, user_id: uuid.UUID, kind: Kind, settings:
     """Record one call with its latency and outcome (ok / error), whatever happens inside."""
     started = time.perf_counter()
     status = "ok"
+    stylist.last_call_cached.set(False)
     try:
         yield
     except BaseException:
@@ -72,7 +74,7 @@ async def track(session: AsyncSession, user_id: uuid.UUID, kind: Kind, settings:
                 kind=kind,
                 status=status,
                 latency_ms=int((time.perf_counter() - started) * 1000),
-                cost_usd=cost_for(settings, kind) if status == "ok" else 0,
+                cost_usd=0 if status != "ok" or (kind == "suggestions" and stylist.last_call_cached.get()) else cost_for(settings, kind),
             )
         )
         await session.commit()

@@ -27,6 +27,9 @@ import type {
   TryOnResult,
 } from "./schemas";
 
+/** TNC-29: optional product filters for suggestions. */
+export type SuggestFilters = { region?: string; currency?: string; budgetMin?: number; budgetMax?: number };
+
 export type ApiClientOptions = {
   /** Returns the current session token (Clerk), or null when signed out / auth is disabled. */
   getToken?: () => Promise<string | null>;
@@ -88,6 +91,7 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     getBodyProfile: () => call<BodyProfile>("/me/body-profile"),
     saveBodyProfile: (input: BodyProfileInput) =>
       call<BodyProfile>("/me/body-profile", { method: "PUT", body: JSON.stringify(input) }),
+    fitBodyShape: () => call<BodyProfile>("/me/body-profile/fit", { method: "POST" }),
     listGarments: (filters: { category?: GarmentCategory; season?: GarmentSeason; color?: string } = {}) => {
       const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as Array<[string, string]>);
       return call<Garment[]>(`/garments${q.size ? `?${q}` : ""}`);
@@ -106,8 +110,8 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     ingestGarment: (source: GarmentSource) =>
       call<Garment>("/garments", { method: "POST", body: JSON.stringify(source) }),
     tryOn: (req: TryOnRequest) => call<TryOnResult>("/try-on", { method: "POST", body: JSON.stringify(req) }),
-    suggest: (garmentId: string, mode: SuggestMode = "shop") =>
-      call<OutfitSuggestions>("/suggestions", { method: "POST", body: JSON.stringify({ garmentId, mode }) }),
+    suggest: (garmentId: string, mode: SuggestMode = "shop", filters: SuggestFilters = {}) =>
+      call<OutfitSuggestions>("/suggestions", { method: "POST", body: JSON.stringify({ garmentId, mode, ...filters }) }),
     /** TNC-31: render a suggested piece together with the current outfit (max 2 existing pieces). */
     trySuggestion: (req: SuggestionTryOnRequest) =>
       call<SuggestionTryOnResult>("/suggestions/try-on", { method: "POST", body: JSON.stringify(req) }),

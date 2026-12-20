@@ -12,6 +12,7 @@ export default function TryOnPage() {
   const api = useApi();
   const [productUrl, setProductUrl] = useState("");
   const [pose, setPose] = useState<Pose>("original");
+  const [lightMakeup, setLightMakeup] = useState(false);
   // TNC-22: up to 2 extra pieces; the API layers them bottom -> top -> outerwear.
   const [extraUrls, setExtraUrls] = useState<string[]>([]);
   const [garments, setGarments] = useState<Garment[]>([]);
@@ -28,6 +29,10 @@ export default function TryOnPage() {
   // TNC-23: the "before" photo is previewed locally only (never uploaded) to compare with the render.
   const [beforeFile, setBeforeFile] = useState<File | null>(null);
   const [split, setSplit] = useState(50);
+  // TNC-29: product filters for suggestions (currency + max budget in that currency).
+  const [currency, setCurrency] = useState("USD");
+  const [budgetMax, setBudgetMax] = useState("");
+  const filters = () => ({ currency, ...(budgetMax && Number(budgetMax) >= 0 ? { budgetMax: Number(budgetMax) } : {}) });
 
   async function run() {
     if (!(await api.me()).photoConsentAt) {
@@ -46,13 +51,23 @@ export default function TryOnPage() {
       setGarments(ingested);
       setLookName(garment.title ? `Look with ${garment.title}` : "My new look");
       // TODO(TNC): replace with the signed-in user's selected photo.
-      const tryOn = await api.tryOn({ personPhotoId: "default", garmentIds: ingested.map((g) => g.id), pose, makeup: "none" });
+      const tryOn = await api.tryOn({ personPhotoId: "default", garmentIds: ingested.map((g) => g.id), pose, makeup: lightMakeup ? "light" : "none" });
       setResult(tryOn);
-      setSuggestions(await api.suggest(garment.id));
+      setSuggestions(await api.suggest(garment.id, "shop", filters()));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function applyFilters() {
+    if (!garments[0]) return;
+    setError(null);
+    try {
+      setSuggestions(await api.suggest(garments[0].id, suggestMode, filters()));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     }
   }
 
@@ -61,7 +76,7 @@ export default function TryOnPage() {
     setSuggestMode(mode);
     setError(null);
     try {
-      setSuggestions(await api.suggest(garments[0].id, mode));
+      setSuggestions(await api.suggest(garments[0].id, mode, filters()));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -73,7 +88,7 @@ export default function TryOnPage() {
     setError(null);
     setSaved(null);
     try {
-      const res = await api.trySuggestion({ garmentIds: garments.map((g) => g.id), suggestion: item, pose });
+      const res = await api.trySuggestion({ garmentIds: garments.map((g) => g.id), suggestion: item, pose, makeup: lightMakeup ? "light" : "none" });
       setGarments([...garments, res.garment]);
       setResult(res.result);
       setNotice(`Added “${res.garment.title ?? item.title}” to your outfit (${garments.length + 1} pieces).`);
@@ -149,6 +164,11 @@ export default function TryOnPage() {
           }}
         />
         <PosePicker value={pose} onChange={setPose} />
+        <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "8px 0" }}>
+          <input type="checkbox" data-testid="makeup-toggle" checked={lightMakeup} onChange={(e) => setLightMakeup(e.target.checked)} />
+          <span>Light makeup (subtle skin evening, lip tint, brows)</span>
+        </label>
+        <p className="muted" style={{ fontSize: 13 }}>Your face is always kept as it is. Makeup only changes colour, never the shape of your face.</p>
         <button className="btn" onClick={run} disabled={busy || !productUrl}>
           {busy ? "Working…" : "Try it on"}
         </button>
@@ -227,6 +247,21 @@ export default function TryOnPage() {
               </button>
             ))}
           </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end", marginTop: 8 }}>
+            <div>
+              <label htmlFor="shop-currency">Currency</label>
+              <select id="shop-currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                {["USD", "GBP", "EUR", "INR"].map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="shop-budget">Max price</label>
+              <input id="shop-budget" type="number" min={0} inputMode="decimal" placeholder="No limit" value={budgetMax} onChange={(e) => setBudgetMax(e.target.value)} />
+            </div>
+            <button type="button" className="btn" onClick={applyFilters}>Apply filters</button>
+          </div>
           {suggestMode === "wardrobe" && suggestions.items.every((i) => !i.ownedGarmentId) && (
             <p className="muted">Nothing in your wardrobe matches this piece yet. Add more clothes or switch to “Shop new items”.</p>
           )}
@@ -245,6 +280,18 @@ export default function TryOnPage() {
                     <h4 style={{ margin: "6px 0" }}>{item.title}</h4>
                     {item.colors.length > 0 && <small className="muted">Colours: {item.colors.join(", ")}</small>}
                     <p className="muted">{item.reason}</p>
+                    {item.products.map((p) => (
+                      <a key={p.url} data-testid="product" href={p.url} target="_blank" rel="noreferrer" style={{ display: "flex", gap: 8, alignItems: "center", margin: "6px 0" }}>
+                        {p.imageUrl?.startsWith("data:image/") && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={p.imageUrl} alt="" width={48} height={60} style={{ borderRadius: 6 }} />
+                        )}
+                        <span>
+                          {p.title}
+                          {p.price !== null && <strong style={{ display: "block" }}>{new Intl.NumberFormat(undefined, { style: "currency", currency: p.currency }).format(p.price)}</strong>}
+                        </span>
+                      </a>
+                    ))}
                     {item.links.map((l) => (
                       <a key={l.url} href={l.url} target="_blank" rel="noreferrer" style={{ display: "block" }}>
                         {l.label}
