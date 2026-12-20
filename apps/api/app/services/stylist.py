@@ -1,12 +1,16 @@
 """Outfit suggestions with Claude: vision on the garment image + structured JSON output."""
 
+import hashlib
 import json
-from urllib.parse import quote_plus
+import time
+from contextvars import ContextVar
+from urllib.parse import parse_qs, quote_plus, urlparse
 
 import anthropic
 
 from app.config import Settings
-from app.models import Garment, Link, OutfitSuggestions, SuggestionItem, SuggestMode
+from app.models import Garment, Link, OutfitSuggestions, SuggestionItem, SuggestMode, SuggestRequest
+from app.services import products as product_search
 
 SYSTEM = """You are a personal stylist. Given one garment, suggest pieces that pair well with it.
 Cover: bottoms or tops (whichever complements the garment), one summer and one winter layering option,
@@ -152,13 +156,38 @@ def apply_wardrobe(items: list[SuggestionItem], wardrobe: list[Garment], mode: S
     return out
 
 
+# TNC-28: live suggestions are cached per garment (and mode / wardrobe), so repeat views cost nothing.
+CACHE_TTL_SECONDS = 24 * 3600
+_CACHE_MAX = 512
+_cache: dict[str, tuple[float, OutfitSuggestions]] = {}
+# True when the last suggest() call in this task was answered from the cache (usage tracking bills it as free).
+last_call_cached: ContextVar[bool] = ContextVar("stylist_last_call_cached", default=False)
+
+
+def clear_cache() -> None:
+    _cache.clear()
+
+
+def _cache_key(garment: Garment, others: list[Garment], mode: SuggestMode, settings: Settings) -> str:
+    wardrobe = sorted(f"{g.id}:{g.category}:{g.season}:{','.join(g.colors)}:{g.title}" for g in others)
+    raw = "|".join([settings.stylist_model, garment.id, garment.imageUrl, garment.category, mode, *wardrobe])
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
 async def suggest(
     garment: Garment, settings: Settings, wardrobe: list[Garment] | None = None, mode: SuggestMode = "shop"
 ) -> OutfitSuggestions:
+    last_call_cached.set(False)
     others = [g for g in (wardrobe or []) if g.id != garment.id] if mode != "shop" else []
     if not settings.anthropic_api_key:
         base = _mock(garment)
         return base.model_copy(update={"items": apply_wardrobe(base.items, others, mode)})
+
+    key = _cache_key(garment, others, mode, settings)
+    hit = _cache.get(key)
+    if hit and time.monotonic() - hit[0] < CACHE_TTL_SECONDS:
+        last_call_cached.set(True)
+        return hit[1].model_copy(deep=True)
 
     owned_text = ""
     if others:
@@ -201,4 +230,28 @@ async def suggest(
         g = owned.get(it.get("ownedGarmentId", ""))
         if g is not None and items[i].kind in _OWNABLE and g.category == items[i].kind:
             items[i] = _owned_item(items[i], g)
-    return OutfitSuggestions(anchorGarmentId=garment.id, items=apply_wardrobe(items, others, mode))
+    result = OutfitSuggestions(anchorGarmentId=garment.id, items=apply_wardrobe(items, others, mode))
+    if len(_cache) >= _CACHE_MAX:
+        _cache.pop(next(iter(_cache)))
+    _cache[key] = (time.monotonic(), result.model_copy(deep=True))
+    return result
+
+
+_SHOPPABLE = {"top", "bottom", "outerwear", "shoes", "accessory"}
+
+
+async def attach_products(result: OutfitSuggestions, settings: Settings, req: SuggestRequest) -> OutfitSuggestions:
+    """TNC-29: add 2-3 real products to each shop item. Cached suggestions stay filter-free; owned pieces get none.
+
+    The search link stays on every item, so an empty product list falls back to it.
+    """
+    items = []
+    for it in result.items:
+        if it.kind in _SHOPPABLE and not it.ownedGarmentId and it.links:
+            query = parse_qs(urlparse(it.links[0].url).query).get("q", [""])[0]
+            found = await product_search.search(
+                query, settings, region=req.region, currency=req.currency, budget_min=req.budgetMin, budget_max=req.budgetMax
+            )
+            it = it.model_copy(update={"products": found})
+        items.append(it)
+    return result.model_copy(update={"items": items})

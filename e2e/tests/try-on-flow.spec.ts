@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { API_URL, JACKET_URL, JEANS_URL, PRODUCT_URL } from "./env";
 import { expect, shot, test } from "./media";
 
@@ -40,6 +42,20 @@ test("add garment from a link, try on, get suggestions, save the look", async ({
   await expect(page.getByRole("heading", { name: lookName })).toBeVisible();
   await expect(page.getByText(/1 item · .*AR\/VR export: not started/).first()).toBeVisible();
   await shot(page, testInfo, "look-saved");
+});
+
+test("light makeup is off by default and is sent when switched on (TNC-21)", async ({ page }, testInfo) => {
+  await page.goto("/try-on");
+  const toggle = page.getByTestId("makeup-toggle");
+  await expect(toggle).not.toBeChecked();
+  await expect(page.getByText(/Your face is always kept as it is/)).toBeVisible();
+  await toggle.check();
+  await page.getByLabel("Product link").fill(PRODUCT_URL);
+  const req = page.waitForRequest((r) => r.url().endsWith("/try-on") && r.method() === "POST");
+  await page.getByRole("button", { name: "Try it on" }).click();
+  expect((await req).postDataJSON().makeup).toBe("light");
+  await expect(page.getByRole("img", { name: "You wearing the selected garment" })).toBeVisible();
+  await shot(page, testInfo, "try-on-light-makeup");
 });
 
 test("a product page without an image shows a helpful error", async ({ page }) => {
@@ -165,4 +181,61 @@ test("suggestions use my wardrobe: You own this, wardrobe first, only my wardrob
   await page.getByTestId("suggestions-matching").getByRole("button", { name: /^Try .* with my outfit$/ }).first().click();
   await expect(page.getByRole("status").first()).toContainText("(2 pieces)");
   expect((await (await request.get(`${API_URL}/garments`)).json()).length).toBe(before);
+});
+
+test("suggestions show real products and respect currency and budget filters (TNC-29)", async ({ page }, testInfo) => {
+  await page.goto("/try-on");
+  await page.getByLabel("Product link").fill(PRODUCT_URL);
+  await page.getByRole("button", { name: "Try it on" }).click();
+  await expect(page.getByRole("heading", { name: "Goes well with" })).toBeVisible();
+
+  // Products (2-3 per shop suggestion) with price and link; the search link stays as a fallback.
+  const products = page.getByTestId("suggestions-shoes").getByTestId("product");
+  await expect(products.first()).toContainText("$");
+  expect(await products.count()).toBeGreaterThanOrEqual(2);
+  await expect(page.getByTestId("suggestions-shoes").getByRole("link", { name: "Search Google Shopping" })).toBeVisible();
+  await shot(page, testInfo, "suggestions-products");
+
+  // Currency filter.
+  await page.getByLabel("Currency").selectOption("GBP");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByTestId("suggestions-shoes").getByTestId("product").first()).toContainText("£");
+
+  // A budget nothing fits: no products, only the search link.
+  await page.getByLabel("Max price").fill("1");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByTestId("product")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Search Google Shopping" }).first()).toBeVisible();
+  await shot(page, testInfo, "suggestions-products-fallback");
+});
+
+/** TNC-32: preview a suggested hairstyle on my photo; only the hair changes and I can toggle back. */
+test("preview a hairstyle on my photo and toggle back to the original (TNC-32)", async ({ page, request }, testInfo) => {
+  const clearPhotos = async () => {
+    for (const p of await (await request.get(`${API_URL}/photos`)).json()) await request.delete(`${API_URL}/photos/${p.id}`);
+  };
+  await clearPhotos();
+  await page.goto("/try-on");
+  await page.getByLabel("Product link").fill(PRODUCT_URL);
+  await page.getByRole("button", { name: "Try it on" }).click();
+  const block = page.getByTestId("suggestions-hairstyle");
+  await expect(block).toBeVisible();
+  // No photo yet: a clear message, nothing is rendered.
+  await block.getByRole("button", { name: /^Preview .* on my photo$/ }).click();
+  await expect(block.getByTestId("hairstyle-error")).toContainText("Add a photo of yourself first.");
+
+  // With a photo: the new hairstyle shows, and Original / New hairstyle toggles.
+  const me = fs.readFileSync(path.join(__dirname, "../fixtures/me.png"));
+  expect((await request.post(`${API_URL}/photos`, { data: me, headers: { "content-type": "image/png" } })).ok()).toBeTruthy();
+  await block.getByRole("button", { name: /^Preview .* on my photo$/ }).click();
+  await expect(block.getByTestId("hairstyle-new")).toBeVisible();
+  await expect(block.getByText("Only your hair changed")).toBeVisible();
+  await shot(page, testInfo, "hairstyle-preview-new");
+  await block.getByRole("button", { name: "Original" }).click();
+  await expect(block.getByTestId("hairstyle-original")).toBeVisible();
+  await expect(block.getByTestId("hairstyle-new")).toHaveCount(0);
+  await shot(page, testInfo, "hairstyle-preview-original");
+  await block.getByRole("button", { name: "New hairstyle" }).click();
+  await expect(block.getByTestId("hairstyle-new")).toBeVisible();
+  await clearPhotos();
 });

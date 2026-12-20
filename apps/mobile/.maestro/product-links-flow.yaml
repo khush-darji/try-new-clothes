@@ -1,0 +1,60 @@
+# TNC-29: suggestions show real products; a budget nothing fits falls back to the search link.
+appId: com.khushdarji.trynewclothes
+env:
+  PRODUCT_URL: "http://localhost:8099/white-tee.html"
+---
+- runFlow: subflows/open-app.yaml
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "Start a try-on"
+      - assertVisible: "(?i)pick my photo"
+- tapOn:
+    id: "product-link"
+- inputText: ${PRODUCT_URL}
+- pressKey: Enter
+- tapOn: "(?i)try it on"
+- tapOn:
+    id: "consent-agree"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "try-again"
+    direction: DOWN
+    timeout: 60000
+# Products carry the retailer name and a price.
+# The product rows sit deep in a long suggestions list and the list can still be growing as the
+# result renders: scroll down generously, then back up if the scroll overshot them.
+- scrollUntilVisible:
+    element: "(?i).*northline.*"
+    direction: DOWN
+    timeout: 60000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "(?i).*northline.*"
+    commands:
+      - scrollUntilVisible:
+          element: "(?i).*northline.*"
+          direction: UP
+          timeout: 30000
+- takeScreenshot: app-android-suggestion-products
+# A budget nothing fits: products disappear, the search link remains.
+- scrollUntilVisible:
+    element:
+      id: "budget-max"
+    direction: UP
+- tapOn:
+    id: "budget-max"
+- inputText: "1"
+# The decimal keyboard covers the button and the first tap would only close it.
+- hideKeyboard
+- tapOn:
+    id: "apply-filters"
+- extendedWaitUntil:
+    notVisible: "(?i).*northline.*"
+    timeout: 40000
+- scrollUntilVisible:
+    element: "Search Google Shopping"
+    direction: DOWN
+- takeScreenshot: app-android-suggestion-products-fallback

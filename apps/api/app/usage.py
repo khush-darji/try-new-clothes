@@ -8,7 +8,7 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
 from app.db.tables import UsageEvent
+from app.services import stylist
 
 Kind = Literal["try_on", "suggestions"]
 WINDOW = timedelta(hours=1)
@@ -58,6 +59,7 @@ async def track(session: AsyncSession, user_id: uuid.UUID, kind: Kind, settings:
     """Record one call with its latency and outcome (ok / error), whatever happens inside."""
     started = time.perf_counter()
     status = "ok"
+    stylist.last_call_cached.set(False)
     try:
         yield
     except BaseException:
@@ -72,16 +74,16 @@ async def track(session: AsyncSession, user_id: uuid.UUID, kind: Kind, settings:
                 kind=kind,
                 status=status,
                 latency_ms=int((time.perf_counter() - started) * 1000),
-                cost_usd=cost_for(settings, kind) if status == "ok" else 0,
+                cost_usd=0 if status != "ok" or (kind == "suggestions" and stylist.last_call_cached.get()) else cost_for(settings, kind),
             )
         )
         await session.commit()
 
 
-async def summary(session: AsyncSession, user_id: uuid.UUID, settings: Settings) -> dict[str, dict]:
+async def summary(session: AsyncSession, user_id: uuid.UUID, settings: Settings) -> dict[str, dict[str, Any]]:
     now = datetime.now(UTC)
     day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    out: dict[str, dict] = {}
+    out: dict[str, dict[str, Any]] = {}
     for kind in ("try_on", "suggestions"):
         row = (
             await session.execute(
@@ -112,7 +114,7 @@ async def summary(session: AsyncSession, user_id: uuid.UUID, settings: Settings)
     return out
 
 
-async def daily_report(session: AsyncSession, days: int) -> list[dict]:
+async def daily_report(session: AsyncSession, days: int) -> list[dict[str, Any]]:
     """Cross-user calls, failure rate, average latency and cost per day and kind (operators only)."""
     since = (datetime.now(UTC) - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
     day = func.date_trunc("day", UsageEvent.created_at)

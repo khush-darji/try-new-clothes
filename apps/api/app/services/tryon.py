@@ -19,8 +19,9 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import repositories as repo
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.models import Garment, TryOnRequest
+from app.services import body_proportions, face_identity
 from app.services.ingest.fetch import fetch_image
 from app.services.uploads import UploadError, validate_image
 
@@ -81,7 +82,7 @@ class VertexTryOnProvider:
         import google.auth.transport.requests
 
         creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
-        creds.refresh(google.auth.transport.requests.Request())
+        creds.refresh(google.auth.transport.requests.Request())  # type: ignore[no-untyped-call]  # google-auth ships no annotations for refresh
         return str(creds.token)
 
     async def render(self, person_image_url: str, garments: list[Garment], req: TryOnRequest) -> str:
@@ -192,10 +193,21 @@ class LatencyTracker:
 latency = LatencyTracker()
 
 
-async def identity_score(source_url: str, render_url: str) -> float:
-    """Face-identity similarity between source photo and render.
+async def body_deviation(source_url: str, render_url: str) -> float | None:
+    """Largest silhouette-ratio change between source and render, None when not checked (see body_proportions)."""
+    return await body_proportions.deviation(get_settings().effective_body_checker, source_url, render_url)
 
-    TODO(TNC): implement with a face-embedding model (e.g. ArcFace/InsightFace) on the face crop.
-    Returns 1.0 until implemented so the scaffold works end to end.
-    """
-    return 1.0
+
+async def identity_score(source_url: str, render_url: str) -> float:
+    """Face-identity similarity between the source photo and the render (see face_identity)."""
+    return await face_identity.score(get_settings().effective_identity_checker, source_url, render_url)
+
+
+async def face_composite(source_url: str, render_url: str) -> str | None:
+    """Render with the source face composited back in (the one retry for a drifted face)."""
+    return await face_identity.composite_face_url(source_url, render_url)
+
+
+async def light_makeup(image_url: str) -> str | None:
+    """Render with subtle skin evening, lip tint and brow definition (face geometry unchanged)."""
+    return await face_identity.light_makeup_url(image_url)

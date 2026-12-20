@@ -1,9 +1,10 @@
 "use client";
 
-import type { LookDetail, Occasion, Pose, ShareState } from "@tnc/shared";
+import type { ExportVersion, LookDetail, Occasion, Pose, ShareState } from "@tnc/shared";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { LookViewer } from "@/components/LookViewer";
 import { PosePicker } from "@/components/PosePicker";
 import { safeImg, useApi } from "@/lib/api";
 
@@ -16,22 +17,60 @@ export default function LookPage() {
   const [detail, setDetail] = useState<LookDetail | null>(null);
   const [name, setName] = useState("");
   const [occasion, setOccasion] = useState<Occasion | "">("");
+  const [note, setNote] = useState("");
   const [pose, setPose] = useState<Pose>("original");
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [share, setShare] = useState<ShareState | null>(null);
+  const [exports, setExports] = useState<ExportVersion[]>([]);
 
   const show = (d: LookDetail) => {
     setDetail(d);
     setName(d.look.name);
     setOccasion(d.look.occasion ?? "");
+    setNote(d.look.note ?? "");
   };
   useEffect(() => {
     api.getLook(id).then(show).catch((e: unknown) => setError(String(e)));
     api.getShare(id).then(setShare).catch(() => undefined);
+    api.listExports(id).then(setExports).catch(() => undefined);
   }, [api, id]);
+
+  // TNC-74: copy this look (private, no exports) and open the copy.
+  async function duplicate() {
+    setBusy(true);
+    setError(null);
+    try {
+      const copy = await api.duplicateLook(id);
+      router.push(`/looks/${copy.id}`);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // TNC-39: queue an export, then poll until it is ready or failed.
+  async function startExport() {
+    setBusy(true);
+    setError(null);
+    try {
+      let v = await api.startExport(id);
+      setExports((list) => [v, ...list]);
+      for (let i = 0; i < 60 && v.status === "pending"; i++) {
+        await new Promise((r) => setTimeout(r, 1000));
+        v = await api.getExport(id, v.version);
+      }
+      setExports((list) => [v, ...list.filter((e) => e.version !== v.version)]);
+      setStatus(v.status === "ready" ? "Export ready" : null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function toggleShare(on: boolean) {
     setBusy(true);
@@ -64,12 +103,17 @@ export default function LookPage() {
   if (error && !detail) return <p className="muted">{error}</p>;
   if (!detail) return <p className="muted">Loading…</p>;
   const { look, garments, tryOns } = detail;
+  const latestReady = exports.find((e) => e.status === "ready" && e.glbUrl);
 
   return (
     <div className="grid" style={{ gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)" }}>
       <section className="card">
         <p><Link href="/looks">← All looks</Link></p>
         <h1 style={{ marginTop: 0 }}>{look.name}</h1>
+        <button className="btn" style={{ background: "var(--muted)" }} disabled={busy} aria-pressed={look.favourite}
+          onClick={() => act(() => api.updateLook(id, { favourite: !look.favourite }), look.favourite ? "Removed from favourites" : "Added to favourites")}>
+          {look.favourite ? "★ Favourite" : "☆ Favourite"}
+        </button>
         <p className="muted">
           {look.season === "all" ? "all seasons" : look.season}
           {look.occasion ? ` · ${look.occasion}` : ""} · AR/VR export: {look.export?.status ?? "not started"}
@@ -86,6 +130,12 @@ export default function LookPage() {
             </figure>
           ))}
         </div>
+        {latestReady && (
+          <>
+            <h2>3D and AR</h2>
+            <LookViewer exp={latestReady} name={look.name} />
+          </>
+        )}
         <h2>Items</h2>
         <ul>
           {garments.map((g) => (
@@ -114,12 +164,36 @@ export default function LookPage() {
           Save changes
         </button>
 
+        <h2>My note</h2>
+        <p className="muted">Only you can see this. It is never on the shared link.</p>
+        <label htmlFor="look-note">Note</label>
+        <textarea id="look-note" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+        <button className="btn" style={{ marginTop: 8 }} disabled={busy}
+          onClick={() => act(() => api.updateLook(id, { note }), "Note saved")}>
+          Save note
+        </button>
+
         <h2>Re-render</h2>
         <PosePicker name="look-pose" value={pose} onChange={setPose} />
         <button className="btn" style={{ marginTop: 12 }} disabled={busy}
           onClick={() => act(() => api.rerenderLook(id, pose), "New render added")}>
           {busy ? "Working…" : "Re-render with this pose"}
         </button>
+
+        <h2>AR / VR export</h2>
+        <p className="muted">A 3D model of you wearing this look. Download links are private and expire after a few minutes.</p>
+        <button className="btn" disabled={busy} onClick={startExport}>Export for AR / VR</button>
+        <ul aria-label="Exports" style={{ listStyle: "none", padding: 0 }}>
+          {exports.map((e) => (
+            <li key={e.version}>
+              Version {e.version}: {e.status}
+              {e.status === "ready" && e.glbUrl && (
+                <> · <a href={e.glbUrl}>GLB (web, Android)</a> · <a href={e.usdzUrl ?? "#"}>USDZ (iPhone)</a></>
+              )}
+              {e.status === "failed" && e.error && <> · {e.error}</>}
+            </li>
+          ))}
+        </ul>
 
         <h2>Share</h2>
         {!share?.enabled ? (
@@ -136,6 +210,9 @@ export default function LookPage() {
               onClick={() => toggleShare(false)}>Turn off link</button>
           </>
         )}
+
+        <h2>Duplicate</h2>
+        <button className="btn" disabled={busy} onClick={duplicate}>Duplicate look</button>
 
         <h2>Delete</h2>
         {!confirmDelete ? (

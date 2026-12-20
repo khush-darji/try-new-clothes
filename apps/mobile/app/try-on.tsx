@@ -1,9 +1,9 @@
 import { Link, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
-import { ActivityIndicator, Button, Image, Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Button, Image, Linking, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { canTrySuggestion, groupSuggestions } from "@tnc/shared";
-import type { Garment, Pose, OutfitSuggestions, SavedLook, SuggestionItem, SuggestMode, TryOnResult } from "@tnc/shared";
+import { canPreviewHairstyle, canTrySuggestion, groupSuggestions } from "@tnc/shared";
+import type { Garment, HairstylePreview, Pose, OutfitSuggestions, SavedLook, SuggestionItem, SuggestMode, TryOnResult } from "@tnc/shared";
 import { PosePicker } from "@/components/PosePicker";
 import { RequireAuth } from "@/components/RequireAuth";
 import { useApi } from "@/lib/api";
@@ -18,6 +18,7 @@ function TryOn() {
   const [extraUrls, setExtraUrls] = useState<string[]>([]);
   const [garments, setGarments] = useState<Garment[]>([]);
   const [pose, setPose] = useState<Pose>("original");
+  const [lightMakeup, setLightMakeup] = useState(false);
   const [result, setResult] = useState<TryOnResult | null>(null);
   const [lookName, setLookName] = useState("");
   const [saved, setSaved] = useState<SavedLook | null>(null);
@@ -25,6 +26,10 @@ function TryOn() {
   const [suggestions, setSuggestions] = useState<OutfitSuggestions | null>(null);
   // TNC-33: shop new items, wardrobe pieces first, or only what I own.
   const [suggestMode, setSuggestMode] = useState<SuggestMode>("shop");
+  // TNC-29: product filters for suggestions.
+  const [currency, setCurrency] = useState("USD");
+  const [budgetMax, setBudgetMax] = useState("");
+  const filters = () => ({ currency, ...(budgetMax && Number(budgetMax) >= 0 ? { budgetMax: Number(budgetMax) } : {}) });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -33,9 +38,42 @@ function TryOn() {
   const [suggestionsY, setSuggestionsY] = useState(0);
   const [showBefore, setShowBefore] = useState(false);
 
+  // TNC-32: hairstyle preview on my photo, with an original/new toggle (hair only, face unchanged).
+  const [hair, setHair] = useState<HairstylePreview | null>(null);
+  const [hairOriginal, setHairOriginal] = useState(false);
+  const [hairBusy, setHairBusy] = useState(false);
+  const [hairError, setHairError] = useState<string | null>(null);
+
+  async function previewHairstyle(item: SuggestionItem) {
+    if (!(await api.me()).photoConsentAt) {
+      setAskConsent(true);
+      return;
+    }
+    setHairBusy(true);
+    setHairError(null);
+    try {
+      setHair(await api.hairstylePreview({ personPhotoId: "default", hairstyle: item.title }));
+      setHairOriginal(false);
+    } catch (e) {
+      setHairError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setHairBusy(false);
+    }
+  }
+
   async function pickPhoto() {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.9 });
     if (!res.canceled && res.assets[0]) setPersonUri(res.assets[0].uri);
+  }
+
+  async function applyFilters() {
+    if (!garments[0]) return;
+    setError(null);
+    try {
+      setSuggestions(await api.suggest(garments[0].id, suggestMode, filters()));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
   }
 
   async function changeSuggestMode(mode: SuggestMode) {
@@ -43,7 +81,7 @@ function TryOn() {
     setSuggestMode(mode);
     setError(null);
     try {
-      setSuggestions(await api.suggest(garments[0].id, mode));
+      setSuggestions(await api.suggest(garments[0].id, mode, filters()));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -55,7 +93,7 @@ function TryOn() {
     setError(null);
     setSaved(null);
     try {
-      const res = await api.trySuggestion({ garmentIds: garments.map((g) => g.id), suggestion: item, pose });
+      const res = await api.trySuggestion({ garmentIds: garments.map((g) => g.id), suggestion: item, pose, makeup: lightMakeup ? "light" : "none" });
       setGarments([...garments, res.garment]);
       setResult(res.result);
       setNotice(`Added “${res.garment.title ?? item.title}” to your outfit (${garments.length + 1} pieces).`);
@@ -84,8 +122,8 @@ function TryOn() {
       const garment = ingested[0]!;
       setGarments(ingested);
       setLookName(garment.title ? `Look with ${garment.title}` : "My new look");
-      setResult(await api.tryOn({ personPhotoId: "default", garmentIds: ingested.map((g) => g.id), pose, makeup: "none" }));
-      setSuggestions(await api.suggest(garment.id));
+      setResult(await api.tryOn({ personPhotoId: "default", garmentIds: ingested.map((g) => g.id), pose, makeup: lightMakeup ? "light" : "none" }));
+      setSuggestions(await api.suggest(garment.id, "shop", filters()));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -134,6 +172,10 @@ function TryOn() {
         testID="product-link"
       />
       <PosePicker value={pose} onChange={setPose} />
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <Text style={{ flex: 1 }}>Light makeup (colour only; your face is never changed)</Text>
+        <Switch value={lightMakeup} onValueChange={setLightMakeup} testID="makeup-toggle" accessibilityLabel="Light makeup" />
+      </View>
       {extraUrls.map((u, i) => (
         <View key={i} style={{ gap: 6 }}>
           <TextInput
@@ -227,6 +269,25 @@ function TryOn() {
           ))}
         </View>
       )}
+      {suggestions && (
+        <View style={{ gap: 6 }}>
+          <Text style={styles.muted}>Currency: {["USD", "GBP", "EUR", "INR"].map((c) => (c === currency ? `[${c}]` : c)).join(" ")}</Text>
+          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+            {["USD", "GBP", "EUR", "INR"].map((c) => (
+              <Button key={c} title={c} onPress={() => setCurrency(c)} testID={`currency-${c}`} />
+            ))}
+          </View>
+          <TextInput
+            value={budgetMax}
+            onChangeText={setBudgetMax}
+            placeholder="Max price (no limit)"
+            keyboardType="decimal-pad"
+            style={styles.input}
+            testID="budget-max"
+          />
+          <Button title="Apply filters" onPress={applyFilters} testID="apply-filters" />
+        </View>
+      )}
       {suggestions && suggestMode === "wardrobe" && suggestions.items.every((i) => !i.ownedGarmentId) && (
         <Text style={styles.muted}>Nothing in your wardrobe matches this piece yet. Add more clothes or switch to “Shop new items”.</Text>
       )}
@@ -246,11 +307,41 @@ function TryOn() {
                 <Text style={styles.cardTitle}>{item.title}</Text>
                 {item.colors.length > 0 && <Text style={styles.muted}>Colours: {item.colors.join(", ")}</Text>}
                 <Text style={styles.muted}>{item.reason}</Text>
+                {item.products.map((p) => (
+                  <Text key={p.url} style={styles.link} testID="product" onPress={() => Linking.openURL(p.url)}>
+                    {p.price !== null ? `${p.title} — ${new Intl.NumberFormat(undefined, { style: "currency", currency: p.currency }).format(p.price)}` : p.title}
+                  </Text>
+                ))}
                 {item.links.map((l) => (
                   <Text key={l.url} style={styles.link} onPress={() => Linking.openURL(l.url)}>
                     {l.label}
                   </Text>
                 ))}
+                {canPreviewHairstyle(item) && (
+                  <View style={{ gap: 8 }}>
+                    <Button
+                      title={hairBusy ? "Previewing…" : "Preview on my photo"}
+                      onPress={() => previewHairstyle(item)}
+                      disabled={hairBusy}
+                      testID="preview-hairstyle"
+                    />
+                    {hairError ? <Text style={styles.error} testID="hairstyle-error">{hairError}</Text> : null}
+                    {hair && hair.hairstyle === item.title ? (
+                      <View style={{ gap: 8 }} testID="hairstyle-preview">
+                        <View style={{ flexDirection: "row", gap: 8 }}>
+                          <Button title="Original" onPress={() => setHairOriginal(true)} testID="hairstyle-show-original" />
+                          <Button title="New hairstyle" onPress={() => setHairOriginal(false)} testID="hairstyle-show-new" />
+                        </View>
+                        <Image
+                          source={{ uri: hairOriginal ? hair.originalImageUrl : hair.imageUrl }}
+                          style={styles.preview}
+                          accessibilityLabel={hairOriginal ? "Your original photo" : `You with ${item.title}`}
+                        />
+                        <Text style={styles.muted}>Only your hair changed. Your face is kept as it is.</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                )}
                 {canTrySuggestion(item) && (
                   <Button
                     title="Try this with my outfit"

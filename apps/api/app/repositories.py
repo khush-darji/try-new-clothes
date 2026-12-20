@@ -2,14 +2,18 @@
 
 import secrets
 import uuid
+from datetime import UTC, datetime
 from decimal import Decimal
+from typing import cast
 
-from sqlalchemy import any_, select, update
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import any_, func, literal, or_, select, update
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import models
+from app import models, signing
 from app.db import tables as t
+from app.services import body_shape
 
 
 class NotFoundError(Exception):
@@ -32,9 +36,12 @@ def garment_out(g: t.Garment) -> models.Garment:
         else None
     )
     return models.Garment(
-        id=str(g.id), category=g.category, season=g.season, title=g.title, imageUrl=g.image_url,
-        originalImageUrl=g.original_image_url, productUrl=g.product_url,
+        id=str(g.id), category=cast(models.GarmentCategory, g.category), season=cast(models.GarmentSeason, g.season),
+        title=g.title, imageUrl=signing.sign_url(g.image_url, g.user_id),
+        originalImageUrl=signing.sign_url(g.original_image_url, g.user_id) if g.original_image_url else None,
+        productUrl=g.product_url,
         brand=g.brand, price=price, colors=list(g.colors),
+        favourite=g.favourite,
     )
 
 
@@ -45,7 +52,7 @@ def try_on_out(r: t.TryOnResult) -> models.TryOnResult:
     )
 
 
-def _look_season(look: t.SavedLook) -> str:
+def _look_season(look: t.SavedLook) -> models.GarmentSeason:
     """Winter if it has winter pieces and no summer ones, and vice versa; otherwise all-season."""
     seasons = {g.garment.season for g in look.garments}
     if "winter" in seasons and "summer" not in seasons:
@@ -63,7 +70,9 @@ def look_out(look: t.SavedLook) -> models.SavedLook:
     latest = look.exports[0] if look.exports else None
     renders = _renders(look)
     return models.SavedLook(
-        occasion=look.occasion,
+        occasion=cast(models.Occasion | None, look.occasion),
+        favourite=look.favourite,
+        note=look.note,
         season=_look_season(look),
         thumbnailUrl=renders[0].image_url if renders else None,
         id=str(look.id),
@@ -71,7 +80,7 @@ def look_out(look: t.SavedLook) -> models.SavedLook:
         garmentIds=[str(g.garment_id) for g in look.garments],
         tryOnResultIds=[str(r.try_on_result_id) for r in look.try_ons],
         suggestions=[models.SuggestionItem(**s) for s in look.suggestions],
-        export=models.LookExport(glbUrl=latest.glb_url, usdzUrl=latest.usdz_url, status=latest.status)
+        export=models.LookExport(glbUrl=latest.glb_url, usdzUrl=latest.usdz_url, status=cast(models.LookExportStatus, latest.status))
         if latest
         else None,
         createdAt=look.created_at.isoformat(),
@@ -120,7 +129,7 @@ async def get_upload(session: AsyncSession, user_id: uuid.UUID, upload_id: str) 
 
 
 async def get_upload_by_link(session: AsyncSession, upload_id: str) -> t.Upload:
-    """Serve an upload to whoever holds its unguessable link (like a shared look); <img> can't send tokens."""
+    """Load an upload for the signed-URL endpoint; the caller must verify the signature (TNC-58)."""
     try:
         key = uuid.UUID(upload_id)
     except ValueError as e:
@@ -134,7 +143,7 @@ async def get_upload_by_link(session: AsyncSession, upload_id: str) -> t.Upload:
 # ---------- my photos (TNC-12) ----------
 
 def person_photo_out(row: t.PersonPhoto, image_url: str) -> models.PersonPhoto:
-    return models.PersonPhoto(id=str(row.id), imageUrl=image_url, isDefault=row.is_default, createdAt=row.created_at.isoformat())
+    return models.PersonPhoto(id=str(row.id), imageUrl=signing.sign_url(image_url, row.user_id), isDefault=row.is_default, createdAt=row.created_at.isoformat())
 
 
 async def list_person_photos(session: AsyncSession, user_id: uuid.UUID) -> list[t.PersonPhoto]:
@@ -165,7 +174,7 @@ async def get_person_photo(session: AsyncSession, user_id: uuid.UUID, photo_id: 
 
 
 async def get_person_photo_by_link(session: AsyncSession, photo_id: str) -> t.PersonPhoto:
-    """Served to whoever holds the unguessable link (<img> can't send tokens), like /uploads."""
+    """Load a photo for the signed-URL endpoint; the caller must verify the signature (TNC-58)."""
     try:
         key = uuid.UUID(photo_id)
     except ValueError as e:
@@ -212,8 +221,8 @@ async def delete_person_photo(session: AsyncSession, user_id: uuid.UUID, photo_i
 
 async def add_garment(session: AsyncSession, user_id: uuid.UUID, g: models.Garment) -> t.Garment:
     row = t.Garment(
-        user_id=user_id, category=g.category, season=g.season, title=g.title, image_url=g.imageUrl,
-        original_image_url=g.originalImageUrl, product_url=g.productUrl,
+        user_id=user_id, category=g.category, season=g.season, title=g.title, image_url=signing.bare(g.imageUrl),
+        original_image_url=signing.bare(g.originalImageUrl) if g.originalImageUrl else None, product_url=g.productUrl,
         brand=g.brand, colors=g.colors,
         price_amount=Decimal(str(g.price.amount)) if g.price else None,
         price_currency=g.price.currency.upper()[:3] if g.price else None,
@@ -265,15 +274,57 @@ async def add_try_on(
 # ---------- saved looks ----------
 
 async def list_looks(
-    session: AsyncSession, user_id: uuid.UUID, *, season: str | None = None, occasion: str | None = None
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    season: str | None = None,
+    occasion: str | None = None,
+    q: str | None = None,
+    sort: str = "newest",
+    favourite: bool | None = None,
 ) -> list[t.SavedLook]:
-    stmt = select(t.SavedLook).where(t.SavedLook.user_id == user_id).order_by(t.SavedLook.created_at.desc())
+    stmt = select(t.SavedLook).where(t.SavedLook.user_id == user_id)
+    newest = t.SavedLook.created_at.desc()
+    if sort == "oldest":
+        stmt = stmt.order_by(t.SavedLook.created_at.asc())
+    elif sort == "name":  # case-insensitive A-Z, ties newest first
+        stmt = stmt.order_by(func.lower(t.SavedLook.name), newest)
+    else:
+        stmt = stmt.order_by(newest)
+    for term in (q or "").lower().split()[:5]:  # every word must match the name or the note (LIKE wildcards escaped)
+        like = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        stmt = stmt.where(
+            or_(
+                func.lower(t.SavedLook.name).like(like, escape="\\"),
+                func.lower(func.coalesce(t.SavedLook.note, "")).like(like, escape="\\"),
+            )
+        )
     if occasion:
         stmt = stmt.where(t.SavedLook.occasion == occasion)
+    if favourite:
+        stmt = stmt.where(t.SavedLook.favourite.is_(True))
     looks = list((await session.scalars(stmt)).all())
     if season and season != "all":  # summer/winter also include all-season looks
         looks = [lk for lk in looks if _look_season(lk) in (season, "all")]
     return looks
+
+
+async def looks_summary(session: AsyncSession, user_id: uuid.UUID) -> dict[str, object]:
+    looks = list((await session.scalars(select(t.SavedLook).where(t.SavedLook.user_id == user_id))).all())
+    by_season: dict[str, int] = {}
+    for lk in looks:
+        season = _look_season(lk)
+        by_season[season] = by_season.get(season, 0) + 1
+    by_occasion: dict[str, int] = {}
+    for lk in looks:
+        if lk.occasion:
+            by_occasion[lk.occasion] = by_occasion.get(lk.occasion, 0) + 1
+    return {
+        "total": len(looks),
+        "favourites": sum(1 for lk in looks if lk.favourite),
+        "bySeason": by_season,
+        "byOccasion": by_occasion,
+    }
 
 
 async def get_look(session: AsyncSession, user_id: uuid.UUID, look_id: str) -> t.SavedLook:
@@ -307,8 +358,8 @@ async def get_shared_look(session: AsyncSession, token: str) -> models.SharedLoo
     renders = _renders(look)
     return models.SharedLook(
         name=look.name,
-        occasion=look.occasion,  # type: ignore[arg-type]
-        season=_look_season(look),  # type: ignore[arg-type]
+        occasion=cast(models.Occasion | None, look.occasion),
+        season=_look_season(look),
         imageUrl=renders[0].image_url if renders else None,
         items=[
             models.SharedItem(
@@ -335,6 +386,10 @@ async def update_look(session: AsyncSession, user_id: uuid.UUID, look_id: str, b
         look.name = changes["name"]
     if "occasion" in changes:
         look.occasion = changes["occasion"]
+    if changes.get("note") is not None:
+        look.note = changes["note"].strip() or None
+    if changes.get("favourite") is not None:
+        look.favourite = changes["favourite"]
     await session.commit()
     return await _reload_look(session, look.id)
 
@@ -356,6 +411,43 @@ async def delete_look(session: AsyncSession, user_id: uuid.UUID, look_id: str) -
             await session.execute(
                 sa_delete(t.TryOnResult).where(t.TryOnResult.id.in_(orphaned), t.TryOnResult.user_id == user_id)
             )
+    await session.commit()
+
+
+def export_out(e: t.LookExport) -> models.ExportVersion:
+    """Export state without links; signed links are added by the router."""
+    return models.ExportVersion(version=e.version, status=e.status, error=e.error)  # type: ignore[arg-type]
+
+
+async def start_export(session: AsyncSession, user_id: uuid.UUID, look_id: str) -> t.LookExport:
+    """Queue a new export version (pending) of one of my looks. Versions are never overwritten."""
+    look = await get_look(session, user_id, look_id)
+    await session.execute(select(t.SavedLook.id).where(t.SavedLook.id == look.id).with_for_update())
+    top = await session.scalar(select(func.max(t.LookExport.version)).where(t.LookExport.saved_look_id == look.id))
+    row = t.LookExport(saved_look_id=look.id, version=(top or 0) + 1, status="pending")
+    session.add(row)
+    await session.commit()
+    return row
+
+
+async def get_export(session: AsyncSession, user_id: uuid.UUID, look_id: str, version: int) -> t.LookExport:
+    look = await get_look(session, user_id, look_id)
+    row = await session.scalar(
+        select(t.LookExport).where(t.LookExport.saved_look_id == look.id, t.LookExport.version == version)
+    )
+    if row is None:
+        raise NotFoundError("Export not found")
+    return row
+
+
+async def finish_export(
+    session: AsyncSession, export_id: uuid.UUID, glb: bytes | None, usdz: bytes | None, error: str | None
+) -> None:
+    row = await session.get(t.LookExport, export_id)
+    if row is None:  # the look was deleted while the job ran
+        return
+    row.glb_data, row.usdz_data, row.error = glb, usdz, error
+    row.status = "ready" if error is None else "failed"
     await session.commit()
 
 
@@ -404,21 +496,89 @@ async def add_look(session: AsyncSession, user_id: uuid.UUID, body: models.Saved
     return await _reload_look(session, look.id)
 
 
+async def duplicate_look(session: AsyncSession, user_id: uuid.UUID, look_id: str) -> t.SavedLook:
+    """TNC-74: copy a look (garments, renders, occasion, suggestions). Not shared, no exports."""
+    src = await get_look(session, user_id, look_id)
+    suffix = " (copy)"
+    copy = t.SavedLook(
+        user_id=user_id,
+        name=src.name[: 200 - len(suffix)] + suffix,
+        occasion=src.occasion,
+        note=src.note,
+        suggestions=list(src.suggestions),
+        garments=[t.SavedLookGarment(garment_id=g.garment_id, position=g.position) for g in src.garments],
+        try_ons=[t.SavedLookTryOn(try_on_result_id=r.try_on_result_id) for r in src.try_ons],
+    )
+    session.add(copy)
+    await session.commit()
+    return await _reload_look(session, copy.id)
+
+
 # ---------- body profile ----------
 
 def _num(v: Decimal | None) -> float | None:
     return float(v) if v is not None else None
 
 
-def body_profile_out(row: t.BodyProfile | None) -> models.BodyProfile:
+def _measurements(row: t.BodyProfile | None) -> dict[str, float | None]:
+    if row is None:
+        return {"chestCm": None, "waistCm": None, "hipCm": None}
+    return {"chestCm": _num(row.chest_cm), "waistCm": _num(row.waist_cm), "hipCm": _num(row.hip_cm)}
+
+
+async def current_shape_key(session: AsyncSession, user_id: uuid.UUID, row: t.BodyProfile | None) -> str:
+    photo = await default_person_photo(session, user_id)
+    return body_shape.fit_key(str(photo.id) if photo else None, _num(row.height_cm) if row else None, _measurements(row))
+
+
+async def body_profile_for(session: AsyncSession, user_id: uuid.UUID) -> models.BodyProfile:
+    row = await get_body_profile(session, user_id)
+    return body_profile_out(row, await current_shape_key(session, user_id, row) if row and row.shape_betas else None)
+
+
+async def fit_body_shape(
+    session: AsyncSession, user_id: uuid.UUID, fitter: body_shape.ShapeFitter
+) -> t.BodyProfile:
+    """Fit (or reuse the cached fit of) the user's body shape. Raises NothingToFit / FitterUnavailable."""
+    row = await get_body_profile(session, user_id)
+    key = await current_shape_key(session, user_id, row)
+    if row is not None and row.shape_betas and row.shape_fit_key == key and row.shape_method == fitter.method:
+        return row  # unchanged photo and measurements: keep the cached fit
+    photo = await default_person_photo(session, user_id)
+    height = _num(row.height_cm) if row else None
+    meas = _measurements(row)
+    if photo is None and height is None and not any(meas.values()):
+        raise body_shape.NothingToFit
+    betas = await run_in_threadpool(fitter.fit, photo.data if photo else None, height, meas)
+    row = row or t.BodyProfile(user_id=user_id)
+    row.shape_betas = betas
+    row.shape_fit_key = key
+    row.shape_method = fitter.method
+    row.shape_fitted_at = datetime.now(UTC)
+    session.add(row)
+    await session.commit()
+    await session.refresh(row)
+    return row
+
+
+def body_profile_out(row: t.BodyProfile | None, current_key: str | None = None) -> models.BodyProfile:
     if row is None:
         return models.BodyProfile()
+    shape = None
+    if row.shape_betas and row.shape_fitted_at:
+        shape = models.BodyShape(
+            betas=list(row.shape_betas),
+            method=row.shape_method or "basic",
+            fittedAt=row.shape_fitted_at.isoformat(),
+            stale=current_key is not None and current_key != row.shape_fit_key,
+        )
     return models.BodyProfile(
         heightCm=_num(row.height_cm),
         measurements=models.BodyMeasurements(
             chestCm=_num(row.chest_cm), waistCm=_num(row.waist_cm), hipCm=_num(row.hip_cm)
         ),
         shapeModelUrl=row.shape_model_url,
+        shape=shape,
         updatedAt=row.updated_at.isoformat(),
     )
 
@@ -448,17 +608,90 @@ async def save_body_profile(
 # ---------- wardrobe (TNC-18) ----------
 
 async def list_garments(
-    session: AsyncSession, user_id: uuid.UUID, *, category: str | None, season: str | None, color: str | None
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    category: str | None,
+    season: str | None,
+    color: str | None,
+    q: str | None = None,
+    favourite: bool | None = None,
+    sort: str = "newest",
 ) -> list[t.Garment]:
     stmt = select(t.Garment).where(t.Garment.user_id == user_id)
+    if favourite:
+        stmt = stmt.where(t.Garment.favourite.is_(True))
+    terms = (q or "").lower().split()[:5]
+    for term in terms:
+        # Every word must match the title, brand, category or a colour (LIKE wildcards escaped).
+        like = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        stmt = stmt.where(
+            or_(
+                func.lower(func.coalesce(t.Garment.title, "")).like(like, escape="\\"),
+                func.lower(func.coalesce(t.Garment.brand, "")).like(like, escape="\\"),
+                t.Garment.category.like(like, escape="\\"),
+                func.lower(func.array_to_string(t.Garment.colors, " ")).like(like, escape="\\"),
+            )
+        )
     if category:
         stmt = stmt.where(t.Garment.category == category)
     if season:
         # "all"-season garments suit every season.
         stmt = stmt.where(t.Garment.season.in_([season, "all"]) if season != "all" else t.Garment.season == "all")
     if color:
-        stmt = stmt.where(color == any_(t.Garment.colors))
-    return list((await session.scalars(stmt.order_by(t.Garment.created_at.desc()))).all())
+        stmt = stmt.where(literal(color) == any_(t.Garment.colors))
+    newest = t.Garment.created_at.desc()
+    if sort == "oldest":
+        order = [t.Garment.created_at.asc()]
+    elif sort in ("name", "brand"):
+        col = t.Garment.title if sort == "name" else t.Garment.brand
+        # Case-insensitive A-Z; garments without a value go last, ties newest first.
+        order = [col.is_(None), func.lower(col), newest]
+    else:
+        order = [newest]
+    return list((await session.scalars(stmt.order_by(*order))).all())
+
+
+async def wardrobe_summary(session: AsyncSession, user_id: uuid.UUID) -> dict[str, object]:
+    rows = (
+        await session.execute(
+            select(t.Garment.category, func.count(), func.count().filter(t.Garment.favourite.is_(True)))
+            .where(t.Garment.user_id == user_id)
+            .group_by(t.Garment.category)
+        )
+    ).all()
+    return {
+        "total": sum(n for _, n, _ in rows),
+        "favourites": sum(f for _, _, f in rows),
+        "byCategory": {c: n for c, n, _ in rows},
+    }
+
+
+async def delete_garment(session: AsyncSession, user_id: uuid.UUID, garment_id: str) -> None:
+    """Remove a garment and its stored image files. Saved looks and try-on results keep working: the
+    join rows cascade away (FK), the looks themselves stay."""
+    (row,) = await get_garments(session, user_id, [garment_id])
+    links = {u for u in (row.image_url, row.original_image_url) if u}
+    await session.delete(row)
+    await session.flush()
+    for link in links:
+        marker_at = link.rfind("/uploads/")
+        if marker_at < 0:
+            continue
+        try:
+            key = uuid.UUID(link[marker_at + len("/uploads/") :])
+        except ValueError:
+            continue
+        still_used = await session.scalar(
+            select(t.Garment.id)
+            .where(t.Garment.user_id == user_id, (t.Garment.image_url == link) | (t.Garment.original_image_url == link))
+            .limit(1)
+        )
+        if still_used is None:
+            upload = await session.scalar(select(t.Upload).where(t.Upload.id == key, t.Upload.user_id == user_id))
+            if upload is not None:
+                await session.delete(upload)
+    await session.commit()
 
 
 async def update_garment(
@@ -469,6 +702,10 @@ async def update_garment(
     for field, column in (("title", "title"), ("category", "category"), ("season", "season")):
         if changes.get(field) is not None:
             setattr(row, column, changes[field])
+    if changes.get("brand") is not None:
+        row.brand = changes["brand"]
+    if changes.get("favourite") is not None:
+        row.favourite = changes["favourite"]
     if "colors" in changes and changes["colors"] is not None:
         row.colors = [c.strip().lower() for c in changes["colors"] if c.strip()][:3]
     await session.commit()

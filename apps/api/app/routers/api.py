@@ -1,24 +1,32 @@
+import secrets
 import time
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+import httpx
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import account, usage
+from app import account, signing, usage
 from app import repositories as repo
 from app.config import Settings, get_settings
-from app.db.session import get_session
+from app.db import tables as t
+from app.db.session import get_session, get_sessionmaker
 from app.deps import current_user_id, get_user
 from app.models import (
     BodyProfile,
     BodyProfileIn,
+    ExportVersion,
     Garment,
     GarmentSource,
     GarmentSourceUpload,
     GarmentUpdate,
+    HairstylePreview,
+    HairstylePreviewRequest,
     LookDetail,
+    LooksSummary,
     LookUpdate,
     Me,
     OutfitSuggestions,
@@ -36,8 +44,21 @@ from app.models import (
     UploadResult,
     Usage,
     UsageReport,
+    WardrobeSummary,
 )
-from app.services import ingest, normalize, stylist, tryon
+from app.services import (
+    avatar,
+    body_shape,
+    face_identity,
+    garment_mesh,
+    hairstyle,
+    ingest,
+    look_export,
+    normalize,
+    repose,
+    stylist,
+    tryon,
+)
 from app.services.uploads import MAX_UPLOAD_BYTES, PERSON_MIN_SIDE, UploadError, validate_image
 
 router = APIRouter()
@@ -64,7 +85,7 @@ async def my_usage(
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> Usage:
     data = await usage.summary(session, user_id, settings)
-    return Usage(tryOn=data["try_on"], suggestions=data["suggestions"])
+    return Usage.model_validate({"tryOn": data["try_on"], "suggestions": data["suggestions"]})
 
 
 @router.get("/admin/usage", response_model=UsageReport)
@@ -77,7 +98,7 @@ async def admin_usage(
     """Calls, failure rate, latency and cost per day across users. Only for ADMIN_USER_IDS."""
     if str(user_id) not in settings.admin_user_ids:
         raise HTTPException(403, "Not allowed")
-    return UsageReport(days=await usage.daily_report(session, days))
+    return UsageReport.model_validate({"days": await usage.daily_report(session, days)})
 
 
 @router.post("/me/photo-consent", response_model=Me)
@@ -113,7 +134,7 @@ async def delete_me(
 async def get_body_profile(
     session: AsyncSession = Depends(get_session), user_id: uuid.UUID = Depends(current_user_id)
 ) -> BodyProfile:
-    return repo.body_profile_out(await repo.get_body_profile(session, user_id))
+    return await repo.body_profile_for(session, user_id)
 
 
 @router.put("/me/body-profile", response_model=BodyProfile)
@@ -123,7 +144,57 @@ async def put_body_profile(
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> BodyProfile:
     """Only the signed-in user can change their own measurements (scoped by current_user_id)."""
-    return repo.body_profile_out(await repo.save_body_profile(session, user_id, body))
+    await repo.save_body_profile(session, user_id, body)
+    return await repo.body_profile_for(session, user_id)
+
+
+@router.get("/me/avatar.glb", response_class=Response)
+async def get_avatar(
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> Response:
+    """My rigged A-pose avatar (GLB): body from my locked shape, head textured with my own photo.
+
+    Built on demand and never stored. Needs photo consent and a fitted (or fittable) body shape.
+    """
+    if (await get_user(session, user_id)).photo_consent_at is None:
+        raise HTTPException(403, "Please review and accept how your photos are processed before building your avatar.")
+    try:
+        row = await repo.fit_body_shape(session, user_id, body_shape.get_fitter(settings.body_fitter))
+    except body_shape.NothingToFit as e:
+        raise HTTPException(422, "Add a photo or your height and measurements first.") from e
+    except body_shape.FitterUnavailable as e:
+        raise HTTPException(503, "Body shape fitting is not available right now.") from e
+    photo = await repo.default_person_photo(session, user_id)
+    try:
+        glb = await run_in_threadpool(
+            avatar.make_avatar, settings.avatar_backend, list(row.shape_betas or []), photo.data if photo else None
+        )
+    except avatar.AvatarUnavailable as e:
+        raise HTTPException(503, "Your avatar is not available right now.") from e
+    return Response(glb, media_type="model/gltf-binary", headers={"Cache-Control": "private, no-store"})
+
+
+@router.post("/me/body-profile/fit", response_model=BodyProfile)
+async def fit_body_shape(
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> BodyProfile:
+    """Estimate my body shape (SMPL-X betas) from my default photo and measurements.
+
+    Reuses the stored fit unless the default photo or measurements changed. Needs photo consent.
+    """
+    if (await get_user(session, user_id)).photo_consent_at is None:
+        raise HTTPException(403, "Please review and accept how your photos are processed before fitting your body shape.")
+    try:
+        await repo.fit_body_shape(session, user_id, body_shape.get_fitter(settings.body_fitter))
+    except body_shape.NothingToFit as e:
+        raise HTTPException(422, "Add a photo of yourself or your measurements first.") from e
+    except body_shape.FitterUnavailable as e:
+        raise HTTPException(503, "Body shape fitting is not available right now.") from e
+    return await repo.body_profile_for(session, user_id)
 
 
 async def read_limited_body(request: Request) -> bytes:
@@ -161,18 +232,37 @@ async def upload_image(
     except UploadError as e:
         raise HTTPException(e.status, str(e)) from e
     row = await repo.add_upload(session, user_id, content_type, body)
-    return UploadResult(id=str(row.id), imageUrl=_upload_url(settings, str(row.id)))
+    return UploadResult(id=str(row.id), imageUrl=signing.sign_url(_upload_url(settings, str(row.id)), user_id, settings))
+
+
+def _image_response(content_type: str, data: bytes) -> Response:
+    return Response(
+        data,
+        media_type=content_type,
+        headers={
+            "Cache-Control": f"private, max-age={signing.TTL_SECONDS}",
+            "Referrer-Policy": "no-referrer",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/uploads/{upload_id}", include_in_schema=False)
-async def get_upload_image(upload_id: str, session: AsyncSession = Depends(get_session)) -> Response:
+async def get_upload_image(
+    upload_id: str,
+    exp: str | None = None,
+    sig: str | None = None,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Served only with a valid, unexpired signature (TNC-58); <img> tags can't send tokens."""
     try:
         row = await repo.get_upload_by_link(session, upload_id)
     except repo.NotFoundError as e:
         raise HTTPException(404, "Unknown upload") from e
-    return Response(
-        row.data, media_type=row.content_type, headers={"Cache-Control": "private, max-age=3600"}
-    )
+    if not signing.verify("uploads", upload_id, row.user_id, exp, sig, settings):
+        raise HTTPException(403, "This link has expired. Reload to get a fresh one.")
+    return _image_response(row.content_type, row.data)
 
 
 def _upload_url(settings: Settings, upload_id: str) -> str:
@@ -243,12 +333,20 @@ async def get_render_image(render_id: str, session: AsyncSession = Depends(get_s
 
 
 @router.get("/photos/{photo_id}/image", include_in_schema=False)
-async def get_photo_image(photo_id: str, session: AsyncSession = Depends(get_session)) -> Response:
+async def get_photo_image(
+    photo_id: str,
+    exp: str | None = None,
+    sig: str | None = None,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
     try:
         row = await repo.get_person_photo_by_link(session, photo_id)
     except repo.NotFoundError as e:
         raise HTTPException(404, "Unknown photo") from e
-    return Response(row.data, media_type=row.content_type, headers={"Cache-Control": "private, max-age=3600"})
+    if not signing.verify("photos", photo_id, row.user_id, exp, sig, settings):
+        raise HTTPException(403, "This link has expired. Reload to get a fresh one.")
+    return _image_response(row.content_type, row.data)
 
 
 def _photo_url(settings: Settings, photo_id: str) -> str:
@@ -288,12 +386,27 @@ async def list_garments(
     category: Literal["top", "bottom", "dress", "outerwear", "shoes", "accessory"] | None = None,
     season: Literal["summer", "winter", "all"] | None = None,
     color: str | None = Query(default=None, max_length=30),
+    q: str | None = Query(default=None, max_length=60),
+    favourite: bool | None = None,
+    sort: Literal["newest", "oldest", "name", "brand"] = "newest",
     session: AsyncSession = Depends(get_session),
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> list[Garment]:
-    """My wardrobe, newest first. `season=summer` also includes all-season garments."""
-    rows = await repo.list_garments(session, user_id, category=category, season=season, color=color)
+    """My wardrobe, newest first by default (`sort`: newest, oldest, name or brand A-Z, blanks last). `season=summer` also includes all-season garments.
+
+    `q` is a case-insensitive search: every word must match the title, brand, category or a colour.
+    """
+    rows = await repo.list_garments(session, user_id, category=category, season=season, color=color, q=q, favourite=favourite, sort=sort)
     return [repo.garment_out(r) for r in rows]
+
+
+@router.get("/garments/summary", response_model=WardrobeSummary)
+async def wardrobe_summary(
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> WardrobeSummary:
+    """TNC-71: total pieces, favourites and a count per category (only categories I own)."""
+    return WardrobeSummary(**await repo.wardrobe_summary(session, user_id))
 
 
 @router.patch("/garments/{garment_id}", response_model=Garment)
@@ -310,6 +423,20 @@ async def update_garment(
         raise HTTPException(404, "Unknown garment id") from e
 
 
+@router.delete("/garments/{garment_id}", status_code=204)
+async def delete_garment(
+    garment_id: str,
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> Response:
+    """Remove a garment and its stored images; saved looks that used it keep existing."""
+    try:
+        await repo.delete_garment(session, user_id, garment_id)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, "Unknown garment id") from e
+    return Response(status_code=204)
+
+
 @router.post("/try-on", response_model=TryOnResult)
 async def try_on(
     req: TryOnRequest,
@@ -320,13 +447,61 @@ async def try_on(
     return repo.try_on_out(await _perform_try_on(session, user_id, settings, req))
 
 
+@router.post("/hairstyle-preview", response_model=HairstylePreview)
+async def hairstyle_preview(
+    req: HairstylePreviewRequest,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> HairstylePreview:
+    """Preview a hairstyle on my photo: hair region only, then the real face is restored and re-checked."""
+    if (await get_user(session, user_id)).photo_consent_at is None:
+        raise HTTPException(403, "Please review and accept how your photos are processed before trying on.")
+    person_url = await _person_url(session, user_id, settings, req.personPhotoId)  # chosen photo, else my default
+    if person_url is None:
+        raise HTTPException(404, "Add a photo of yourself first.")
+    await usage.check_limit(session, user_id, "try_on", settings)
+    async with usage.track(session, user_id, "try_on", settings):
+        try:
+            image_url = await hairstyle.preview(hairstyle.get_editor(settings.hair_backend), person_url, req.hairstyle)
+        except hairstyle.HairstyleUnavailable as e:
+            raise HTTPException(503, "Hairstyle preview is not available right now.") from e
+        except Exception as e:
+            raise HTTPException(422, "We couldn't read that photo. Try another one.") from e
+        score = await tryon.identity_score(person_url, image_url)
+        if score < settings.identity_threshold:
+            raise HTTPException(
+                409,
+                "We couldn't keep your face unchanged in this preview, so it was discarded. "
+                "Try again, or use a clearer, front-facing photo.",
+            )
+    return HairstylePreview(hairstyle=req.hairstyle, imageUrl=image_url, originalImageUrl=person_url, identityScore=score)
+
+
 async def _person_url(session: AsyncSession, user_id: uuid.UUID, settings: Settings, photo_id: str) -> str | None:
     """The user's chosen photo, else their default one, else None (a garment photo stands in until they add one)."""
+    row: t.PersonPhoto | None
     try:
         row = await repo.get_person_photo(session, user_id, photo_id)
     except repo.NotFoundError:
         row = await repo.default_person_photo(session, user_id)
-    return _photo_url(settings, str(row.id)) if row else None
+    return signing.sign_url(_photo_url(settings, str(row.id)), user_id, settings) if row else None
+
+
+async def _repose(session: AsyncSession, user_id: uuid.UUID, settings: Settings, image_url: str, pose: str) -> str:
+    try:
+        row = await repo.fit_body_shape(session, user_id, body_shape.get_fitter(settings.body_fitter))
+        betas = list(row.shape_betas or [])
+    except body_shape.NothingToFit:
+        betas = [0.0] * body_shape.N_BETAS  # no photo or measurements yet: neutral shape, size is still checked later
+    except body_shape.FitterUnavailable as e:
+        raise HTTPException(503, "Body shape fitting is not available right now.") from e
+    try:
+        return await repose.repose(repose.get_reposer(settings.repose_backend), image_url, pose, betas)
+    except repose.ReposeUnavailable as e:
+        raise HTTPException(503, "Changing pose is not available right now. Try again with your own pose.") from e
+    except repose.ShapeLockViolation as e:
+        raise HTTPException(409, "This render changed your body shape, so it was discarded. Try again.") from e
 
 
 async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: Settings, req: TryOnRequest):  # type: ignore[no-untyped-def]
@@ -350,11 +525,34 @@ async def _perform_try_on(session: AsyncSession, user_id: uuid.UUID, settings: S
         try:
             image_url = await tryon.get_provider(settings).render(person_url, garments, req)
             tryon.latency.record(time.perf_counter() - started)
+            if repose.pose_params(req.pose) is not None:  # TNC-25: pose changes, the stored body shape never does
+                image_url = await _repose(session, user_id, settings, image_url, req.pose)
+            composited = False
+            if settings.effective_face_composite:  # TNC-21: the real face goes back onto every render
+                fixed = await tryon.face_composite(person_url, image_url)
+                if fixed is not None:
+                    image_url, composited = fixed, True
             score = await tryon.identity_score(person_url, image_url)
+            if score < settings.identity_threshold and not composited:  # one retry: composite the real face back
+                fixed = await tryon.face_composite(person_url, image_url)
+                if fixed is not None:
+                    score = await tryon.identity_score(person_url, fixed)
+                    image_url = fixed
             if score < settings.identity_threshold:
                 raise HTTPException(
-                    409, "Render changed the face too much; retrying with a stronger face lock is required"
+                    409,
+                    "We couldn't keep your face unchanged in this render, so it was discarded. "
+                    "Try again, or use a clearer, front-facing photo.",
                 )
+            dev = await tryon.body_deviation(person_url, image_url)  # TNC-26: pose may change, size may not
+            if dev is not None and dev > settings.body_tolerance:
+                raise HTTPException(
+                    409,
+                    "This render changed your body proportions, so it was discarded. "
+                    "Try again, or use a full-length, front-facing photo.",
+                )
+            if req.makeup == "light":  # after compositing and the identity check; colour changes only
+                image_url = await tryon.light_makeup(image_url) or image_url
             image_url = await tryon.store_render(session, user_id, settings, image_url)
         except tryon.TryOnProviderError as e:
             raise HTTPException(e.status, str(e)) from e
@@ -378,7 +576,8 @@ async def suggestions(
         wardrobe = [repo.garment_out(r) for r in rows]
     await usage.check_limit(session, user_id, "suggestions", settings)
     async with usage.track(session, user_id, "suggestions", settings):
-        return await stylist.suggest(repo.garment_out(row), settings, wardrobe, req.mode)
+        result = await stylist.suggest(repo.garment_out(row), settings, wardrobe, req.mode)
+        return await stylist.attach_products(result, settings, req)
 
 
 # Suggestion kinds that can be rendered by the try-on provider (accessories follow later).
@@ -416,7 +615,7 @@ async def try_suggestion(
             raise HTTPException(404, "Unknown garment id") from e
         if owned.category != category:
             raise HTTPException(422, "Suggestion does not match the owned garment.")
-        treq = TryOnRequest(personPhotoId="default", garmentIds=[*req.garmentIds, str(owned.id)], pose=req.pose)
+        treq = TryOnRequest(personPhotoId="default", garmentIds=[*req.garmentIds, str(owned.id)], pose=req.pose, makeup=req.makeup)
         result = await _perform_try_on(session, user_id, settings, treq)
         return SuggestionTryOnResult(garment=repo.garment_out(owned), result=repo.try_on_out(result))
     link = req.suggestion.links[0].url if req.suggestion.links else None
@@ -429,7 +628,7 @@ async def try_suggestion(
         colors=req.suggestion.colors,
     )
     row = await repo.add_garment(session, user_id, piece)
-    treq = TryOnRequest(personPhotoId="default", garmentIds=[*req.garmentIds, str(row.id)], pose=req.pose)
+    treq = TryOnRequest(personPhotoId="default", garmentIds=[*req.garmentIds, str(row.id)], pose=req.pose, makeup=req.makeup)
     result = await _perform_try_on(session, user_id, settings, treq)
     return SuggestionTryOnResult(garment=repo.garment_out(row), result=repo.try_on_out(result))
 
@@ -438,11 +637,190 @@ async def try_suggestion(
 async def list_looks(
     season: Literal["summer", "winter", "all"] | None = None,
     occasion: Literal["casual", "work", "party", "sport", "formal", "travel"] | None = None,
+    q: str | None = Query(default=None, max_length=60),
+    sort: Literal["newest", "oldest", "name"] = "newest",
+    favourite: bool | None = None,
     session: AsyncSession = Depends(get_session),
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> list[SavedLook]:
-    looks = await repo.list_looks(session, user_id, season=season, occasion=occasion)
+    """`q` is a case-insensitive search: every word must match the look name or private note. `sort`: newest (default), oldest or name A-Z."""
+    looks = await repo.list_looks(session, user_id, season=season, occasion=occasion, q=q, sort=sort, favourite=favourite)
     return [repo.look_out(look) for look in looks]
+
+
+@router.get("/looks/summary", response_model=LooksSummary)
+async def looks_summary(
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> LooksSummary:
+    """TNC-78: total saved looks, favourites and a count per season (only seasons I have looks for)."""
+    return LooksSummary(**await repo.looks_summary(session, user_id))
+
+
+@router.get("/looks/{look_id}/avatar.glb", response_class=Response)
+async def get_look_avatar(
+    look_id: str,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> Response:
+    """My avatar wearing this look (GLB): garment templates draped in layer order on my locked body shape.
+
+    Built on demand and never stored. Accessories have no 3D template yet and are left out.
+    """
+    try:
+        look = await repo.get_look(session, user_id, look_id)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+    glb = await _look_glb(session, user_id, settings, look)
+    return Response(glb, media_type="model/gltf-binary", headers={"Cache-Control": "private, no-store"})
+
+
+async def _look_glb(session: AsyncSession, user_id: uuid.UUID, settings: Settings, look: "t.SavedLook") -> bytes:
+    """GLB of the user's avatar wearing the look; raises HTTPException with a user-facing reason."""
+    if (await get_user(session, user_id)).photo_consent_at is None:
+        raise HTTPException(403, "Please review and accept how your photos are processed before building your avatar.")
+    try:
+        row = await repo.fit_body_shape(session, user_id, body_shape.get_fitter(settings.body_fitter))
+    except body_shape.NothingToFit as e:
+        raise HTTPException(422, "Add a photo or your height and measurements first.") from e
+    except body_shape.FitterUnavailable as e:
+        raise HTTPException(503, "Body shape fitting is not available right now.") from e
+    try:
+        garments = tryon.layer_order([g.garment for g in look.garments if g.garment.category != "accessory"])
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    photo = await repo.default_person_photo(session, user_id)
+    betas = list(row.shape_betas or [])
+    meshes = []
+    for g in garments:
+        image = await _own_image_bytes(settings, g.image_url)
+        meshes.append(garment_mesh.build_garment_mesh(g.category, g.title, betas, image, list(g.colors or [])))
+    try:
+        glb = await run_in_threadpool(avatar.make_avatar, settings.avatar_backend, betas, photo.data if photo else None, meshes)
+    except avatar.AvatarUnavailable as e:
+        raise HTTPException(503, "Your avatar is not available right now.") from e
+    return glb
+
+
+async def _own_image_bytes(settings: Settings, url: str) -> bytes | None:
+    """Texture bytes for a garment image, only from data: URLs or this API's own origin (never arbitrary hosts)."""
+    if not (url.startswith(("data:", settings.public_api_url.rstrip("/") + "/"))):
+        return None
+    try:
+        return await face_identity.load_image_bytes(url)
+    except (httpx.HTTPError, ValueError):
+        return None
+
+
+_FALLBACK_SIGNING_KEY = secrets.token_hex(32)  # per process; set EXPORT_SIGNING_KEY in production
+
+
+def _signing_key(settings: Settings) -> str:
+    return settings.export_signing_key or _FALLBACK_SIGNING_KEY
+
+
+def _export_with_links(settings: Settings, look_id: str, e: "t.LookExport") -> ExportVersion:
+    out = repo.export_out(e)
+    if e.status == "ready":
+        exp = int(time.time()) + settings.export_url_ttl_seconds
+        base = settings.public_api_url.rstrip("/") + f"/looks/{look_id}/export/v{e.version}"
+        key = _signing_key(settings)
+        out.glbUrl = f"{base}.glb?exp={exp}&sig={look_export.sign(key, look_id, e.version, 'glb', exp)}"
+        out.usdzUrl = f"{base}.usdz?exp={exp}&sig={look_export.sign(key, look_id, e.version, 'usdz', exp)}"
+        out.expiresAt = exp
+    return out
+
+
+async def _run_export(user_id: uuid.UUID, look_id: str, export_id: uuid.UUID, settings: Settings) -> None:
+    """Background job: build the GLB, derive the USDZ, store both on the export row."""
+    glb = usdz = None
+    error: str | None = None
+    async with get_sessionmaker()() as session:
+        try:
+            look = await repo.get_look(session, user_id, look_id)
+            glb = await _look_glb(session, user_id, settings, look)
+            usdz = await run_in_threadpool(look_export.glb_to_usdz, glb)
+        except HTTPException as e:
+            glb = usdz = None
+            error = str(e.detail)
+        except Exception:
+            glb = usdz = None
+            error = "The export could not be built."
+        await repo.finish_export(session, export_id, glb, usdz, error)
+
+
+@router.post("/looks/{look_id}/export", response_model=ExportVersion, status_code=202)
+async def start_look_export(
+    look_id: str,
+    background: BackgroundTasks,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> ExportVersion:
+    """Queue an AR/VR export (GLB + USDZ) as a new version. Poll ``GET /looks/{id}/export/v{n}``."""
+    try:
+        row = await repo.start_export(session, user_id, look_id)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+    background.add_task(_run_export, user_id, look_id, row.id, settings)
+    return repo.export_out(row)
+
+
+@router.get("/looks/{look_id}/export", response_model=list[ExportVersion])
+async def list_look_exports(
+    look_id: str,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> list[ExportVersion]:
+    try:
+        look = await repo.get_look(session, user_id, look_id)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+    return [_export_with_links(settings, look_id, e) for e in look.exports]
+
+
+@router.get("/looks/{look_id}/export/v{version}.{fmt}", response_class=Response)
+async def download_look_export(
+    look_id: str,
+    version: int,
+    fmt: Literal["glb", "usdz"],
+    exp: int,
+    sig: str,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Signed, short-lived download. The signature is the only credential (so AR viewers can fetch it)."""
+    if not look_export.verify(_signing_key(settings), look_id, version, fmt, exp, sig):
+        raise HTTPException(403, "This link has expired or is not valid.")
+    try:
+        lid = uuid.UUID(look_id)
+    except ValueError as e:
+        raise HTTPException(404, "Export not found") from e
+    row = await session.scalar(
+        select(t.LookExport).where(t.LookExport.saved_look_id == lid, t.LookExport.version == version)
+    )
+    data = None if row is None else (row.glb_data if fmt == "glb" else row.usdz_data)
+    if data is None:
+        raise HTTPException(404, "Export not found")
+    media = "model/gltf-binary" if fmt == "glb" else "model/vnd.usdz+zip"
+    return Response(data, media_type=media, headers={"Cache-Control": "private, no-store"})
+
+
+@router.get("/looks/{look_id}/export/v{version}", response_model=ExportVersion)
+async def get_look_export(
+    look_id: str,
+    version: int,
+    settings: Settings = Depends(get_settings),
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> ExportVersion:
+    try:
+        row = await repo.get_export(session, user_id, look_id, version)
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+    return _export_with_links(settings, look_id, row)
 
 
 @router.get("/looks/{look_id}", response_model=LookDetail)
@@ -509,6 +887,17 @@ async def save_look(
     except repo.NotFoundError as e:
         raise HTTPException(404, str(e)) from e
     return repo.look_out(look)
+
+
+@router.post("/looks/{look_id}/duplicate", response_model=SavedLook, status_code=201)
+async def duplicate_look(
+    look_id: str, session: AsyncSession = Depends(get_session), user_id: uuid.UUID = Depends(current_user_id)
+) -> SavedLook:
+    """Copy one of my looks as "<name> (copy)". The copy is private (not shared) and has no exports."""
+    try:
+        return repo.look_out(await repo.duplicate_look(session, user_id, look_id))
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
 
 
 # ---------- sharing a look (TNC-36) ----------

@@ -7,8 +7,10 @@ from typing import Any
 
 from sqlalchemy import (
     REAL,
+    Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -142,6 +144,11 @@ class BodyProfile(Base):
     waist_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
     hip_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
     shape_model_url: Mapped[str | None] = mapped_column(Text)
+    # Fitted body shape (TNC-24): SMPL-X betas, system-owned. Refit only when shape_fit_key changes.
+    shape_betas: Mapped[list[float] | None] = mapped_column(ARRAY(Float))
+    shape_fit_key: Mapped[str | None] = mapped_column(Text)  # hash of default photo + measurements
+    shape_method: Mapped[str | None] = mapped_column(Text)
+    shape_fitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
@@ -171,6 +178,7 @@ class Garment(Base):
     price_currency: Mapped[str | None] = mapped_column(String(3))
     colors: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default=text("'{}'"))
     season: Mapped[str] = mapped_column(Text, nullable=False, server_default="all")
+    favourite: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))  # TNC-68
     created_at: Mapped[datetime] = _created()
 
 
@@ -230,6 +238,8 @@ class SavedLook(Base):
     occasion: Mapped[str | None] = mapped_column(Text)
     # TNC-36: unguessable token of the revocable public link; NULL = not shared (the default).
     share_token: Mapped[str | None] = mapped_column(Text)
+    favourite: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))  # TNC-75
+    note: Mapped[str | None] = mapped_column(Text)  # TNC-76: private note, never on the shared link
     # Suggestion items the user kept (shape: packages/shared SuggestionItem[]).
     suggestions: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
@@ -293,6 +303,10 @@ class LookExport(Base):
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default="pending")
     glb_url: Mapped[str | None] = mapped_column(Text)
     usdz_url: Mapped[str | None] = mapped_column(Text)
+    # TNC-39: the export bytes live here (private, never a public URL) and go with the look / the account.
+    glb_data: Mapped[bytes | None] = mapped_column(LargeBinary)
+    usdz_data: Mapped[bytes | None] = mapped_column(LargeBinary)
+    error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _created()
 
 
