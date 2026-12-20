@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@clerk/nextjs": "^7.12.4",
+    "@clerk/nextjs": "^7.15.1",
     "@google/model-viewer": "^4.0.0",
     "@tnc/shared": "*",
     "next": "15.5.29",
@@ -23,9 +23,9 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^15.5.29",
+    "eslint-config-next": "^15.5.31",
     "eslint-plugin-react-hooks": "^5.2.0",
     "typescript": "~5.8.3",
-    "typescript-eslint": "^8.75.0"
+    "typescript-eslint": "^8.76.0"
   }
 }
