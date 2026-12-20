@@ -68,6 +68,8 @@ def look_out(look: t.SavedLook) -> models.SavedLook:
     renders = _renders(look)
     return models.SavedLook(
         occasion=look.occasion,
+        favourite=look.favourite,
+        note=look.note,
         season=_look_season(look),
         thumbnailUrl=renders[0].image_url if renders else None,
         id=str(look.id),
@@ -269,15 +271,57 @@ async def add_try_on(
 # ---------- saved looks ----------
 
 async def list_looks(
-    session: AsyncSession, user_id: uuid.UUID, *, season: str | None = None, occasion: str | None = None
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    season: str | None = None,
+    occasion: str | None = None,
+    q: str | None = None,
+    sort: str = "newest",
+    favourite: bool | None = None,
 ) -> list[t.SavedLook]:
-    stmt = select(t.SavedLook).where(t.SavedLook.user_id == user_id).order_by(t.SavedLook.created_at.desc())
+    stmt = select(t.SavedLook).where(t.SavedLook.user_id == user_id)
+    newest = t.SavedLook.created_at.desc()
+    if sort == "oldest":
+        stmt = stmt.order_by(t.SavedLook.created_at.asc())
+    elif sort == "name":  # case-insensitive A-Z, ties newest first
+        stmt = stmt.order_by(func.lower(t.SavedLook.name), newest)
+    else:
+        stmt = stmt.order_by(newest)
+    for term in (q or "").lower().split()[:5]:  # every word must match the name or the note (LIKE wildcards escaped)
+        like = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        stmt = stmt.where(
+            or_(
+                func.lower(t.SavedLook.name).like(like, escape="\\"),
+                func.lower(func.coalesce(t.SavedLook.note, "")).like(like, escape="\\"),
+            )
+        )
     if occasion:
         stmt = stmt.where(t.SavedLook.occasion == occasion)
+    if favourite:
+        stmt = stmt.where(t.SavedLook.favourite.is_(True))
     looks = list((await session.scalars(stmt)).all())
     if season and season != "all":  # summer/winter also include all-season looks
         looks = [lk for lk in looks if _look_season(lk) in (season, "all")]
     return looks
+
+
+async def looks_summary(session: AsyncSession, user_id: uuid.UUID) -> dict[str, object]:
+    looks = list((await session.scalars(select(t.SavedLook).where(t.SavedLook.user_id == user_id))).all())
+    by_season: dict[str, int] = {}
+    for lk in looks:
+        season = _look_season(lk)
+        by_season[season] = by_season.get(season, 0) + 1
+    by_occasion: dict[str, int] = {}
+    for lk in looks:
+        if lk.occasion:
+            by_occasion[lk.occasion] = by_occasion.get(lk.occasion, 0) + 1
+    return {
+        "total": len(looks),
+        "favourites": sum(1 for lk in looks if lk.favourite),
+        "bySeason": by_season,
+        "byOccasion": by_occasion,
+    }
 
 
 async def get_look(session: AsyncSession, user_id: uuid.UUID, look_id: str) -> t.SavedLook:
@@ -339,6 +383,10 @@ async def update_look(session: AsyncSession, user_id: uuid.UUID, look_id: str, b
         look.name = changes["name"]
     if "occasion" in changes:
         look.occasion = changes["occasion"]
+    if changes.get("note") is not None:
+        look.note = changes["note"].strip() or None
+    if changes.get("favourite") is not None:
+        look.favourite = changes["favourite"]
     await session.commit()
     return await _reload_look(session, look.id)
 
@@ -445,6 +493,24 @@ async def add_look(session: AsyncSession, user_id: uuid.UUID, body: models.Saved
     return await _reload_look(session, look.id)
 
 
+async def duplicate_look(session: AsyncSession, user_id: uuid.UUID, look_id: str) -> t.SavedLook:
+    """TNC-74: copy a look (garments, renders, occasion, suggestions). Not shared, no exports."""
+    src = await get_look(session, user_id, look_id)
+    suffix = " (copy)"
+    copy = t.SavedLook(
+        user_id=user_id,
+        name=src.name[: 200 - len(suffix)] + suffix,
+        occasion=src.occasion,
+        note=src.note,
+        suggestions=list(src.suggestions),
+        garments=[t.SavedLookGarment(garment_id=g.garment_id, position=g.position) for g in src.garments],
+        try_ons=[t.SavedLookTryOn(try_on_result_id=r.try_on_result_id) for r in src.try_ons],
+    )
+    session.add(copy)
+    await session.commit()
+    return await _reload_look(session, copy.id)
+
+
 # ---------- body profile ----------
 
 def _num(v: Decimal | None) -> float | None:
@@ -547,6 +613,7 @@ async def list_garments(
     color: str | None,
     q: str | None = None,
     favourite: bool | None = None,
+    sort: str = "newest",
 ) -> list[t.Garment]:
     stmt = select(t.Garment).where(t.Garment.user_id == user_id)
     if favourite:
@@ -570,7 +637,31 @@ async def list_garments(
         stmt = stmt.where(t.Garment.season.in_([season, "all"]) if season != "all" else t.Garment.season == "all")
     if color:
         stmt = stmt.where(color == any_(t.Garment.colors))
-    return list((await session.scalars(stmt.order_by(t.Garment.created_at.desc()))).all())
+    newest = t.Garment.created_at.desc()
+    if sort == "oldest":
+        order = [t.Garment.created_at.asc()]
+    elif sort in ("name", "brand"):
+        col = t.Garment.title if sort == "name" else t.Garment.brand
+        # Case-insensitive A-Z; garments without a value go last, ties newest first.
+        order = [col.is_(None), func.lower(col), newest]
+    else:
+        order = [newest]
+    return list((await session.scalars(stmt.order_by(*order))).all())
+
+
+async def wardrobe_summary(session: AsyncSession, user_id: uuid.UUID) -> dict[str, object]:
+    rows = (
+        await session.execute(
+            select(t.Garment.category, func.count(), func.count().filter(t.Garment.favourite.is_(True)))
+            .where(t.Garment.user_id == user_id)
+            .group_by(t.Garment.category)
+        )
+    ).all()
+    return {
+        "total": sum(n for _, n, _ in rows),
+        "favourites": sum(f for _, _, f in rows),
+        "byCategory": {c: n for c, n, _ in rows},
+    }
 
 
 async def delete_garment(session: AsyncSession, user_id: uuid.UUID, garment_id: str) -> None:
@@ -608,6 +699,8 @@ async def update_garment(
     for field, column in (("title", "title"), ("category", "category"), ("season", "season")):
         if changes.get(field) is not None:
             setattr(row, column, changes[field])
+    if changes.get("brand") is not None:
+        row.brand = changes["brand"]
     if changes.get("favourite") is not None:
         row.favourite = changes["favourite"]
     if "colors" in changes and changes["colors"] is not None:

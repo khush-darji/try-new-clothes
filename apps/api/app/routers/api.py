@@ -26,6 +26,7 @@ from app.models import (
     HairstylePreview,
     HairstylePreviewRequest,
     LookDetail,
+    LooksSummary,
     LookUpdate,
     Me,
     OutfitSuggestions,
@@ -43,6 +44,7 @@ from app.models import (
     UploadResult,
     Usage,
     UsageReport,
+    WardrobeSummary,
 )
 from app.services import (
     avatar,
@@ -359,15 +361,25 @@ async def list_garments(
     color: str | None = Query(default=None, max_length=30),
     q: str | None = Query(default=None, max_length=60),
     favourite: bool | None = None,
+    sort: Literal["newest", "oldest", "name", "brand"] = "newest",
     session: AsyncSession = Depends(get_session),
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> list[Garment]:
-    """My wardrobe, newest first. `season=summer` also includes all-season garments.
+    """My wardrobe, newest first by default (`sort`: newest, oldest, name or brand A-Z, blanks last). `season=summer` also includes all-season garments.
 
     `q` is a case-insensitive search: every word must match the title, brand, category or a colour.
     """
-    rows = await repo.list_garments(session, user_id, category=category, season=season, color=color, q=q, favourite=favourite)
+    rows = await repo.list_garments(session, user_id, category=category, season=season, color=color, q=q, favourite=favourite, sort=sort)
     return [repo.garment_out(r) for r in rows]
+
+
+@router.get("/garments/summary", response_model=WardrobeSummary)
+async def wardrobe_summary(
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> WardrobeSummary:
+    """TNC-71: total pieces, favourites and a count per category (only categories I own)."""
+    return WardrobeSummary(**await repo.wardrobe_summary(session, user_id))
 
 
 @router.patch("/garments/{garment_id}", response_model=Garment)
@@ -597,11 +609,24 @@ async def try_suggestion(
 async def list_looks(
     season: Literal["summer", "winter", "all"] | None = None,
     occasion: Literal["casual", "work", "party", "sport", "formal", "travel"] | None = None,
+    q: str | None = Query(default=None, max_length=60),
+    sort: Literal["newest", "oldest", "name"] = "newest",
+    favourite: bool | None = None,
     session: AsyncSession = Depends(get_session),
     user_id: uuid.UUID = Depends(current_user_id),
 ) -> list[SavedLook]:
-    looks = await repo.list_looks(session, user_id, season=season, occasion=occasion)
+    """`q` is a case-insensitive search: every word must match the look name or private note. `sort`: newest (default), oldest or name A-Z."""
+    looks = await repo.list_looks(session, user_id, season=season, occasion=occasion, q=q, sort=sort, favourite=favourite)
     return [repo.look_out(look) for look in looks]
+
+
+@router.get("/looks/summary", response_model=LooksSummary)
+async def looks_summary(
+    session: AsyncSession = Depends(get_session),
+    user_id: uuid.UUID = Depends(current_user_id),
+) -> LooksSummary:
+    """TNC-78: total saved looks, favourites and a count per season (only seasons I have looks for)."""
+    return LooksSummary(**await repo.looks_summary(session, user_id))
 
 
 @router.get("/looks/{look_id}/avatar.glb", response_class=Response)
@@ -834,6 +859,17 @@ async def save_look(
     except repo.NotFoundError as e:
         raise HTTPException(404, str(e)) from e
     return repo.look_out(look)
+
+
+@router.post("/looks/{look_id}/duplicate", response_model=SavedLook, status_code=201)
+async def duplicate_look(
+    look_id: str, session: AsyncSession = Depends(get_session), user_id: uuid.UUID = Depends(current_user_id)
+) -> SavedLook:
+    """Copy one of my looks as "<name> (copy)". The copy is private (not shared) and has no exports."""
+    try:
+        return repo.look_out(await repo.duplicate_look(session, user_id, look_id))
+    except repo.NotFoundError as e:
+        raise HTTPException(404, str(e)) from e
 
 
 # ---------- sharing a look (TNC-36) ----------

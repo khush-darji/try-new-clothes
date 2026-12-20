@@ -34,6 +34,7 @@ test("walkthrough", { tag: "@video" }, async ({ page }, testInfo) => {
   await pause();
 
   await page.getByRole("link", { name: "View saved looks" }).click();
+  await expect(page.getByTestId("looks-summary")).toContainText(/\d+ looks? · \d+ favourites?/); // TNC-78
   await expect(page.getByRole("heading", { name })).toBeVisible();
   await pause();
 
@@ -50,6 +51,8 @@ test("walkthrough", { tag: "@video" }, async ({ page }, testInfo) => {
   // TNC-15: add a garment from a photo.
   await page.getByLabel("Garment photo", { exact: true }).setInputFiles(path.join(__dirname, "../fixtures/red-tee.png"));
   await expect(page.getByText(/Added to your wardrobe as/)).toBeVisible();
+  // TNC-71: the summary line counts my pieces (the tee plus the uploaded red tee, at least).
+  await expect(page.getByTestId("wardrobe-summary")).toContainText(/\d+ pieces · 0 favourites/);
   await shot(page, testInfo, "wardrobe-upload");
   await pause();
 

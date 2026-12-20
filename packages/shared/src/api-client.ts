@@ -4,6 +4,10 @@ import type {
   Garment,
   GarmentCategory,
   GarmentSeason,
+  GarmentSort,
+  LookSort,
+  WardrobeSummary,
+  LooksSummary,
   GarmentSource,
   GarmentUpdate,
   PersonPhoto,
@@ -101,10 +105,12 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     saveBodyProfile: (input: BodyProfileInput) =>
       call<BodyProfile>("/me/body-profile", { method: "PUT", body: JSON.stringify(input) }),
     fitBodyShape: () => call<BodyProfile>("/me/body-profile/fit", { method: "POST" }),
-    listGarments: (filters: { category?: GarmentCategory; season?: GarmentSeason; color?: string; q?: string; favourite?: boolean } = {}) => {
+    listGarments: (filters: { category?: GarmentCategory; season?: GarmentSeason; color?: string; q?: string; favourite?: boolean; sort?: GarmentSort } = {}) => {
       const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v).map(([k, v]) => [k, String(v)]));
       return call<Garment[]>(`/garments${query(q)}`);
     },
+    /** TNC-71: total pieces, favourites and count per category. */
+    wardrobeSummary: () => call<WardrobeSummary>("/garments/summary"),
     updateGarment: (id: string, update: GarmentUpdate) =>
       call<Garment>(`/garments/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(update) }),
     /** TNC-67: remove a garment and its stored images; saved looks that used it stay. */
@@ -128,14 +134,18 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     /** TNC-31: render a suggested piece together with the current outfit (max 2 existing pieces). */
     trySuggestion: (req: SuggestionTryOnRequest) =>
       call<SuggestionTryOnResult>("/suggestions/try-on", { method: "POST", body: JSON.stringify(req) }),
-    listLooks: (filters: { season?: GarmentSeason; occasion?: Occasion } = {}) => {
-      const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as Array<[string, string]>);
+    listLooks: (filters: { season?: GarmentSeason; occasion?: Occasion; q?: string; favourite?: boolean; sort?: LookSort } = {}) => {
+      const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v).map(([k, v]) => [k, String(v)]));
       return call<SavedLook[]>(`/looks${query(q)}`);
     },
+    /** TNC-78: total saved looks, favourites and count per season. */
+    looksSummary: () => call<LooksSummary>("/looks/summary"),
     getLook: (id: string) => call<LookDetail>(`/looks/${encodeURIComponent(id)}`),
     updateLook: (id: string, update: LookUpdate) =>
       call<LookDetail>(`/looks/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(update) }),
     deleteLook: (id: string) => call<void>(`/looks/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    /** TNC-74: copy a look as "<name> (copy)"; the copy is private and has no exports. */
+    duplicateLook: (id: string) => call<SavedLook>(`/looks/${encodeURIComponent(id)}/duplicate`, { method: "POST" }),
     rerenderLook: (id: string, pose: Pose) =>
       call<LookDetail>(`/looks/${encodeURIComponent(id)}/render`, { method: "POST", body: JSON.stringify({ pose }) }),
     /** TNC-36: private link. Off by default; revoke any time. */

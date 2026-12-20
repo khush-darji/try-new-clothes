@@ -98,6 +98,26 @@ env:
     element: "(?i)save look"
     direction: DOWN
 - tapOn: "(?i)save look"
+# The saved card replaces the "Name this look" card and the page can re-scroll; Maestro only sees
+# on-screen elements, so look for the confirmation in both directions before asserting.
+- runFlow:
+    when:
+      notVisible: "Saved “Look with Classic White Tee”"
+    commands:
+      - scrollUntilVisible:
+          element: "Saved “Look with Classic White Tee”"
+          direction: UP
+          timeout: 10000
+          optional: true
+- runFlow:
+    when:
+      notVisible: "Saved “Look with Classic White Tee”"
+    commands:
+      - scrollUntilVisible:
+          element: "Saved “Look with Classic White Tee”"
+          direction: DOWN
+          timeout: 10000
+          optional: true
 - extendedWaitUntil:
     visible: "Saved “Look with Classic White Tee”"
     timeout: 30000

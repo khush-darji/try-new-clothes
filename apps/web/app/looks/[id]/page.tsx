@@ -17,6 +17,7 @@ export default function LookPage() {
   const [detail, setDetail] = useState<LookDetail | null>(null);
   const [name, setName] = useState("");
   const [occasion, setOccasion] = useState<Occasion | "">("");
+  const [note, setNote] = useState("");
   const [pose, setPose] = useState<Pose>("original");
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,12 +30,27 @@ export default function LookPage() {
     setDetail(d);
     setName(d.look.name);
     setOccasion(d.look.occasion ?? "");
+    setNote(d.look.note ?? "");
   };
   useEffect(() => {
     api.getLook(id).then(show).catch((e: unknown) => setError(String(e)));
     api.getShare(id).then(setShare).catch(() => undefined);
     api.listExports(id).then(setExports).catch(() => undefined);
   }, [api, id]);
+
+  // TNC-74: copy this look (private, no exports) and open the copy.
+  async function duplicate() {
+    setBusy(true);
+    setError(null);
+    try {
+      const copy = await api.duplicateLook(id);
+      router.push(`/looks/${copy.id}`);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   // TNC-39: queue an export, then poll until it is ready or failed.
   async function startExport() {
@@ -94,6 +110,10 @@ export default function LookPage() {
       <section className="card">
         <p><Link href="/looks">← All looks</Link></p>
         <h1 style={{ marginTop: 0 }}>{look.name}</h1>
+        <button className="btn" style={{ background: "var(--muted)" }} disabled={busy} aria-pressed={look.favourite}
+          onClick={() => act(() => api.updateLook(id, { favourite: !look.favourite }), look.favourite ? "Removed from favourites" : "Added to favourites")}>
+          {look.favourite ? "★ Favourite" : "☆ Favourite"}
+        </button>
         <p className="muted">
           {look.season === "all" ? "all seasons" : look.season}
           {look.occasion ? ` · ${look.occasion}` : ""} · AR/VR export: {look.export?.status ?? "not started"}
@@ -144,6 +164,15 @@ export default function LookPage() {
           Save changes
         </button>
 
+        <h2>My note</h2>
+        <p className="muted">Only you can see this. It is never on the shared link.</p>
+        <label htmlFor="look-note">Note</label>
+        <textarea id="look-note" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+        <button className="btn" style={{ marginTop: 8 }} disabled={busy}
+          onClick={() => act(() => api.updateLook(id, { note }), "Note saved")}>
+          Save note
+        </button>
+
         <h2>Re-render</h2>
         <PosePicker name="look-pose" value={pose} onChange={setPose} />
         <button className="btn" style={{ marginTop: 12 }} disabled={busy}
@@ -181,6 +210,9 @@ export default function LookPage() {
               onClick={() => toggleShare(false)}>Turn off link</button>
           </>
         )}
+
+        <h2>Duplicate</h2>
+        <button className="btn" disabled={busy} onClick={duplicate}>Duplicate look</button>
 
         <h2>Delete</h2>
         {!confirmDelete ? (
