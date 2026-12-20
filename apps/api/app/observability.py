@@ -35,7 +35,8 @@ def scrub_event(event: dict[str, Any], hint: dict[str, Any] | None = None) -> di
                 k: (REDACTED if k.lower() in _DROPPED_HEADERS else v) for k, v in headers.items()
             }
     event.pop("user", None)  # no emails or IPs; the user id is enough to correlate and is added by the app
-    return _scrub_value(event)
+    scrubbed: dict[str, Any] = _scrub_value(event)
+    return scrubbed
 
 
 def init_sentry(settings: Settings) -> bool:
@@ -44,12 +45,12 @@ def init_sentry(settings: Settings) -> bool:
         return False
     import sentry_sdk
 
-    sentry_sdk.init(
+    sentry_sdk.init(  # type: ignore[call-arg]  # sentry-sdk's init stub lags its runtime kwargs (send_default_pii)
         dsn=settings.sentry_dsn,
         environment=settings.sentry_environment,
         send_default_pii=False,
         max_request_body_size="never",
-        before_send=scrub_event,
+        before_send=scrub_event,  # type: ignore[arg-type]  # our scrubber takes plain dicts, sentry types Event
         before_breadcrumb=lambda crumb, hint: _scrub_value(crumb),
     )
     return True

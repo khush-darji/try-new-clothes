@@ -36,7 +36,7 @@ def test_grade_flags_missing_coverage() -> None:
 
 
 def test_grade_flags_two_accents() -> None:
-    items = full() + [item("accessory", colors=["green"]), item("accessory", colors=["purple"])]
+    items = [*full(), item("accessory", colors=["green"]), item("accessory", colors=["purple"])]
     assert stylist_eval.grade(ANCHOR, OutfitSuggestions(anchorGarmentId="a", items=items)).colour
 
 
