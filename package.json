@@ -83,6 +83,9 @@
     "decode-uri-component": "^0.5.1",
     "stream-json": "$stream-json",
     "expo-modules-core": "2.5.0",
-    "plist": "^5.0.1"
+    "plist": "^5.0.1",
+    "@playwright/test": "1.66.0",
+    "playwright": "1.66.0",
+    "playwright-core": "1.66.0"
   }
 }
