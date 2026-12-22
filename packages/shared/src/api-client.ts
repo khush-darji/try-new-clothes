@@ -91,6 +91,14 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     return (await res.json()) as T;
   }
 
+  /** Binary responses (GLB), with the same auth as JSON calls: <model-viewer> can't send a token itself. */
+  async function blob(path: string): Promise<Blob> {
+    const token = options.getToken ? await options.getToken() : null;
+    const res = await fetchImpl(`${baseUrl}${path}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+    if (!res.ok) throw new ApiError(res.status, await errorMessage(res));
+    return await res.blob();
+  }
+
   return {
     health: () => call<{ status: string }>("/health"),
     me: () => call<Me>("/me"),
@@ -105,6 +113,8 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     saveBodyProfile: (input: BodyProfileInput) =>
       call<BodyProfile>("/me/body-profile", { method: "PUT", body: JSON.stringify(input) }),
     fitBodyShape: () => call<BodyProfile>("/me/body-profile/fit", { method: "POST" }),
+    /** TNC-37: my rigged A-pose avatar (GLB), built from my locked body shape and my own photo. */
+    myAvatarGlb: () => blob("/me/avatar.glb"),
     listGarments: (filters: { category?: GarmentCategory; season?: GarmentSeason; color?: string; q?: string; favourite?: boolean; sort?: GarmentSort } = {}) => {
       const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v).map(([k, v]) => [k, String(v)]));
       return call<Garment[]>(`/garments${query(q)}`);
