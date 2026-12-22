@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@clerk/expo": "3.3.0",
+    "@clerk/expo": "4.18.11",
     "@sentry/react-native": "~6.14.0",
     "@tnc/shared": "*",
     "expo": "~53.0.0",
