@@ -201,6 +201,7 @@ function Wardrobe() {
           {summary && (
             <Text testID="wardrobe-summary" style={styles.muted}>
               {summary.total} {summary.total === 1 ? "piece" : "pieces"} · {summary.favourites} {summary.favourites === 1 ? "favourite" : "favourites"}
+              {summary.total > 0 && ` (${CATEGORIES.filter((c) => summary.byCategory[c]).map((c) => `${summary.byCategory[c]} ${c}`).join(", ")})`}
             </Text>
           )}
           <AddGarmentPhoto onAdded={load} />
@@ -220,7 +221,8 @@ function Wardrobe() {
             <Chip label="all" active={category === null} onPress={() => setCategory(null)} testID="filter-all" />
             <Chip label="favourites" active={favouritesOnly} onPress={() => setFavouritesOnly(!favouritesOnly)} testID="filter-favourites" />
             {CATEGORIES.map((c) => (
-              <Chip key={c} label={c} active={category === c} onPress={() => setCategory(c)} testID={`filter-${c}`} />
+              <Chip key={c} label={summary?.byCategory[c] ? `${c} (${summary.byCategory[c]})` : c} active={category === c}
+                onPress={() => setCategory(c)} testID={`filter-${c}`} />
             ))}
           </ScrollView>
           {filtered && summary && (
