@@ -5,6 +5,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import log_scrub, observability
 from app.config import get_settings
+from app.request_id import HEADER as REQUEST_ID_HEADER
+from app.request_id import RequestIdMiddleware
+from app.request_id import install as install_request_ids
 from app.routers.api import router
 
 log_scrub.install()  # no image bytes, signed URLs or tokens in logs (TNC-14)
@@ -17,7 +20,10 @@ app.add_middleware(
     allow_origins=get_settings().cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=[REQUEST_ID_HEADER],  # TNC-88: the web app can show/report it
 )
+install_request_ids()  # record.request_id on every log record
+app.add_middleware(RequestIdMiddleware)  # added last, so it is outermost: every response gets the header
 
 
 @app.middleware("http")
