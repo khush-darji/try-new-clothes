@@ -13,6 +13,7 @@
   "dependencies": {
     "@clerk/nextjs": "^7.15.1",
     "@google/model-viewer": "^4.0.0",
+    "@sentry/nextjs": "^11.28.0",
     "@tnc/shared": "*",
     "next": "15.5.29",
     "react": "19.0.9",

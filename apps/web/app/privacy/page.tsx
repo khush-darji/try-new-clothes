@@ -21,6 +21,7 @@ export default function PrivacyPage() {
         <li><strong>Google Cloud Vertex AI</strong> renders the try-on (your photo + the garment image)</li>
         <li><strong>Anthropic Claude</strong> looks at the garment image to suggest matching pieces (not your photo)</li>
         <li><strong>Clerk</strong> handles sign-in (email and login only, no photos)</li>
+        <li><strong>Sentry</strong> receives crash and error reports from the app, website and server, when enabled. Reports are scrubbed first: no photos, measurements, tokens, private links or account details</li>
       </ul>
       <p>We never sell your data or use your photos for advertising. Your face is never altered, and we never change or comment on your body size.</p>
 

@@ -12,7 +12,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "contract": "tsx scripts/check-contract.ts"
+    "contract": "tsx scripts/check-contract.ts",
+    "test": "tsx --test src/*.test.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

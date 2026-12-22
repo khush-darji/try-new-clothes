@@ -33,3 +33,16 @@ stays deployable-by-config rather than by code change.
 ## Secrets
 Nothing sensitive is committed. Runtime secrets live in Secret Manager (API), Vercel env (web) and EAS env (mobile);
 CI-only tokens are GitHub secrets.
+
+## Error reporting (Sentry, TNC-42)
+Off everywhere until a DSN is set. Every event is scrubbed before it leaves the process (request
+bodies, cookies, auth headers and user details dropped; tokens, signed URLs and image data redacted).
+
+| Where | Variables |
+|---|---|
+| API (Secret Manager) | `SENTRY_DSN`, `SENTRY_ENVIRONMENT` |
+| Web (Vercel env) | `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (browser); `SENTRY_DSN`, `SENTRY_ENVIRONMENT` (server) |
+| Mobile (EAS env, build time) | `EXPO_PUBLIC_SENTRY_DSN`, `EXPO_PUBLIC_SENTRY_ENVIRONMENT` |
+
+Source-map upload is not wired: it needs a Sentry auth token and the `@sentry/react-native` Expo
+config plugin / `withSentryConfig`. Add them together when the Sentry project exists.
