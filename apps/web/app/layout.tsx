@@ -8,6 +8,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Try New Clothes",
   description: "See clothes on you, get matching outfit suggestions, save looks for AR/VR.",
+  // TNC-90: private by default. Only public pages (home, privacy) opt back in to indexing.
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -1,4 +1,8 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+
+/** TNC-90: the landing page is public; everything else is noindex (root layout). */
+export const metadata: Metadata = { robots: { index: true, follow: true } };
 
 const steps = [
   { title: "1. Upload your photos", body: "Your face stays exactly as it is. Optional light makeup only." },
