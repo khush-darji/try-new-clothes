@@ -74,3 +74,5 @@ jobs:
         run: |
           URL=$(gcloud run services describe "$SERVICE" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format 'value(status.url)')
           curl --fail --retry 5 --retry-delay 5 --silent "$URL/health"
+          # TNC-94: the new revision must also reach its database.
+          curl --fail --retry 5 --retry-delay 5 --silent "$URL/health/ready"
