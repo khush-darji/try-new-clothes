@@ -2,6 +2,7 @@
 
 import { ApiError, type BodyProfile, type Usage } from "@tnc/shared";
 import { useEffect, useState } from "react";
+import { ModelViewer3D } from "@/components/ModelViewer3D";
 import { useApi } from "@/lib/api";
 
 type Field = "heightCm" | "chestCm" | "waistCm" | "hipCm";
@@ -30,6 +31,33 @@ export default function ProfilePage() {
   const [usage, setUsage] = useState<Usage | null>(null);
   const [shape, setShape] = useState<BodyProfile["shape"]>(null);
   const [shapeMsg, setShapeMsg] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [avatarMsg, setAvatarMsg] = useState<string | null>(null);
+
+  // The avatar is a blob: URL held in memory only; free it when it's replaced or the page closes.
+  useEffect(() => () => {
+    if (avatarUrl) URL.revokeObjectURL(avatarUrl);
+  }, [avatarUrl]);
+
+  async function showAvatar() {
+    setBusy(true);
+    setAvatarMsg("Building your avatar…");
+    try {
+      const glb = await api.myAvatarGlb();
+      setAvatarUrl(URL.createObjectURL(glb));
+      setAvatarMsg(null);
+    } catch (err) {
+      setAvatarMsg(
+        err instanceof ApiError && err.status === 422
+          ? "Add a photo of yourself or your measurements first."
+          : err instanceof ApiError && err.status === 403
+            ? "Please accept photo processing first (see Privacy)."
+            : "Your avatar is not available right now.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function fitShape() {
     setBusy(true);
@@ -141,6 +169,19 @@ export default function ProfilePage() {
           {shape === null || shape.stale ? "Fit my body shape" : "Refresh body shape"}
         </button>
         {shapeMsg && <p role="status">{shapeMsg}</p>}
+      </section>
+
+      <section aria-labelledby="avatar" style={{ marginTop: 32, borderTop: "1px solid var(--border)", paddingTop: 16 }}>
+        <h2 id="avatar">My 3D avatar</h2>
+        <p className="muted">
+          Built from your locked body shape, with your own face from your default photo. It is made on demand and not
+          stored. View it in 3D, in AR on your phone, or in VR on a headset.
+        </p>
+        <button className="btn" type="button" onClick={() => void showAvatar()} disabled={busy}>
+          {avatarUrl ? "Rebuild my avatar" : "Show my 3D avatar"}
+        </button>
+        {avatarMsg && <p role="status">{avatarMsg}</p>}
+        {avatarUrl && <ModelViewer3D src={avatarUrl} alt="My 3D avatar" testId="avatar-viewer" />}
       </section>
 
       {usage && (

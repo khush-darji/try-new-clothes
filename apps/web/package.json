@@ -17,12 +17,14 @@
     "@tnc/shared": "*",
     "next": "15.5.29",
     "react": "19.0.9",
-    "react-dom": "19.0.9"
+    "react-dom": "19.0.9",
+    "three": "^0.183.2"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.183.1",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.31",
     "eslint-plugin-react-hooks": "^5.2.0",
