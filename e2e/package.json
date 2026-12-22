@@ -9,9 +9,9 @@
     "install-browsers": "playwright install --with-deps chromium"
   },
   "devDependencies": {
-    "@clerk/backend": "^3.37.0",
-    "@clerk/testing": "^2.3.16",
-    "@playwright/test": "1.65.2",
+    "@clerk/backend": "^3.39.1",
+    "@clerk/testing": "^2.3.20",
+    "@playwright/test": "1.66.0",
     "@types/node": "^26.6.12",
     "typescript": "~5.8.3"
   }

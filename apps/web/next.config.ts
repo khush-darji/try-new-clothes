@@ -9,12 +9,15 @@ const apiUrl = new URL(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000
 // origin and Clerk. frame-ancestors blocks clickjacking.
 const isDev = process.env.NODE_ENV !== "production";
 const apiOrigin = apiUrl.origin;
+// TNC-42: the browser may send (scrubbed) error reports to Sentry's ingest host, only when a DSN is set.
+const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
+const sentryOrigin = sentryDsn ? ` ${new URL(sentryDsn).origin}` : "";
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://*.clerk.accounts.dev https://*.clerk.com https://challenges.cloudflare.com`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' blob: data: ${apiOrigin} https://img.clerk.com`,
-  `connect-src 'self' blob: ${apiOrigin} https://*.clerk.accounts.dev https://*.clerk.com${isDev ? " ws:" : ""}`,
+  `connect-src 'self' blob: ${apiOrigin}${sentryOrigin} https://*.clerk.accounts.dev https://*.clerk.com${isDev ? " ws:" : ""}`,
   "frame-src https://challenges.cloudflare.com https://*.clerk.accounts.dev",
   "worker-src 'self' blob:",
   "object-src 'none'",

@@ -53,6 +53,8 @@ test("walkthrough", { tag: "@video" }, async ({ page }, testInfo) => {
   await expect(page.getByText(/Added to your wardrobe as/)).toBeVisible();
   // TNC-71: the summary line counts my pieces (the tee plus the uploaded red tee, at least).
   await expect(page.getByTestId("wardrobe-summary")).toContainText(/\d+ pieces · 0 favourites/);
+  // ...and each category in the filter shows how many pieces I own in it.
+  await expect(page.locator("#f-category option[value='top']")).toHaveText(/^top \(\d+\)$/);
   await shot(page, testInfo, "wardrobe-upload");
   await pause();
 
