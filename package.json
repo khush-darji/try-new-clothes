@@ -34,7 +34,7 @@
     "react": "19.0.9",
     "react-dom": "19.0.9",
     "turbo": "^2.11.17",
-    "typescript": "~5.8.3",
+    "typescript": "~6.0.3",
     "stream-json": "^3.6.0",
     "rimraf": "^6.1.5"
   },
