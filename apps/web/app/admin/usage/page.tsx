@@ -4,7 +4,10 @@ import { ApiError, type UsageDay } from "@tnc/shared";
 import { useEffect, useState } from "react";
 import { useApi } from "@/lib/api";
 
-const KIND_LABEL: Record<UsageDay["kind"], string> = { try_on: "Try-on", suggestions: "Style suggestions" };
+const KIND_LABEL: Record<UsageDay["kind"], string> = {
+  try_on: "Try-on",
+  suggestions: "Style suggestions",
+};
 
 /** Operator dashboard (TNC-42): calls, failure rate, latency and estimated cost per day. Only for ADMIN_USER_IDS. */
 export default function AdminUsagePage() {
@@ -14,24 +17,46 @@ export default function AdminUsagePage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setRows(null);
-    setError(null);
+    let current = true;
     api
       .adminUsage(days)
-      .then((r) => setRows(r.days))
-      .catch((e: unknown) =>
-        setError(e instanceof ApiError && e.status === 403 ? "You don't have access to this page." : "Couldn't load usage."),
+      .then((r) => current && setRows(r.days))
+      .catch(
+        (e: unknown) =>
+          current &&
+          setError(
+            e instanceof ApiError && e.status === 403
+              ? "You don't have access to this page."
+              : "Couldn't load usage.",
+          ),
       );
+    return () => {
+      current = false;
+    };
   }, [api, days]);
+
+  function changeDays(next: number) {
+    setRows(null);
+    setError(null);
+    setDays(next);
+  }
 
   const totalCost = rows?.reduce((sum, r) => sum + r.costUsd, 0) ?? 0;
 
   return (
     <div className="card">
       <h1 style={{ marginTop: 0 }}>Usage dashboard</h1>
-      <p className="muted">Try-on and stylist calls across all users. Counts only: no photos, URLs or prompts are stored.</p>
+      <p className="muted">
+        Try-on and stylist calls across all users. Counts only: no photos, URLs
+        or prompts are stored.
+      </p>
       <label htmlFor="usage-days">Period</label>
-      <select id="usage-days" value={days} onChange={(e) => setDays(Number(e.target.value))} style={{ maxWidth: 200 }}>
+      <select
+        id="usage-days"
+        value={days}
+        onChange={(e) => changeDays(Number(e.target.value))}
+        style={{ maxWidth: 200 }}
+      >
         <option value={7}>Last 7 days</option>
         <option value={14}>Last 14 days</option>
         <option value={30}>Last 30 days</option>
@@ -48,7 +73,8 @@ export default function AdminUsagePage() {
       {rows && rows.length > 0 && (
         <>
           <p>
-            Estimated cost in this period: <strong>${totalCost.toFixed(2)}</strong>
+            Estimated cost in this period:{" "}
+            <strong>${totalCost.toFixed(2)}</strong>
           </p>
           <div style={{ overflowX: "auto" }}>
             <table aria-label="Usage per day">
