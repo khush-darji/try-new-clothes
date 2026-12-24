@@ -12,7 +12,10 @@ work="$(mktemp -d)"
 bot=(-c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com")
 
 if git ls-remote --exit-code --heads "$remote" pr-media >/dev/null; then
-  git clone --quiet --depth 1 --branch pr-media "$remote" "$work"
+  # pr-media holds every PR's media (many GB), so fetch no blobs up front and check out only this PR's
+  # folder plus the files written below. A full clone no longer fits in the job's timeout.
+  git clone --quiet --depth 1 --filter=blob:none --sparse --branch pr-media "$remote" "$work"
+  git -C "$work" sparse-checkout set "pr-${PR_NUMBER}" apps/web
 else
   git -C "$work" init -q -b pr-media && git -C "$work" remote add origin "$remote"
   printf '# PR media\n\nScreenshots and videos posted to pull requests by the E2E workflow.\n' > "$work/README.md"
