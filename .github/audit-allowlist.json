@@ -117,5 +117,11 @@
       "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
     }
   ],
-  "pip": []
+  "pip": [
+    {
+      "id": "GHSA-rr9w-vmjp-9cg9",
+      "package": "pillow",
+      "reason": "CVE-2026-137940: ImageMath integer division/modulo crash. The API never uses ImageMath (only open/convert/resize/save), and no fixed Pillow release exists yet (13.0.0 is last affected). Remove once Pillow ships a fix."
+    }
+  ]
 }
