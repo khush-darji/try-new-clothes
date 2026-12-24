@@ -33,6 +33,10 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "eslint-config-next"
         update-types: ["version-update:semver-major"]
+      # TypeScript 7 is the native (Go) compiler with no JS API yet; Next.js 15 and Expo/Metro need that API
+      # (next.config.ts fails to load). Revisit when they support it.
+      - dependency-name: "typescript"
+        versions: [">=7"]
   - package-ecosystem: pip
     directory: /apps/api
     schedule: { interval: weekly }
