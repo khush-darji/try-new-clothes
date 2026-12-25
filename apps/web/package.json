@@ -15,7 +15,7 @@
     "@google/model-viewer": "^4.0.0",
     "@sentry/nextjs": "^11.28.0",
     "@tnc/shared": "*",
-    "next": "15.5.29",
+    "next": "16.5.3",
     "react": "19.0.9",
     "react-dom": "19.0.9",
     "three": "^0.183.2"
