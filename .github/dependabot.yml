@@ -20,6 +20,9 @@ updates:
       - dependency-name: "react-native"
       - dependency-name: "react-native-*"
       - dependency-name: "@react-native/*"
+      # @clerk/expo 4 needs Expo SDK 54+ (peer expo >=54); move it with the Expo SDK upgrade (TNC-46).
+      - dependency-name: "@clerk/expo"
+        versions: [">=4"]
       # React is pinned per app (web 19.0.9, mobile 19.0.0); see CLAUDE.md.
       - dependency-name: "react"
       - dependency-name: "react-dom"
