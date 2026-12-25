@@ -1,4 +1,6 @@
-export const metadata = { title: "Privacy · Try New Clothes" };
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Privacy · Try New Clothes", robots: { index: true, follow: true } };
 
 /** Privacy policy (TNC-14). Plain language; keep in sync with the providers actually used. */
 export default function PrivacyPage() {

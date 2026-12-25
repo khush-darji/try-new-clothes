@@ -2,16 +2,6 @@
   "_comment": "Accepted advisories. Every entry needs an id (GHSA/CVE/PYSEC) and a reason. Remove an entry once the fix lands.",
   "npm": [
     {
-      "id": "GHSA-5p2g-fcmc-qvqq",
-      "package": "image-size",
-      "reason": "Build-time dependency of the React Native/Expo toolchain; blocked on the Expo SDK upgrade in TNC-46."
-    },
-    {
-      "id": "GHSA-w3rx-r6r6-pgpr",
-      "package": "image-size",
-      "reason": "Build-time dependency of the React Native/Expo toolchain; blocked on the Expo SDK upgrade in TNC-46."
-    },
-    {
       "id": "GHSA-25mm-r35j-6hgm",
       "package": "tar",
       "reason": "Build-time tar pulled in by the Expo CLI toolchain (not shipped, not run on user input); cleared by the Expo SDK upgrade in TNC-46."
