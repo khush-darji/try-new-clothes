@@ -23,6 +23,12 @@ updates:
       # @clerk/expo 4 needs Expo SDK 54+ (peer expo >=54); move it with the Expo SDK upgrade (TNC-46).
       - dependency-name: "@clerk/expo"
         versions: [">=4"]
+      # @google/model-viewer 4.4 needs three ^0.183; a newer three loads a second copy of Three.js.
+      # Move these when model-viewer widens its range.
+      - dependency-name: "three"
+        versions: [">=0.184"]
+      - dependency-name: "@types/three"
+        versions: [">=0.184"]
       # React is pinned per app (web 19.0.9, mobile 19.0.0); see CLAUDE.md.
       - dependency-name: "react"
       - dependency-name: "react-dom"
