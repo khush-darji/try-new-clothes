@@ -11,7 +11,7 @@
   "devDependencies": {
     "@clerk/backend": "^3.39.1",
     "@clerk/testing": "^2.3.20",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@types/node": "^26.6.12",
     "typescript": "~5.8.3"
   }
