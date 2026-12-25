@@ -28,15 +28,17 @@
     "e2e": "npm run test -w @tnc/e2e",
     "contract": "npm run contract -w @tnc/shared",
     "contract:update": "cd apps/api && python scripts/export_openapi.py",
-    "e2e:mobile": ".github/scripts/run-mobile-e2e.sh"
+    "e2e:mobile": ".github/scripts/run-mobile-e2e.sh",
+    "postinstall": "patch-package"
   },
   "devDependencies": {
+    "patch-package": "^8.0.1",
     "react": "19.0.9",
     "react-dom": "19.0.9",
-    "turbo": "^2.11.17",
-    "typescript": "~5.8.3",
+    "rimraf": "^6.1.5",
     "stream-json": "^3.6.0",
-    "rimraf": "^6.1.5"
+    "turbo": "^2.11.17",
+    "typescript": "~5.8.3"
   },
   "engines": {
     "node": ">=20"
@@ -83,6 +85,11 @@
     "decode-uri-component": "^0.5.1",
     "stream-json": "$stream-json",
     "expo-modules-core": "2.5.0",
-    "plist": "^5.0.1"
+    "plist": "^5.0.1",
+    "semver@~7.6.0": "^7.8.6",
+    "image-size": "^2.0.3",
+    "@playwright/test": "1.66.0",
+    "playwright": "1.66.0",
+    "playwright-core": "1.66.0"
   }
 }
