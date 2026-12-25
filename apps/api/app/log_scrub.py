@@ -7,6 +7,8 @@ existing handler at startup, so uvicorn access/error logs are covered too.
 
 import logging
 import re
+from collections.abc import Mapping
+from typing import Any
 
 REDACTED = "[redacted]"
 
@@ -32,16 +34,36 @@ def scrub(text: str) -> str:
     return text
 
 
+def _scrub_arg(value: Any) -> Any:
+    return scrub(value) if isinstance(value, str) else value
+
+
 class ScrubFilter(logging.Filter):
+    """Redact log records in place.
+
+    The message template and each string argument are scrubbed separately, so the record keeps
+    its ``args``: formatters such as uvicorn's access log unpack them (TNC-84). Only if a non-string
+    argument still renders something sensitive is the record collapsed to a pre-formatted message.
+    """
+
     def filter(self, record: logging.LogRecord) -> bool:
-        message = record.getMessage()
+        if isinstance(record.msg, str):
+            record.msg = scrub(record.msg)
+        if isinstance(record.args, Mapping):
+            record.args = {k: _scrub_arg(v) for k, v in record.args.items()}
+        elif isinstance(record.args, tuple):
+            record.args = tuple(_scrub_arg(a) for a in record.args)
+        try:
+            message = record.getMessage()
+        except (TypeError, ValueError):
+            message = str(record.msg)
         clean = scrub(message)
+        if clean != message:  # e.g. bytes or objects whose repr carries a token
+            record.msg, record.args = clean, ()
         if record.exc_info and not record.exc_text:
             record.exc_text = logging.Formatter().formatException(record.exc_info)
         if record.exc_text:
             record.exc_text = scrub(record.exc_text)
-        if clean != message:
-            record.msg, record.args = clean, ()
         return True
 
 
