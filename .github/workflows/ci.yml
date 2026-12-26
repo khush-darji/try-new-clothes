@@ -19,6 +19,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/node-deps
+      - name: Lockfile matches package.json (npm ls)
+        # TNC-86: a lockfile that installs versions outside the declared ranges fails here.
+        run: npm ls --all > /dev/null
       - run: npm run typecheck
       - name: Shared unit tests (error-report scrubbing, TNC-42)
         run: npm test -w @tnc/shared
