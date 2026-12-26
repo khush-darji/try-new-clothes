@@ -46,3 +46,11 @@ bodies, cookies, auth headers and user details dropped; tokens, signed URLs and 
 
 Source-map upload is not wired: it needs a Sentry auth token and the `@sentry/react-native` Expo
 config plugin / `withSentryConfig`. Add them together when the Sentry project exists.
+
+## Health checks (TNC-94)
+- `GET /health`: liveness. The process is up; it has no dependencies, so a slow database never restarts the container.
+- `GET /health/ready`: readiness. Runs `SELECT 1` against the database with a 3 s timeout. Returns 200 `{"status":"ready","database":"ok"}`, or 503 `{"status":"not ready","database":"unavailable"}` with no error details.
+
+The deploy workflow's smoke test checks both after each deploy. On Cloud Run, set `/health/ready` as the service's
+startup probe (HTTP GET, port 8080) in the service settings or YAML, so a revision that can't reach the database never
+receives traffic, and keep `/health` as the liveness probe.
