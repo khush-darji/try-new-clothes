@@ -13,7 +13,7 @@
   "dependencies": {
     "@clerk/nextjs": "^7.15.1",
     "@google/model-viewer": "^4.0.0",
-    "@sentry/nextjs": "^11.28.0",
+    "@sentry/nextjs": "^11.29.0",
     "@tnc/shared": "*",
     "next": "16.5.3",
     "react": "19.0.9",
@@ -29,6 +29,6 @@
     "eslint-config-next": "^15.5.31",
     "eslint-plugin-react-hooks": "^7.1.1",
     "typescript": "~5.8.3",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.77.0"
   }
 }
